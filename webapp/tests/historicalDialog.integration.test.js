@@ -382,6 +382,43 @@ describe('Historical Weather loading and speech', () => {
     expect(byId('hist-next-year-hint').hidden).toBe(true);
   });
 
+  test('Same Day Across Years runs a few requests at a time and retries ones the server turns away', async () => {
+    let inFlight = 0;
+    let most = 0;
+    const tries = {};
+    fetch.mockImplementation(async (url) => {
+      const target = String(url);
+      const start = new URL(target).searchParams.get('start_date');
+      tries[start] = (tries[start] || 0) + 1;
+      inFlight++;
+      most = Math.max(most, inFlight);
+      await new Promise(r => setTimeout(r, 5));
+      inFlight--;
+      // Every date is refused once, as Open-Meteo did with twenty at once
+      if (tries[start] === 1) return { ok: false, status: 429, json: async () => ({}) };
+      return { ok: true, json: async () => archiveResponse(target) };
+    });
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await new Promise(r => setTimeout(r, 3500));
+    await settle();
+    expect(most).toBeLessThanOrEqual(4);
+    expect(Object.values(tries).every(n => n === 2)).toBe(true);
+    // Every year in the window is shown; none silently dropped
+    const shown = byId('historical-data-container').querySelectorAll('.historical-card').length;
+    expect(shown).toBe(Object.keys(tries).length);
+    expect(shown).toBeGreaterThanOrEqual(19);
+  }, 10000);
+
+  test('offline fails at once, without retrying', async () => {
+    fetch.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+    fetch.mockClear();
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await settle();
+    expect(byId('historical-data-container').querySelector('[role="alert"]')).not.toBeNull();
+    // One try per year: no retries for a network failure
+    expect(fetch.mock.calls.length).toBeLessThanOrEqual(20);
+  });
+
   test('an empty result names what was asked for', async () => {
     fetch.mockImplementation(async () => ({ ok: true, json: async () => ({ daily: { time: [] } }) }));
     await chooseView('dailyBrowse');

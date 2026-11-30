@@ -5441,7 +5441,11 @@ async function fetchHistoricalRange(lat, lon, startDate, endDate) {
     const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startDate}&end_date=${endDate}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode&timezone=auto`;
 
     const response = await fetch(url);
-    if (!response.ok) throw new Error('Failed to fetch historical data');
+    if (!response.ok) {
+        const error = new Error('Failed to fetch historical data');
+        error.status = response.status;
+        throw error;
+    }
 
     const json = await response.json();
     const daily = json.daily;
@@ -5457,6 +5461,42 @@ async function fetchHistoricalRange(lat, lon, startDate, endDate) {
     }));
 }
 
+// Same Day Across Years needs one archive request per year. All twenty at
+// once got some turned away by Open-Meteo, and those years silently went
+// missing, so a few run at a time and a failed one is tried again.
+const HISTORICAL_PARALLEL_REQUESTS = 4;
+const HISTORICAL_RETRY_DELAYS_MS = [400, 1200];
+
+// fn(item) for each item, at most `limit` at a time; results stay in order
+async function mapLimited(items, limit, fn) {
+    const results = new Array(items.length);
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length) {
+            const i = next++;
+            results[i] = await fn(items[i], i);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    return results;
+}
+
+// The server turned it away or failed: worth asking again. Offline (no
+// status) or a bad request isn't, so those fail at once.
+const isRetryable = error => error && (error.status === 429 || error.status >= 500);
+
+// fn(), tried again after each delay while it fails retryably; the last error is thrown
+async function withRetries(fn, delays = HISTORICAL_RETRY_DELAYS_MS) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (error) {
+            if (attempt >= delays.length || !isRetryable(error)) throw error;
+            await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+        }
+    }
+}
+
 async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear) {
     // The same month/day for each year in the window, newest first
     const monthDay = date.slice(5);
@@ -5465,9 +5505,9 @@ async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear) {
         .map(year => HistoricalDates.addYears(`${year}-${monthDay}`, 0))
         .filter(iso => iso <= today);
 
-    const results = await Promise.all(dates.map(async (iso) => {
+    const results = await mapLimited(dates, HISTORICAL_PARALLEL_REQUESTS, async (iso) => {
         try {
-            const [day] = await fetchHistoricalRange(lat, lon, iso, iso);
+            const [day] = await withRetries(() => fetchHistoricalRange(lat, lon, iso, iso));
             if (!day) return null;
             // Feb 29 falls back to Feb 28 in non-leap years; name the day when it differs
             const year = String(HistoricalDates.yearOf(iso));
@@ -5479,7 +5519,7 @@ async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear) {
             console.error(`Failed to fetch data for ${iso}:`, e);
             return { failed: true };
         }
-    }));
+    });
 
     // A year that failed is left out, but if no year returned data and any
     // failed, it's a connection problem, not missing data: show the error

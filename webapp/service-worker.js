@@ -1,9 +1,9 @@
 // FastWeather Service Worker
 // Enables offline functionality and faster loading
-// UPDATED: November 30, 2026 - 2.4.0, Historical Weather fixes
+// UPDATED: November 30, 2026 - 2.4.1, fewer Historical Weather requests at once
 
-const CACHE_NAME = 'fastweather-v14';
-const RUNTIME_CACHE = 'fastweather-runtime-v14';
+const CACHE_NAME = 'fastweather-v15';
+const RUNTIME_CACHE = 'fastweather-runtime-v15';
 
 // Files to cache for offline use
 const STATIC_CACHE_URLS = [
