@@ -263,6 +263,7 @@ describe('Historical Weather loading and speech', () => {
   });
 
   afterEach(() => {
+    if (Math.random.mockRestore) Math.random.mockRestore();
     fetch.mockImplementation(normalFetch);
     window.switchView('flat');
   });
@@ -383,8 +384,10 @@ describe('Historical Weather loading and speech', () => {
   });
 
   // A fetch mock that records how many archive requests overlap and how often
-  // each date is asked for; respond(start, attempt, target) gives the answer
+  // each date is asked for; respond(start, attempt, target) gives the answer.
+  // The retry jitter is fixed at none, so the waits below are exact.
   function trackingArchive(respond) {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
     const stats = { inFlight: 0, most: 0, tries: {} };
     fetch.mockImplementation(async (url) => {
       const target = String(url);
@@ -442,11 +445,12 @@ describe('Historical Weather loading and speech', () => {
     await settle();
     expect(cardYears()).not.toContain(year() - 3);
     const note = document.querySelector('.historical-missing-note');
-    expect(note.textContent).toBe("1 year couldn't be loaded. Load again to retry.");
+    // Names the year, so nobody has to read twenty rows to find the gap
+    expect(note.textContent).toBe(`Couldn't load ${year() - 3}.`);
     // Outside the results, so List view's list box holds only options
     expect(byId('historical-data-container').contains(note)).toBe(false);
     const spoken = announce.mock.calls.map(c => c[0]).pop();
-    expect(spoken).toMatch(/years loaded\. 1 year couldn't be loaded\. Load again to retry\.$/);
+    expect(spoken.endsWith(`years loaded. Couldn't load ${year() - 3}.`)).toBe(true);
     // The next load clears it
     trackingArchive((start, attempt, target) => ok(target));
     await press('hist-prev-btn');
