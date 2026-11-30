@@ -382,41 +382,103 @@ describe('Historical Weather loading and speech', () => {
     expect(byId('hist-next-year-hint').hidden).toBe(true);
   });
 
-  test('Same Day Across Years runs a few requests at a time and retries ones the server turns away', async () => {
-    let inFlight = 0;
-    let most = 0;
-    const tries = {};
+  // A fetch mock that records how many archive requests overlap and how often
+  // each date is asked for; respond(start, attempt, target) gives the answer
+  function trackingArchive(respond) {
+    const stats = { inFlight: 0, most: 0, tries: {} };
     fetch.mockImplementation(async (url) => {
       const target = String(url);
       const start = new URL(target).searchParams.get('start_date');
-      tries[start] = (tries[start] || 0) + 1;
-      inFlight++;
-      most = Math.max(most, inFlight);
+      stats.tries[start] = (stats.tries[start] || 0) + 1;
+      stats.inFlight++;
+      stats.most = Math.max(stats.most, stats.inFlight);
       await new Promise(r => setTimeout(r, 5));
-      inFlight--;
-      // Every date is refused once, as Open-Meteo did with twenty at once
-      if (tries[start] === 1) return { ok: false, status: 429, json: async () => ({}) };
-      return { ok: true, json: async () => archiveResponse(target) };
+      stats.inFlight--;
+      return respond(start, stats.tries[start], target);
     });
+    return stats;
+  }
+  const ok = target => ({ ok: true, json: async () => archiveResponse(target) });
+  const refused = status => ({ ok: false, status, json: async () => ({}) });
+  const cardYears = () => [...byId('historical-data-container').querySelectorAll('.historical-card h3')]
+    .map(h => Number(h.textContent.slice(0, 4)));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const year = () => window.HistoricalDates.yearOf(window.HistoricalDates.todayISO());
+
+  test('Same Day Across Years runs four requests at a time and retries ones the server turns away', async () => {
+    // Every date is refused once, as Open-Meteo did with twenty at once
+    const stats = trackingArchive((start, attempt, target) => attempt === 1 ? refused(429) : ok(target));
     window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
-    await new Promise(r => setTimeout(r, 3500));
+    await wait(3500);
     await settle();
-    expect(most).toBeLessThanOrEqual(4);
-    expect(Object.values(tries).every(n => n === 2)).toBe(true);
-    // Every year in the window is shown; none silently dropped
-    const shown = byId('historical-data-container').querySelectorAll('.historical-card').length;
-    expect(shown).toBe(Object.keys(tries).length);
-    expect(shown).toBeGreaterThanOrEqual(19);
+    expect(stats.most).toBe(4);
+    expect(Object.values(stats.tries).every(n => n === 2)).toBe(true);
+    // Every year is shown, newest first; none silently dropped
+    const years = cardYears();
+    expect(years).toHaveLength(Object.keys(stats.tries).length);
+    expect(years).toEqual([...years].sort((a, b) => b - a));
+    expect(document.querySelector('.historical-missing-note')).toBeNull();
   }, 10000);
 
-  test('offline fails at once, without retrying', async () => {
+  test('a server error is retried; a bad request is not', async () => {
+    const stats = trackingArchive((start, attempt, target) => {
+      if (start.startsWith(String(year() - 1))) return attempt === 1 ? refused(503) : ok(target);
+      if (start.startsWith(String(year() - 2))) return refused(400);
+      return ok(target);
+    });
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await wait(1500);
+    await settle();
+    const tries = date => Object.entries(stats.tries).find(([d]) => d.startsWith(String(date)))[1];
+    expect(tries(year() - 1)).toBe(2);
+    expect(tries(year() - 2)).toBe(1);
+  }, 10000);
+
+  test('a year that still fails after retrying is said, on screen and out loud', async () => {
+    trackingArchive((start, attempt, target) =>
+      start.startsWith(String(year() - 3)) ? refused(429) : ok(target));
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await wait(3000);
+    await settle();
+    expect(cardYears()).not.toContain(year() - 3);
+    const note = document.querySelector('.historical-missing-note');
+    expect(note.textContent).toBe("1 year couldn't be loaded. Load again to retry.");
+    // Outside the results, so List view's list box holds only options
+    expect(byId('historical-data-container').contains(note)).toBe(false);
+    const spoken = announce.mock.calls.map(c => c[0]).pop();
+    expect(spoken).toMatch(/years loaded\. 1 year couldn't be loaded\. Load again to retry\.$/);
+    // The next load clears it
+    trackingArchive((start, attempt, target) => ok(target));
+    await press('hist-prev-btn');
+    await wait(200);
+    await settle();
+    expect(document.querySelector('.historical-missing-note')).toBeNull();
+  }, 10000);
+
+  test('closing the dialog stops the requests and retries still to come', async () => {
+    const stats = trackingArchive(() => refused(429));
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await wait(20);
+    byId('close-historical-weather-btn').click();
+    const sent = Object.values(stats.tries).reduce((a, b) => a + b, 0);
+    await wait(2500);
+    await settle();
+    const after = Object.values(stats.tries).reduce((a, b) => a + b, 0);
+    // Only requests already on the wire finish; no new dates, no retries
+    expect(after - sent).toBeLessThanOrEqual(4);
+    expect(Object.keys(stats.tries).length).toBeLessThan(20);
+  }, 10000);
+
+  test('offline fails at once, one request per year, without retrying', async () => {
     fetch.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
     fetch.mockClear();
     window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
     await settle();
+    await settle();
     expect(byId('historical-data-container').querySelector('[role="alert"]')).not.toBeNull();
-    // One try per year: no retries for a network failure
-    expect(fetch.mock.calls.length).toBeLessThanOrEqual(20);
+    const starts = fetch.mock.calls.map(([u]) => new URL(String(u)).searchParams.get('start_date'));
+    expect(new Set(starts).size).toBe(starts.length);
+    expect(starts.length).toBe(window.HistoricalDates.yearWindow(year()).length);
   });
 
   test('an empty result names what was asked for', async () => {
