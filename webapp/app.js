@@ -5230,9 +5230,11 @@ function showHistoricalWeather(cityKey, lat, lon) {
             <div class="historical-date-nav" id="hist-year-nav" hidden>
                 <button type="button" id="hist-prev-year-btn" aria-describedby="hist-prev-year-hint">Previous Year</button>
                 <button type="button" id="hist-next-year-btn" aria-describedby="hist-next-year-hint">Next Year</button>
-                <!-- hidden: reached only as the buttons' descriptions, never read on their own -->
-                <span id="hist-prev-year-hint" hidden></span>
-                <span id="hist-next-year-hint" hidden></span>
+                <!-- The buttons' descriptions. Fixed text: one that changed on the
+                     focused button was spoken before the new dates loaded. Hidden,
+                     so they're reached only as descriptions, never read on their own. -->
+                <span id="hist-prev-year-hint" hidden>Shows the same ${HistoricalDates.BROWSE_DAYS} days a year earlier</span>
+                <span id="hist-next-year-hint" hidden>Shows the same ${HistoricalDates.BROWSE_DAYS} days a year later</span>
             </div>
         </div>
         <div id="historical-data-container">
@@ -5386,18 +5388,8 @@ function updateHistoricalControls() {
 
     if (yearNav) yearNav.hidden = mode !== 'dailyBrowse';
     if (mode === 'dailyBrowse') {
-        // The name stays the visible label; where the button goes is its
-        // description, like the iOS hint, and is empty when it can't go there
-        [['prev', -1], ['next', 1]].forEach(([which, years]) => {
-            const enabled = HistoricalDates.canShiftYear(date, years);
-            setHistoricalNavEnabled(`hist-${which}-year-btn`, enabled);
-            const hint = document.getElementById(`hist-${which}-year-hint`);
-            if (hint) {
-                hint.textContent = enabled
-                    ? `Shows the same ${HistoricalDates.BROWSE_DAYS} days in ${HistoricalDates.yearOf(date) + years}`
-                    : '';
-            }
-        });
+        setHistoricalNavEnabled('hist-prev-year-btn', HistoricalDates.canShiftYear(date, -1));
+        setHistoricalNavEnabled('hist-next-year-btn', HistoricalDates.canShiftYear(date, 1));
     }
 
     if (display) display.textContent = describeHistoricalSelection();
