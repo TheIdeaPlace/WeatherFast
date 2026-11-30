@@ -1,9 +1,9 @@
 // FastWeather Service Worker
 // Enables offline functionality and faster loading
-// UPDATED: November 24, 2026 - WeatherFast name
+// UPDATED: November 30, 2026 - 2.4.0, Historical Weather fixes
 
-const CACHE_NAME = 'fastweather-v13';
-const RUNTIME_CACHE = 'fastweather-runtime-v13';
+const CACHE_NAME = 'fastweather-v14';
+const RUNTIME_CACHE = 'fastweather-runtime-v14';
 
 // Files to cache for offline use
 const STATIC_CACHE_URLS = [

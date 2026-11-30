@@ -71,7 +71,20 @@ describe('Historical dates', () => {
     expect(HD.formatShort('2025-07-04')).toBe('Jul 4, 2025');
   });
 
-  test('todayISO uses the local calendar date', () => {
-    expect(HD.todayISO(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  // A clock with a chosen local date and UTC date, whatever zone the tests run in
+  const clock = (local, utc) => ({
+    getFullYear: () => local[0], getMonth: () => local[1] - 1, getDate: () => local[2],
+    getUTCFullYear: () => utc[0], getUTCMonth: () => utc[1] - 1, getUTCDate: () => utc[2]
+  });
+
+  test('todayISO uses the local date when UTC is already tomorrow', () => {
+    // US evening: UTC has moved on to the next day
+    expect(HD.todayISO(clock([2026, 1, 5], [2026, 1, 6]))).toBe('2026-01-05');
+  });
+
+  test('todayISO never asks the archive for a date past its UTC today', () => {
+    // Morning in Sydney: the local date is ahead of the archive's
+    expect(HD.todayISO(clock([2026, 12, 1], [2026, 11, 30]))).toBe('2026-11-30');
+    expect(HD.todayISO(clock([2027, 1, 1], [2026, 12, 31]))).toBe('2026-12-31');
   });
 });

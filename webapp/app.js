@@ -5228,8 +5228,11 @@ function showHistoricalWeather(cityKey, lat, lon) {
                 <button type="button" id="hist-next-btn"></button>
             </div>
             <div class="historical-date-nav" id="hist-year-nav" hidden>
-                <button type="button" id="hist-prev-year-btn">Previous Year</button>
-                <button type="button" id="hist-next-year-btn">Next Year</button>
+                <button type="button" id="hist-prev-year-btn" aria-describedby="hist-prev-year-hint">Previous Year</button>
+                <button type="button" id="hist-next-year-btn" aria-describedby="hist-next-year-hint">Next Year</button>
+                <!-- hidden: reached only as the buttons' descriptions, never read on their own -->
+                <span id="hist-prev-year-hint" hidden></span>
+                <span id="hist-next-year-hint" hidden></span>
             </div>
         </div>
         <div id="historical-data-container">
@@ -5251,7 +5254,7 @@ function showHistoricalWeather(cityKey, lat, lon) {
         const now = HistoricalDates.todayISO();
         historicalState.endYear = HistoricalDates.yearOf(now);
         setHistoricalDate(historicalState.mode === 'dailyBrowse' ? browseStartEndingToday(now) : now);
-        loadHistoricalData({ announce: true });
+        loadHistoricalData();
     });
     bindHistoricalNav('hist-prev-btn', () => stepHistorical(-1));
     bindHistoricalNav('hist-next-btn', () => stepHistorical(1));
@@ -5299,14 +5302,14 @@ function setHistoricalMode(mode) {
     if (mode === 'multiYear') {
         historicalState.endYear = HistoricalDates.yearOf(historicalState.date);
     }
-    loadHistoricalData({ announce: true });
+    loadHistoricalData();
 }
 
 function loadHistoricalDateFromInput() {
     const input = document.getElementById('hist-date-input');
     const value = input ? input.value : '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !HistoricalDates.inArchive(value)) {
-        announceToScreenReader(`Choose a date from January 1, 1940 through today.`);
+        announceToScreenReader(`Choose a date from January 1, 1940 through ${HistoricalDates.formatLong(HistoricalDates.todayISO())}.`);
         if (input) input.focus();
         return;
     }
@@ -5315,7 +5318,7 @@ function loadHistoricalDateFromInput() {
     if (historicalState.mode === 'dailyBrowse' && value === HistoricalDates.todayISO()) {
         setHistoricalDate(browseStartEndingToday(value));
     }
-    loadHistoricalData({ announce: true });
+    loadHistoricalData();
 }
 
 function stepHistorical(direction) {
@@ -5330,14 +5333,14 @@ function stepHistorical(direction) {
         if (!HistoricalDates.canStepDays(date, direction * days)) return;
         setHistoricalDate(HistoricalDates.addDays(date, direction * days));
     }
-    loadHistoricalData({ announce: true });
+    loadHistoricalData();
 }
 
 function shiftHistoricalYear(years) {
     if (historicalState.mode !== 'dailyBrowse') return;
     if (!HistoricalDates.canShiftYear(historicalState.date, years)) return;
     setHistoricalDate(HistoricalDates.addYears(historicalState.date, years));
-    loadHistoricalData({ announce: true });
+    loadHistoricalData();
 }
 
 // What is on screen, e.g. "November 1 to November 30, 2025"
@@ -5383,13 +5386,18 @@ function updateHistoricalControls() {
 
     if (yearNav) yearNav.hidden = mode !== 'dailyBrowse';
     if (mode === 'dailyBrowse') {
-        const year = HistoricalDates.yearOf(date);
-        const prevYear = document.getElementById('hist-prev-year-btn');
-        const nextYear = document.getElementById('hist-next-year-btn');
-        prevYear.setAttribute('aria-label', `Previous Year, the same ${HistoricalDates.BROWSE_DAYS} days in ${year - 1}`);
-        nextYear.setAttribute('aria-label', `Next Year, the same ${HistoricalDates.BROWSE_DAYS} days in ${year + 1}`);
-        setHistoricalNavEnabled('hist-prev-year-btn', HistoricalDates.canShiftYear(date, -1));
-        setHistoricalNavEnabled('hist-next-year-btn', HistoricalDates.canShiftYear(date, 1));
+        // The name stays the visible label; where the button goes is its
+        // description, like the iOS hint, and is empty when it can't go there
+        [['prev', -1], ['next', 1]].forEach(([which, years]) => {
+            const enabled = HistoricalDates.canShiftYear(date, years);
+            setHistoricalNavEnabled(`hist-${which}-year-btn`, enabled);
+            const hint = document.getElementById(`hist-${which}-year-hint`);
+            if (hint) {
+                hint.textContent = enabled
+                    ? `Shows the same ${HistoricalDates.BROWSE_DAYS} days in ${HistoricalDates.yearOf(date) + years}`
+                    : '';
+            }
+        });
     }
 
     if (display) display.textContent = describeHistoricalSelection();
@@ -5404,6 +5412,8 @@ async function loadHistoricalData() {
 
     const dialog = document.getElementById('historical-weather-dialog');
     const container = document.getElementById('historical-data-container');
+    // Not a list box while loading or after an error; List view makes it one again
+    resetHistoricalContainer(container);
     container.innerHTML = '<p>Loading historical data...</p>';
     container.setAttribute('aria-busy', 'true');
 
@@ -5475,26 +5485,36 @@ async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear) {
             return { ...day, label };
         } catch (e) {
             console.error(`Failed to fetch data for ${iso}:`, e);
-            return null;
+            return { failed: true };
         }
     }));
 
-    return results.filter(Boolean);
+    // A year that failed is left out, but if no year returned data and any
+    // failed, it's a connection problem, not missing data: show the error
+    const days = results.filter(r => r && !r.failed);
+    if (!days.length && results.some(r => r && r.failed)) {
+        throw new Error('Failed to fetch historical data');
+    }
+    return days;
 }
 
-function renderHistoricalData(data) {
-    const container = document.getElementById('historical-data-container');
-
-    // A list box only in List view; otherwise a plain container again
+// A list box only in List view; otherwise a plain container again
+function resetHistoricalContainer(container) {
     ['role', 'tabindex', 'aria-label', 'aria-activedescendant'].forEach(a => container.removeAttribute(a));
     if (container._histNavHandler) {
         container.removeEventListener('keydown', container._histNavHandler);
         container._histNavHandler = null;
     }
+}
+
+function renderHistoricalData(data) {
+    const container = document.getElementById('historical-data-container');
+    resetHistoricalContainer(container);
 
     if (!data || data.length === 0) {
-        container.innerHTML = '<p>No historical data available for this date.</p>';
-        announceToScreenReader('No historical data for this date');
+        const message = `No historical data for ${describeHistoricalSelection()}.`;
+        container.innerHTML = `<p>${escapeHtml(message)}</p>`;
+        announceToScreenReader(message);
         return;
     }
     container.innerHTML = '';
