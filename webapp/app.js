@@ -5406,13 +5406,17 @@ async function loadHistoricalData() {
     const container = document.getElementById('historical-data-container');
     // Not a list box while loading or after an error; List view makes it one again
     resetHistoricalContainer(container);
+    container.parentElement?.querySelectorAll('.historical-missing-note').forEach(n => n.remove());
     container.innerHTML = '<p>Loading historical data...</p>';
     container.setAttribute('aria-busy', 'true');
+
+    // Still the load on screen: not replaced by a newer one, dialog still open
+    const isCurrent = () => requestId === historicalState.requestId && !dialog.hidden;
 
     try {
         let data;
         if (mode === 'multiYear') {
-            data = await fetchHistoricalWeatherMultiYear(city.lat, city.lon, date, endYear);
+            data = await fetchHistoricalWeatherMultiYear(city.lat, city.lon, date, endYear, isCurrent);
         } else {
             const range = mode === 'dailyBrowse'
                 ? HistoricalDates.browseRange(date)
@@ -5420,18 +5424,29 @@ async function loadHistoricalData() {
             data = await fetchHistoricalRange(city.lat, city.lon, range.start, range.end);
         }
         // Superseded by a newer load, or the dialog was closed while loading
-        if (requestId !== historicalState.requestId || dialog.hidden) return;
+        if (!isCurrent()) return;
         container.removeAttribute('aria-busy');
 
         renderHistoricalData(data);
+        // Years that couldn't be loaded are said, not silently left out
+        const missing = data && data.failedYears && data.failedYears.length
+            ? ` Couldn't load ${listYears(data.failedYears)}.`
+            : '';
+        if (missing && data.length) {
+            // After the results, not in them: in List view they're a list box
+            const note = document.createElement('p');
+            note.className = 'historical-missing-note';
+            note.textContent = missing.trim();
+            container.after(note);
+        }
         // Say what's shown, once: paging otherwise replaces the data silently
         if (data && data.length) {
             const unit = mode === 'multiYear' ? 'years' : 'days';
             const count = mode === 'singleDay' ? '' : ` ${data.length} ${unit} loaded.`;
-            announceToScreenReader(`${describeHistoricalSelection()}.${count}`);
+            announceToScreenReader(`${describeHistoricalSelection()}.${count}${missing}`);
         }
     } catch (error) {
-        if (requestId !== historicalState.requestId || dialog.hidden) return;
+        if (!isCurrent()) return;
         container.removeAttribute('aria-busy');
         container.innerHTML = `<p class="error-message" role="alert">Couldn't load the historical weather. Check your connection, then try again.</p>`;
     }
@@ -5441,7 +5456,11 @@ async function fetchHistoricalRange(lat, lon, startDate, endDate) {
     const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startDate}&end_date=${endDate}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode&timezone=auto`;
 
     const response = await fetch(url);
-    if (!response.ok) throw new Error('Failed to fetch historical data');
+    if (!response.ok) {
+        const error = new Error('Failed to fetch historical data');
+        error.status = response.status;
+        throw error;
+    }
 
     const json = await response.json();
     const daily = json.daily;
@@ -5457,17 +5476,67 @@ async function fetchHistoricalRange(lat, lon, startDate, endDate) {
     }));
 }
 
-async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear) {
-    // The same month/day for each year in the window, newest first
+// Same Day Across Years needs one archive request per year. All twenty at
+// once got some turned away by Open-Meteo, and those years silently went
+// missing, so a few run at a time and a refused one is tried again.
+const HISTORICAL_PARALLEL_REQUESTS = 4;
+const HISTORICAL_RETRY_DELAYS_MS = [400, 1200];
+
+// fn(item) for each item, at most `limit` at a time; results stay in order.
+// Stops taking new items once isCurrent() is false; items not run are left
+// undefined. fn must not throw: catch inside it and return a value instead.
+async function mapLimited(items, limit, fn, isCurrent = () => true) {
+    const results = new Array(items.length);
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length && isCurrent()) {
+            const i = next++;
+            results[i] = await fn(items[i], i);
+        }
+    };
+    const workers = Math.max(1, Math.min(limit, items.length));
+    await Promise.all(Array.from({ length: workers }, worker));
+    return results;
+}
+
+// The server turned it away or failed: worth asking again. Offline (no
+// status) or a bad request isn't, so those fail at once.
+const isRetryable = error => error && (error.status === 429 || error.status >= 500);
+
+// fn(), tried again after each delay while it fails retryably and the load is
+// still wanted; the last error is thrown. Each wait is spread by up to a
+// quarter, so requests refused together don't all come back together.
+async function withRetries(fn, isCurrent = () => true, delays = HISTORICAL_RETRY_DELAYS_MS) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (error) {
+            if (attempt >= delays.length || !isRetryable(error) || !isCurrent()) throw error;
+            const wait = delays[attempt] * (1 + Math.random() * 0.25);
+            await new Promise(resolve => setTimeout(resolve, wait));
+            if (!isCurrent()) throw error;
+        }
+    }
+}
+
+// "2003", "2003 and 2011", "1999, 2003 and 2011"
+function listYears(years) {
+    return years.length < 2 ? String(years[0])
+        : `${years.slice(0, -1).join(', ')} and ${years[years.length - 1]}`;
+}
+
+// The same calendar day in each year of the window, newest first. The array
+// carries failedYears: years that couldn't be loaded even after retrying.
+async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear, isCurrent = () => true) {
     const monthDay = date.slice(5);
     const today = HistoricalDates.todayISO();
     const dates = HistoricalDates.yearWindow(endYear)
         .map(year => HistoricalDates.addYears(`${year}-${monthDay}`, 0))
         .filter(iso => iso <= today);
 
-    const results = await Promise.all(dates.map(async (iso) => {
+    const results = await mapLimited(dates, HISTORICAL_PARALLEL_REQUESTS, async (iso) => {
         try {
-            const [day] = await fetchHistoricalRange(lat, lon, iso, iso);
+            const [day] = await withRetries(() => fetchHistoricalRange(lat, lon, iso, iso), isCurrent);
             if (!day) return null;
             // Feb 29 falls back to Feb 28 in non-leap years; name the day when it differs
             const year = String(HistoricalDates.yearOf(iso));
@@ -5477,16 +5546,18 @@ async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear) {
             return { ...day, label };
         } catch (e) {
             console.error(`Failed to fetch data for ${iso}:`, e);
-            return { failed: true };
+            return { failed: true, year: HistoricalDates.yearOf(iso) };
         }
-    }));
+    }, isCurrent);
 
-    // A year that failed is left out, but if no year returned data and any
-    // failed, it's a connection problem, not missing data: show the error
+    // If no year returned data and any failed, it's a connection problem,
+    // not missing data: let the caller show the error
     const days = results.filter(r => r && !r.failed);
-    if (!days.length && results.some(r => r && r.failed)) {
+    const failedYears = results.filter(r => r && r.failed).map(r => r.year);
+    if (!days.length && failedYears.length) {
         throw new Error('Failed to fetch historical data');
     }
+    days.failedYears = failedYears;
     return days;
 }
 
