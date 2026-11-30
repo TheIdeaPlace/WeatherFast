@@ -155,9 +155,10 @@ describe('Historical Weather dialog', () => {
     expect(byId(prevHint).textContent).toBe('Shows the same 30 days a year earlier');
   });
 
-  test('the year descriptions never change, so nothing new is spoken on the focused button', async () => {
+  test('the year descriptions stay the same after a jump and when a button becomes unavailable', async () => {
     await chooseView('dailyBrowse');
     const before = [byId('hist-prev-year-hint').textContent, byId('hist-next-year-hint').textContent];
+    expect(before).toEqual(['Shows the same 30 days a year earlier', 'Shows the same 30 days a year later']);
     await press('hist-prev-year-btn');
     // Five days back: a year on is always in the future, even across Feb 29
     await loadDate(window.HistoricalDates.addDays(today(), -5));
