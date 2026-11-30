@@ -146,20 +146,23 @@ describe('Historical Weather dialog', () => {
     await press('hist-next-year-btn');
     await press('hist-next-year-btn');
     expect(archiveRequests()).toEqual([{ start: `${year() - 2}-06-10`, end: `${year() - 2}-07-09` }]);
-    // The name is the visible label; the target year is the description
+    // The name is the visible label; the description says what it does
     expect(byId('hist-next-year-btn').hasAttribute('aria-label')).toBe(false);
     expect(byId('hist-next-year-btn').textContent).toBe('Next Year');
     const hintId = byId('hist-next-year-btn').getAttribute('aria-describedby');
-    expect(byId(hintId).textContent).toBe(`Shows the same 30 days in ${year() - 1}`);
+    expect(byId(hintId).textContent).toBe('Shows the same 30 days a year later');
+    const prevHint = byId('hist-prev-year-btn').getAttribute('aria-describedby');
+    expect(byId(prevHint).textContent).toBe('Shows the same 30 days a year earlier');
   });
 
-  test('an unavailable year button has no description', async () => {
+  test('the year descriptions never change, so nothing new is spoken on the focused button', async () => {
     await chooseView('dailyBrowse');
+    const before = [byId('hist-prev-year-hint').textContent, byId('hist-next-year-hint').textContent];
+    await press('hist-prev-year-btn');
     // Five days back: a year on is always in the future, even across Feb 29
     await loadDate(window.HistoricalDates.addDays(today(), -5));
     expect(disabled('hist-next-year-btn')).toBe(true);
-    expect(byId('hist-next-year-hint').textContent).toBe('');
-    expect(byId('hist-prev-year-hint').textContent).not.toBe('');
+    expect([byId('hist-prev-year-hint').textContent, byId('hist-next-year-hint').textContent]).toEqual(before);
   });
 
   test('a year jump from Feb 29 lands on Feb 28', async () => {
