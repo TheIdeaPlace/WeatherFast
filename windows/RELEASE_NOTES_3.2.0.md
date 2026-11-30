@@ -8,4 +8,5 @@ WeatherFast 3.2.0 for Windows makes Historical Weather easier to page through. I
 ## Fixed
 
 - **February 29 across years.** Multi-Year on February 29 now shows February 28 in years without a February 29. Before, three of every four years showed as unavailable.
+- **A Historical Weather load that fails is now read out.** Focus moves to the message. Before, the error appeared while focus stayed on Load, so nothing was read.
 - **Recent days in Historical Weather.** WeatherFast no longer saves empty results, or the last ten days (which are still partial), in its permanent cache, so a recent day that once came back blank now loads. A city whose time zone is behind your computer's also gets today's data.

@@ -5230,8 +5230,9 @@ function showHistoricalWeather(cityKey, lat, lon) {
             <div class="historical-date-nav" id="hist-year-nav" hidden>
                 <button type="button" id="hist-prev-year-btn" aria-describedby="hist-prev-year-hint">Previous Year</button>
                 <button type="button" id="hist-next-year-btn" aria-describedby="hist-next-year-hint">Next Year</button>
-                <span id="hist-prev-year-hint" class="visually-hidden"></span>
-                <span id="hist-next-year-hint" class="visually-hidden"></span>
+                <!-- hidden: reached only as the buttons' descriptions, never read on their own -->
+                <span id="hist-prev-year-hint" hidden></span>
+                <span id="hist-next-year-hint" hidden></span>
             </div>
         </div>
         <div id="historical-data-container">
@@ -5308,7 +5309,7 @@ function loadHistoricalDateFromInput() {
     const input = document.getElementById('hist-date-input');
     const value = input ? input.value : '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !HistoricalDates.inArchive(value)) {
-        announceToScreenReader(`Choose a date from January 1, 1940 through today.`);
+        announceToScreenReader(`Choose a date from January 1, 1940 through ${HistoricalDates.formatLong(HistoricalDates.todayISO())}.`);
         if (input) input.focus();
         return;
     }
@@ -5488,12 +5489,13 @@ async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear) {
         }
     }));
 
-    // A year that failed is left out, but if every year failed it's a
-    // connection problem, not missing data, so let the caller show the error
-    if (results.length && results.every(r => r && r.failed)) {
+    // A year that failed is left out, but if no year returned data and any
+    // failed, it's a connection problem, not missing data: show the error
+    const days = results.filter(r => r && !r.failed);
+    if (!days.length && results.some(r => r && r.failed)) {
         throw new Error('Failed to fetch historical data');
     }
-    return results.filter(r => r && !r.failed);
+    return days;
 }
 
 // A list box only in List view; otherwise a plain container again

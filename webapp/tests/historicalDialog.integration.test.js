@@ -155,7 +155,8 @@ describe('Historical Weather dialog', () => {
 
   test('an unavailable year button has no description', async () => {
     await chooseView('dailyBrowse');
-    await loadDate(window.HistoricalDates.addYears(today(), -1));
+    // Five days back: a year on is always in the future, even across Feb 29
+    await loadDate(window.HistoricalDates.addDays(today(), -5));
     expect(disabled('hist-next-year-btn')).toBe(true);
     expect(byId('hist-next-year-hint').textContent).toBe('');
     expect(byId('hist-prev-year-hint').textContent).not.toBe('');
@@ -338,6 +339,43 @@ describe('Historical Weather loading and speech', () => {
     window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
     await settle();
     expect(byId('historical-data-container').querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  test('some years failing and the rest empty is still a connection error', async () => {
+    let n = 0;
+    fetch.mockImplementation(async () => {
+      if (n++ % 2) throw new TypeError('Failed to fetch');
+      return { ok: true, json: async () => ({ daily: { time: [] } }) };
+    });
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await settle();
+    expect(byId('historical-data-container').querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  test('the results are not a list box while a load is running', async () => {
+    window.switchView('list');
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await settle();
+    expect(byId('historical-data-container').getAttribute('role')).toBe('listbox');
+    const archive = deferArchive();
+    await chooseView('dailyBrowse');
+    expect(byId('historical-data-container').hasAttribute('role')).toBe(false);
+    archive.release();
+    await settle();
+    expect(byId('historical-data-container').getAttribute('role')).toBe('listbox');
+  });
+
+  test('a date outside the archive names the last date it has', async () => {
+    byId('hist-date-input').value = '1939-12-31';
+    byId('hist-load-btn').click();
+    await settle();
+    expect(announce).toHaveBeenCalledWith(
+      `Choose a date from January 1, 1940 through ${window.HistoricalDates.formatLong(window.HistoricalDates.todayISO())}.`);
+  });
+
+  test('the year descriptions are not read as text of their own', () => {
+    expect(byId('hist-prev-year-hint').hidden).toBe(true);
+    expect(byId('hist-next-year-hint').hidden).toBe(true);
   });
 
   test('an empty result names what was asked for', async () => {
