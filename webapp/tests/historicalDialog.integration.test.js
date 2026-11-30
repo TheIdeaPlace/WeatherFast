@@ -81,7 +81,8 @@ beforeAll(() => {
   localStorage.getItem.mockReturnValue(null);
 
   // Load the scripts the way the page does, as classic scripts sharing one global scope
-  for (const file of ['historical-dates.js', 'app.js']) {
+  // in the order index.html lists them
+  for (const file of ['places.js', 'historical-dates.js', 'app.js']) {
     const script = document.createElement('script');
     script.textContent = fs.readFileSync(path.join(ROOT, file), 'utf8');
     document.body.appendChild(script);
@@ -145,7 +146,19 @@ describe('Historical Weather dialog', () => {
     await press('hist-next-year-btn');
     await press('hist-next-year-btn');
     expect(archiveRequests()).toEqual([{ start: `${year() - 2}-06-10`, end: `${year() - 2}-07-09` }]);
-    expect(byId('hist-next-year-btn').getAttribute('aria-label')).toContain(String(year() - 1));
+    // The name is the visible label; the target year is the description
+    expect(byId('hist-next-year-btn').hasAttribute('aria-label')).toBe(false);
+    expect(byId('hist-next-year-btn').textContent).toBe('Next Year');
+    const hintId = byId('hist-next-year-btn').getAttribute('aria-describedby');
+    expect(byId(hintId).textContent).toBe(`Shows the same 30 days in ${year() - 1}`);
+  });
+
+  test('an unavailable year button has no description', async () => {
+    await chooseView('dailyBrowse');
+    await loadDate(window.HistoricalDates.addYears(today(), -1));
+    expect(disabled('hist-next-year-btn')).toBe(true);
+    expect(byId('hist-next-year-hint').textContent).toBe('');
+    expect(byId('hist-prev-year-hint').textContent).not.toBe('');
   });
 
   test('a year jump from Feb 29 lands on Feb 28', async () => {
@@ -229,5 +242,128 @@ describe('Historical Weather dialog', () => {
     expect(starts).toContain('2023-02-28');
     expect(starts).not.toContain('2023-02-29');
     expect(byId('historical-data-container').textContent).toContain('2023 (February 28)');
+  });
+});
+
+describe('Historical Weather loading and speech', () => {
+  const realFetch = () => fetch.getMockImplementation();
+  let normalFetch;
+  let announce;
+
+  beforeAll(() => { normalFetch = realFetch(); });
+
+  beforeEach(() => {
+    announce = jest.fn();
+    window.announceToScreenReader = announce;
+  });
+
+  afterEach(() => {
+    fetch.mockImplementation(normalFetch);
+    window.switchView('flat');
+  });
+
+  // Holds every archive response until release() is called
+  function deferArchive() {
+    const pending = [];
+    fetch.mockImplementation((url) => new Promise(resolve => {
+      pending.push(() => resolve({ ok: true, json: async () => archiveResponse(String(url)) }));
+    }));
+    return { release: () => pending.splice(0).forEach(fn => fn()) };
+  }
+
+  test('one announcement per load, saying what is shown', async () => {
+    await chooseView('dailyBrowse');
+    announce.mockClear();
+    await press('hist-prev-year-btn');
+    const spoken = announce.mock.calls.map(c => c[0]);
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0]).toMatch(/ to .*\. 30 days loaded\.$/);
+  });
+
+  test('busy while loading, then not', async () => {
+    const archive = deferArchive();
+    await chooseView('dailyBrowse');
+    expect(byId('historical-data-container').getAttribute('aria-busy')).toBe('true');
+    archive.release();
+    await settle();
+    expect(byId('historical-data-container').hasAttribute('aria-busy')).toBe(false);
+  });
+
+  test('a superseded load is ignored', async () => {
+    await chooseView('dailyBrowse');
+    const archive = deferArchive();
+    byId('hist-prev-year-btn').click();          // first load, left waiting
+    const first = byId('historical-current-date').textContent;
+    fetch.mockImplementation(normalFetch);
+    await press('hist-prev-year-btn');            // second load finishes
+    const shown = byId('historical-data-container').textContent;
+    announce.mockClear();
+    archive.release();                            // the first one finishes late
+    await settle();
+    expect(byId('historical-data-container').textContent).toBe(shown);
+    expect(byId('historical-current-date').textContent).not.toBe(first);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  test('a load that finishes after Close is ignored', async () => {
+    const archive = deferArchive();
+    await chooseView('dailyBrowse');
+    byId('close-historical-weather-btn').click();
+    announce.mockClear();
+    archive.release();
+    await settle();
+    expect(byId('historical-weather-dialog').hidden).toBe(true);
+    expect(announce).not.toHaveBeenCalled();
+    expect(byId('historical-data-container').textContent).toContain('Loading');
+  });
+
+  test('a failed load shows an alert, and no list box', async () => {
+    window.switchView('list');
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await settle();
+    expect(byId('historical-data-container').getAttribute('role')).toBe('listbox');
+
+    fetch.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+    await chooseView('dailyBrowse');
+    const container = byId('historical-data-container');
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert.textContent).toBe("Couldn't load the historical weather. Check your connection, then try again.");
+    expect(container.hasAttribute('role')).toBe(false);
+    expect(container.hasAttribute('tabindex')).toBe(false);
+    expect(container.hasAttribute('aria-activedescendant')).toBe(false);
+  });
+
+  test('offline, Same Day Across Years shows the connection error, not "no data"', async () => {
+    fetch.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await settle();
+    expect(byId('historical-data-container').querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  test('an empty result names what was asked for', async () => {
+    fetch.mockImplementation(async () => ({ ok: true, json: async () => ({ daily: { time: [] } }) }));
+    await chooseView('dailyBrowse');
+    const text = byId('historical-data-container').textContent;
+    expect(text).toMatch(/^No historical data for .+ to .+\.$/);
+    expect(announce).toHaveBeenCalledWith(text);
+  });
+
+  test('List view: arrows move one row, with nothing announced, after several pages', async () => {
+    window.switchView('list');
+    window.showHistoricalWeather('Madison, Wisconsin, United States', 43.07, -89.38);
+    await settle();
+    await chooseView('dailyBrowse');
+    await press('hist-prev-year-btn');
+    await press('hist-prev-year-btn');
+    const list = byId('historical-data-container');
+    expect(list.getAttribute('role')).toBe('listbox');
+    expect(list.getAttribute('aria-label')).toBe('Historical weather by day');
+    announce.mockClear();
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(list.getAttribute('aria-activedescendant')).toBe('hist-list-item-1');
+    expect(list.querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
+    expect(announce).not.toHaveBeenCalled();
+    // Options are named by their own text
+    expect(byId('hist-list-item-1').hasAttribute('aria-label')).toBe(false);
   });
 });

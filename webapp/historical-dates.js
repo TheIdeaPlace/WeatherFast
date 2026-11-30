@@ -25,9 +25,14 @@
         return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     }
 
-    // Today's calendar date where the user is
+    // The newest date the archive serves: today where the user is, but no
+    // later than today in UTC. The archive rejects any date after its own
+    // today, so a user east of UTC in their morning would otherwise ask for
+    // tomorrow and get an error.
     function todayISO(now = new Date()) {
-        return format(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        const local = format(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        const utc = format(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate());
+        return local < utc ? local : utc;
     }
 
     function addDays(iso, days) {
