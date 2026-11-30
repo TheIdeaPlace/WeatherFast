@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Clear Cache - FastWeather</title>
+    <title>Clear Cache - WeatherFast</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -67,8 +67,8 @@
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>🧹 Clear FastWeather Cache</h1>
+    <main class="container">
+        <h1>🧹 Clear WeatherFast Cache</h1>
         
         <div class="info">
             <strong>Why use this?</strong>
@@ -77,9 +77,9 @@
 
         <button onclick="clearAllCaches()">Clear All Caches</button>
         <button onclick="unregisterServiceWorker()">Unregister Service Worker</button>
-        <button onclick="fullReset()">Full Reset (Recommended)</button>
+        <button onclick="fullReset()">Full Reset (also deletes your saved cities)</button>
         
-        <div id="status" class="status"></div>
+        <div id="status" class="status" role="status" aria-live="polite"></div>
 
         <div class="info" style="margin-top: 30px;">
             <strong>Manual alternatives:</strong>
@@ -91,9 +91,9 @@
         </div>
 
         <p style="margin-top: 30px;">
-            <a href="index.html">← Back to FastWeather</a>
+            <a href="index.html">← Back to WeatherFast</a>
         </p>
-    </div>
+    </main>
 
     <script>
         function showStatus(message, isSuccess) {
@@ -139,6 +139,8 @@
         }
 
         async function fullReset() {
+            // It deletes your saved cities and settings too, so ask first
+            if (!confirm('Full Reset also deletes your saved cities and settings. Continue?')) return;
             try {
                 // Clear caches
                 const cacheNames = await caches.keys();

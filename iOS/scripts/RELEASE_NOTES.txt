@@ -1,17 +1,18 @@
-New in this build: jump a year in Historical Weather
+This build is the candidate for the next App Store release, WeatherFast 1.6.1. It has everything from the earlier 1.6.1 test builds: Places of the World, and year jumps and fixes in Historical Weather.
 
-When you browse 30 days in a row in Historical Weather, there are now Previous Year and Next Year buttons under the day arrows. They show the same 30 days in the year before or after, so you can compare a stretch of days across years without going back to the date picker.
+New since the App Store version
+- Places of the World: in Browse, lists of famous bridges, places known for extreme weather, and beaches, each with current weather and a short note on why it's known.
+- Historical Weather: when you browse 30 days in a row, Previous Year and Next Year buttons show the same 30 days in the year before or after.
 
-Also fixed in Historical Weather
+Fixed in Historical Weather
 - Browse Days shows exactly 30 days. Before, each page repeated the last day of the page before it.
 - Browsing near today no longer shows an error. The range now ends at today.
 - Looking at February 29 across years now shows February 28 in years without a February 29. Before, only leap years appeared.
 
 What to test
-- Open a city, open Historical Weather, load history, and choose Browse Days.
-- Press Previous Year a few times. The days should stay the same and only the year should change.
-- Press Next Year until it's dimmed. It dims when the next year's range would start today or later.
+- In Browse, open Places of the World and each of its lists, and check that the weather loads.
+- Open a city, open Historical Weather, load history, and choose Browse Days. Press Previous Year and Next Year. The days should stay the same and only the year should change.
 - Use Next 30 Days to get close to today. The last page should end today, with no error.
-- Start Browse Days on February 29, 2024, then press Next Year. It should land on February 28, 2025.
 - Pick February 29, 2024 and choose History. Years without a February 29 should show February 28.
-- With VoiceOver, check that the buttons read "Previous year" and "Next year" and that their hints name the year they go to.
+- With VoiceOver, check that the Previous Year and Next Year buttons read their names and that their hints name the year they go to.
+- Use the app as you normally do. If nothing is wrong, this build goes to the App Store.
