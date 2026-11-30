@@ -2,8 +2,8 @@
 // Enables offline functionality and faster loading
 // UPDATED: November 24, 2026 - WeatherFast name
 
-const CACHE_NAME = 'fastweather-v12';
-const RUNTIME_CACHE = 'fastweather-runtime-v12';
+const CACHE_NAME = 'fastweather-v13';
+const RUNTIME_CACHE = 'fastweather-runtime-v13';
 
 // Files to cache for offline use
 const STATIC_CACHE_URLS = [
@@ -12,6 +12,7 @@ const STATIC_CACHE_URLS = [
     './styles.css',
     './places.js',
     './app.js',
+    './historical-dates.js',
     './us-cities-cached.json',
     './international-cities-cached.json',
     './places-of-the-world.json',

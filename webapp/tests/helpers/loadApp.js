@@ -94,6 +94,7 @@ export function loadApp() {
     window.confirm = jest.fn(() => true);
     installFetch();
     window.eval(read('places.js'));
+    window.eval(read('historical-dates.js'));
     window.eval(read('app.js') + `
         window.__t = {
             get currentStateCities() { return currentStateCities; },

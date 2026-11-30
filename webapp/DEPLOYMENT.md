@@ -12,6 +12,7 @@ Upload these files from `webapp/` folder to your server:
 - [ ] `styles.css`
 - [ ] `places.js` (Places of the World helpers; `index.html` loads it before `app.js`)
 - [ ] `app.js`
+- [ ] `historical-dates.js`
 - [ ] `service-worker.js`
 - [ ] `manifest.json`
 - [ ] `robots.txt`

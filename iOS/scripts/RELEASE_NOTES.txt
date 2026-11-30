@@ -1,19 +1,18 @@
-New in this build: Places of the World
+This build is the candidate for the next App Store release, WeatherFast 1.6.1. It has everything from the earlier 1.6.1 test builds: Places of the World, and year jumps and fixes in Historical Weather.
 
-The Browse tab has a new entry next to United States and International. Places of the World opens lists of famous places around the world, and you can check the weather at any of them, the same way you browse a state or a country.
+New since the App Store version
+- Places of the World: in Browse, lists of famous bridges, places known for extreme weather, and beaches, each with current weather and a short note on why it's known.
+- Historical Weather: when you browse 30 days in a row, Previous Year and Next Year buttons show the same 30 days in the year before or after.
 
-There are three lists to start:
-- Famous Bridges: 153 bridges, from the Golden Gate to the Millau Viaduct.
-- Extreme Weather: 150 places known for record heat, cold, wind, rain, snow and lightning, including mountain summits and Antarctic research stations.
-- Beaches of the World: 144 famous beaches on every continent.
-
-Each place shows its current weather, where it is, and a short note on why it's known. Open a place for the full forecast, or use the Add to My Cities action to save it. A saved place keeps its name, for example "Golden Gate Bridge, San Francisco". You can sort a list, search it by name or by country or state, and star it to keep it at the top of Browse.
+Fixed in Historical Weather
+- Browse Days shows exactly 30 days. Before, each page repeated the last day of the page before it.
+- Browsing near today no longer shows an error. The range now ends at today.
+- Looking at February 29 across years now shows February 28 in years without a February 29. Before, only leap years appeared.
 
 What to test
-- In Browse, open Places of the World, then each of the three lists, and check that the weather loads.
-- With VoiceOver, check that each place reads its name, weather, location and note, and that the Add to My Cities action works.
-- Search a list by a country or state, such as Japan or Hawaii.
-- Open a few places and check that the forecast makes sense for where they are. Summits and polar stations should be very cold.
-- Star a list, then check that it appears under Favorites in Browse.
-- If a place seems to be in the wrong spot, or its note is wrong, please tell us which one.
-- What other lists would you like to see? Send us your ideas through TestFlight feedback.
+- In Browse, open Places of the World and each of its lists, and check that the weather loads.
+- Open a city, open Historical Weather, load history, and choose Browse Days. Press Previous Year and Next Year. The days should stay the same and only the year should change.
+- Use Next 30 Days to get close to today. The last page should end today, with no error.
+- Pick February 29, 2024 and choose History. Years without a February 29 should show February 28.
+- With VoiceOver, check that the Previous Year and Next Year buttons read their names and that their hints name the year they go to.
+- Use the app as you normally do. If nothing is wrong, this build goes to the App Store.
