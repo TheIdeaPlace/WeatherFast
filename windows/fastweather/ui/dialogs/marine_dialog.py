@@ -9,6 +9,7 @@ import threading
 import wx
 
 from ...services import marine_service
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
 from ..formatters import degrees_to_cardinal
 
@@ -60,7 +61,7 @@ class MarineDialog(wx.Dialog):
             try:
                 data = marine_service.fetch_marine_summary(lat, lon)
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._error, str(e))
+                wx.CallAfter(self._error, plain(e))
                 return
             wx.CallAfter(self._ready, data)
 

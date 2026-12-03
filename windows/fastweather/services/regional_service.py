@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from ..geo import CARDINALS_8, destination_point
 from ..models.regional import RegionalTile
 from . import geocoding_service, weather_service
+from .errors import plain
 
 
 def _tile_weather(tile):
@@ -22,7 +23,7 @@ def _tile_weather(tile):
         tile.wind_kmh = curr.get("wind_speed_10m")
         tile.wind_dir = curr.get("wind_direction_10m")
     except Exception as e:  # noqa: BLE001
-        tile.error = str(e)
+        tile.error = plain(e)
     return tile
 
 

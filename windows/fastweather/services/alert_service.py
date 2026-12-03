@@ -10,6 +10,7 @@ import requests
 
 from ..cache.memory_cache import TTLCache
 from . import http, nws
+from .errors import PlainError
 
 NWS_ALERTS_URL = "https://api.weather.gov/alerts/active"
 NWS_ZONES_URL = "https://api.weather.gov/zones"
@@ -36,7 +37,7 @@ def _is_out_of_bounds(error):
 
 def _features(data):
     if not isinstance(data, dict) or not isinstance(data.get("features"), list):
-        raise ValueError("The National Weather Service sent a reply with no list in it.")
+        raise PlainError("The National Weather Service sent a reply WeatherFast couldn't read.")
     return data["features"]
 
 
@@ -65,7 +66,7 @@ def check_alerts(lat, lon, named_us):
     if alerts or _covers_land(lat, lon):
         return alerts
     if named_us:
-        raise RuntimeError("The National Weather Service answered only for the water here.")
+        raise PlainError("The National Weather Service answered only for the water here.")
     raise _no_coverage()
 
 

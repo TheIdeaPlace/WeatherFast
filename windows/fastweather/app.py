@@ -28,6 +28,7 @@ from .ui.dialogs.config_dialog import WeatherConfigDialog
 from .ui.dialogs.location_browser import LocationBrowserDialog, add_summary
 from .ui.events import EVT_FETCH_RESULT
 from .services import alert_service, location_service, updater
+from .services.errors import plain
 from .ui.alert_format import RETRY, city_row_badge, highest, section_lines
 from .ui.dialogs.alert_browser_dialog import AlertBrowserDialog
 from .ui.dialogs.alert_detail_dialog import AlertDetailDialog
@@ -487,7 +488,7 @@ class MainFrame(wx.Frame):
                     f.write(text)
                 self.statusbar.SetStatusText(f"Saved {dlg.GetPath()}", 0)
             except Exception as e:  # noqa: BLE001
-                wx.MessageBox(f"Could not save: {e}", "Error", wx.OK | wx.ICON_ERROR)
+                wx.MessageBox(f"Could not save: {plain(e)}", "Error", wx.OK | wx.ICON_ERROR)
 
     # -- updates ---------------------------------------------------------------
     def _maybe_auto_check_updates(self):
@@ -687,7 +688,9 @@ class MainFrame(wx.Frame):
     def on_geo_error(self, err):
         self._geo_in_flight = False
         self.add_btn.Enable()
-        wx.MessageBox(f"Error: {err}", "Error", wx.OK | wx.ICON_ERROR)
+        self.statusbar.SetStatusText("Ready", 0)
+        wx.MessageBox(f"Couldn't search for the city. {err}", "Error", wx.OK | wx.ICON_ERROR)
+        self.city_input.SetFocus()
 
     def add_city_match(self, match):
         name = match["display"]
@@ -886,10 +889,10 @@ class MainFrame(wx.Frame):
         if error:
             self.full_alert_state = "error"
             self.full_alert_error = error
-            self.statusbar.SetStatusText(f"Could not check alerts for {city}", 0)
+            self.statusbar.SetStatusText(f"Couldn't check alerts for {city}", 0)
         elif alerts is None:
             self.full_alert_state = "off"
-            if self.statusbar.GetStatusText(0) == f"Could not check alerts for {city}":
+            if self.statusbar.GetStatusText(0) == f"Couldn't check alerts for {city}":
                 self.statusbar.SetStatusText("Ready", 0)  # an earlier failed check
         else:
             self.full_alert_state = "ok"
@@ -944,7 +947,7 @@ class MainFrame(wx.Frame):
         # another day (matches iOS, which clears alerts for a date offset).
         if self.day_offset == 0:
             alert_lines, alert_rows = section_lines(
-                self.full_alert_state, self.full_alerts, self.full_alert_error)
+                self.full_alert_state, self.full_alerts, self.full_alert_error, city)
         else:
             alert_lines, alert_rows = [], {}
 

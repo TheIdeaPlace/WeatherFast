@@ -11,8 +11,9 @@ import wx
 
 from ...places import is_named_us
 from ...services import alert_service
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
-from ..alert_format import detail_lines, no_coverage_text, summary_row
+from ..alert_format import detail_lines, failed_check_text, no_coverage_text, summary_row
 
 
 class AlertsDialog(wx.Dialog):
@@ -85,7 +86,7 @@ class AlertsDialog(wx.Dialog):
                 wx.CallAfter(self._not_covered)
                 return
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._error, str(e))
+                wx.CallAfter(self._error, plain(e))
                 return
             wx.CallAfter(self._ready, alerts)
 
@@ -94,12 +95,11 @@ class AlertsDialog(wx.Dialog):
     def _error(self, err):
         if not self._alive:
             return
-        self.status.SetLabel("Could not check alerts.")
+        self.status.SetLabel("Couldn't check alerts.")
         self.list_box.Clear()
         # Safety invariant: a failure is NOT "no alerts".
-        self.list_box.Append("Could not check for weather alerts.")
+        self.list_box.Append(failed_check_text(self.center[0]))
         self.list_box.Append(f"Reason: {err}")
-        self.list_box.Append("This does NOT mean there are no alerts - try again.")
         self.list_box.SetSelection(0)
 
     def _not_covered(self):

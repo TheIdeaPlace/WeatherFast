@@ -13,6 +13,7 @@ import wx
 from ...geo import CARDINALS_8
 from ...models.weather import condition_summary
 from ...services import directional_service, regional_service
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
 
 _RADII_MI = [50, 100, 150, 200, 250, 300, 350]
@@ -124,7 +125,7 @@ class AroundMeDialog(wx.Dialog):
             try:
                 result = regional_service.fetch_regional(name, lat, lon, radius_km)
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._around_error, str(e))
+                wx.CallAfter(self._around_error, plain(e))
                 return
             wx.CallAfter(self._around_ready, result)
 
@@ -184,7 +185,7 @@ class AroundMeDialog(wx.Dialog):
                     lat, lon, bearing, self.all_cities, mode=mode,
                     width=width, max_distance_km=max_km)
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._explore_error, str(e))
+                wx.CallAfter(self._explore_error, plain(e))
                 return
             wx.CallAfter(self._explore_ready, direction, cities)
 

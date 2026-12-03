@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import wx
 
 from ..ui.events import FetchResultEvent
+from .errors import plain
 
 
 class FetchManager:
@@ -30,7 +31,7 @@ class FetchManager:
         try:
             payload = fn()
         except Exception as e:  # noqa: BLE001 - surface any failure to the UI
-            error = str(e) or type(e).__name__  # never empty: that would read as success
+            error = plain(e)  # never empty: that would read as success
         # The target may be destroyed during shutdown; guard the post.
         try:
             wx.PostEvent(

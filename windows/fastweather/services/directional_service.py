@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ..geo import angular_diff, bearing_deg, cross_track_km, haversine_km
 from . import weather_service
+from .errors import plain
 
 ARC_WIDTHS = {"Narrow": 10, "Standard": 22.5, "Medium": 45, "Wide": 90}
 CORRIDOR_WIDTHS_KM = {"Narrow": 16, "Standard": 32, "Medium": 48, "Wide": 80}
@@ -52,7 +53,7 @@ def find_cities(center_lat, center_lon, bearing, all_cities, mode="arc",
             item["weather_code"] = curr.get("weather_code")
             item["cloud_cover"] = curr.get("cloud_cover")
         except Exception as e:  # noqa: BLE001
-            item["error"] = str(e)
+            item["error"] = plain(e)
         return item
 
     if results:

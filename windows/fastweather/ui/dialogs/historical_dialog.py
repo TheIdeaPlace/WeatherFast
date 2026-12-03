@@ -8,6 +8,7 @@ import wx.adv
 
 from ...models.weather import describe_weather_code
 from ...services import historical_service
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
 
 
@@ -210,7 +211,7 @@ class HistoricalDialog(wx.Dialog):
             try:
                 days = fn(lat, lon)
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._show_message, target_panel, token, f"Error: {e}")
+                wx.CallAfter(self._show_message, target_panel, token, f"Error: {plain(e)}")
                 return
             wx.CallAfter(self._render, target_panel, token, days)
 

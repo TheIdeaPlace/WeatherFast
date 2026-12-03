@@ -5,6 +5,7 @@ import threading
 import wx
 
 from ...services import radar_service
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
 
 
@@ -42,7 +43,7 @@ class RadarDialog(wx.Dialog):
             try:
                 nowcast = radar_service.fetch_nowcast(lat, lon)
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._error, str(e))
+                wx.CallAfter(self._error, plain(e))
                 return
             wx.CallAfter(self._ready, nowcast)
 

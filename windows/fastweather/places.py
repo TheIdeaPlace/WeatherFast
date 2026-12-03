@@ -91,6 +91,11 @@ def is_named_us(name):
     return "United States" in name or name in _nws_saved_names()
 
 
+def is_named_canada(name):
+    """Whether a city's name ends with Canada, as the place search writes it."""
+    return name.split(", ")[-1].strip() == "Canada"
+
+
 def category_label(category):
     """How a list reads in the chooser: "Famous Bridges (153 places)"."""
     n = len(category["places"])

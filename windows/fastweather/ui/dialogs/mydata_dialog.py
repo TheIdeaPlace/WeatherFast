@@ -11,6 +11,7 @@ import wx
 
 from ...models import mydata
 from ...services import mydata_service
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
 
 
@@ -118,7 +119,7 @@ class MyDataDialog(wx.Dialog):
             try:
                 values, errors = mydata_service.fetch_mydata(lat, lon, params)
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._error, str(e))
+                wx.CallAfter(self._error, plain(e))
                 return
             wx.CallAfter(self._ready, params, values, errors)
 

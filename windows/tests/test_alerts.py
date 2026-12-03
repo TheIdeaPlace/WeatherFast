@@ -6,6 +6,7 @@ import requests
 from fastweather.models import alert as A
 from fastweather.places import is_named_us
 from fastweather.services import alert_service, nws
+from fastweather.services.errors import PlainError
 from fastweather.ui import alert_format as F
 
 
@@ -170,7 +171,7 @@ class AlertServiceTests(unittest.TestCase):
         for reply in ({}, [], None, {"features": None}):
             with self.subTest(reply=reply):
                 alert_service.http.get_json = lambda *a, **k: reply
-                with self.assertRaises(ValueError):
+                with self.assertRaises(PlainError):
                     alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
 
     def _answers(self, zones, alerts=()):
@@ -229,6 +230,12 @@ class AlertServiceTests(unittest.TestCase):
             F.no_coverage_text("London"),
             "WeatherFast has no alert service for London. "
             "This does not mean there are no alerts.")
+
+    def test_no_coverage_in_canada_points_to_the_browser(self):
+        pointer = "Browse Weather Alerts covers Canada."
+        self.assertTrue(F.no_coverage_text("Toronto, Ontario, Canada").endswith(pointer))
+        for name in ("London, England, United Kingdom", "Canada, Kentucky, United States"):
+            self.assertNotIn(pointer, F.no_coverage_text(name))
 
 
 class CityRowBadgeTests(unittest.TestCase):
@@ -291,9 +298,10 @@ class SectionLinesTests(unittest.TestCase):
         self.assertEqual(F.section_lines("off"), ([], {}))
 
     def test_error_is_never_no_alerts(self):
-        lines, actions = F.section_lines("error", [], "down")
+        lines, actions = F.section_lines("error", [], "down", "Madison")
         text = " ".join(lines)
-        self.assertIn("Could not check", text)
+        self.assertIn("Couldn't check alerts for Madison. This does not mean there are no alerts.", lines)
+        self.assertIn("Reason: down", lines)
         self.assertNotIn("No active alerts", text)
         self.assertIn(F.RETRY, actions.values())
 
