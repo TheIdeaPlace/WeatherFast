@@ -1,0 +1,21 @@
+This build fixes what WeatherFast says about weather alerts, and which way it says the weather is moving. It's an internal test build.
+
+New in build 2
+- Outside the U.S., WeatherFast now asks Apple about alerts for every place. Before, it skipped countries that weren't on its own list, such as Mexico, Poland and Greece.
+- Developer Settings no longer says alerts work in Japan and Australia. Apple doesn't list them as covered for other apps.
+
+What to test in build 2
+- Open Mexico City, Warsaw and Athens and go to Weather Alerts. Each should list alerts or say "No active alerts". Build 1 said there was no alert service.
+- Open Nairobi, Tokyo and Sydney. Each should say WeatherFast has no alert service for that place, and that this does not mean there are no alerts. If any says "Couldn't check for alerts" every time, that's a bug.
+- Open London again. With no warnings in effect, it should still say "No active alerts".
+
+Correction: the build 1 notes said Tokyo and Sydney should say "No active alerts". That was wrong. "No alert service" is right for them.
+
+Fixed in build 1
+- Weather Alerts in a city's details says "No active alerts" only when that's known.
+- Weather Around Me: "Approaching" and "Moving away" were reversed.
+- Expected Precipitation: the side nearby precipitation is on, and the way it's moving, were reversed.
+- Puerto Rico, Guam and other U.S. territories get National Weather Service alerts.
+
+Known
+- Some U.S. bridges and beaches in Places of the World, such as Brooklyn Bridge and South Beach, are pinned over water. They say "Couldn't check for alerts" when there's no marine alert, and Try Again won't change that.
