@@ -3,13 +3,17 @@
 Python's own text for a network failure ("HTTPSConnectionPool(host=...): Max
 retries exceeded...") used to be put on screen, where a screen reader read all
 of it (#137). ``plain`` says which service failed and what to do, and the
-technical text goes to errors.log in the user's data folder.
+technical text goes to errors.log in the user's data folder, without the part of
+a web address that holds the place or the search.
 
 Kept free of wx so it can be tested.
 """
 
 import logging
 import os
+import re
+import socket
+import traceback
 from logging.handlers import RotatingFileHandler
 from urllib.parse import urlsplit
 
@@ -46,6 +50,10 @@ def start_log(folder):
     log.addHandler(handler)
 
 
+def _without_queries(text):
+    return re.sub(r"\?[^\s'\")>]*", "?...", text)
+
+
 def _service(error):
     request = getattr(error, "request", None)
     response = getattr(error, "response", None)
@@ -63,16 +71,24 @@ def _sentence(text):
 
 def plain(error):
     """The sentence to show for an exception. Never empty, never technical."""
-    log.warning("%s: %s", type(error).__name__, error)
     if isinstance(error, PlainError):
         return str(error) or "Something went wrong."
+    expected = isinstance(error, (requests.RequestException, OSError))
+    details = (f"{type(error).__name__}: {error}" if expected
+               else "".join(traceback.format_exception(error)))  # needed to find a bug
+    log.warning("%s", _without_queries(details))
     service = _service(error)
     if isinstance(error, requests.HTTPError):
         status = error.response.status_code if error.response is not None else None
         if status == 429:
             return _sentence(f"{service} is busy. Try again in a few minutes.")
+        if status and status < 500:  # waiting won't change the answer
+            return _sentence(f"{service} refused the request ({status}).")
         detail = f" ({status})" if status else ""
         return _sentence(f"{service} answered with an error{detail}. Try again in a few minutes.")
+    if isinstance(error, requests.exceptions.SSLError):
+        return (f"Couldn't make a secure connection to {service}. Check this computer's date and "
+                "time, and whether the network needs you to sign in.")
     # A connect timeout is both kinds; offline is the likelier reason
     if isinstance(error, requests.ConnectionError):
         return f"Can't reach {service}. Check your internet connection."
@@ -82,6 +98,8 @@ def plain(error):
         return _sentence(f"{service} sent a reply WeatherFast couldn't read. Try again in a few minutes.")
     if isinstance(error, requests.RequestException):
         return f"Couldn't get an answer from {service}. Try again in a few minutes."
+    if isinstance(error, (socket.gaierror, ConnectionError, TimeoutError)):
+        return "Can't reach the service. Check your internet connection."
     if isinstance(error, OSError) and error.strerror:
         return f"{error.strerror}."
-    return f"Something went wrong ({type(error).__name__}). Details are in WeatherFast's errors.log."
+    return "Something went wrong. Details are in errors.log, in %APPDATA%\\WeatherFast."

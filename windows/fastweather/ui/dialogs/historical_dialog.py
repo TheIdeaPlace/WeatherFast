@@ -55,7 +55,7 @@ def multi_year_end_limit(today=None):
 
 def format_day_line(day, fmt):
     if day.error:
-        return f"{day.date}: unavailable ({day.error})"
+        return f"{day.date}: unavailable. {day.error}"
     parts = [f"{day.date}:"]
     if day.temp_max is not None:
         parts.append(f"High {fmt.temperature_short(day.temp_max)}")

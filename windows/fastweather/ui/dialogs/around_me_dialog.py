@@ -157,7 +157,7 @@ class AroundMeDialog(wx.Dialog):
 
     def _tile_wx(self, tile):
         if tile.error:
-            return f"unavailable ({tile.error})"
+            return f"unavailable. {tile.error}"
         if tile.temp_c is None:
             return "unavailable"
         cond = condition_summary(tile.weather_code, tile.cloud_cover)

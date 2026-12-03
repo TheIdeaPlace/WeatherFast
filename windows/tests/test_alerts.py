@@ -5,7 +5,7 @@ import requests
 
 from fastweather.models import alert as A
 from fastweather.places import is_named_us
-from fastweather.services import alert_service, nws
+from fastweather.services import alert_browser_service, alert_service, nws
 from fastweather.services.errors import PlainError
 from fastweather.ui import alert_format as F
 
@@ -219,6 +219,14 @@ class AlertServiceTests(unittest.TestCase):
         self.assertEqual(alert_service.fetch_alerts(43.0, -89.0), [])
         self.assertEqual(self.asked, [alert_service.NWS_ALERTS_URL])
 
+    def test_browser_reply_without_an_alert_list_is_a_failed_check(self):
+        for region, service in (("us", "National Weather Service"), ("ca", "Environment Canada")):
+            for reply in ({}, {"features": None}, []):
+                with self.subTest(region=region, reply=reply):
+                    alert_service.http.get_json = lambda *a, **k: reply
+                    with self.assertRaisesRegex(PlainError, service):
+                        alert_browser_service.fetch_region_alerts(region, use_cache=False)
+
     def test_named_us_includes_saved_us_places(self):
         self.assertTrue(is_named_us("Madison, Wisconsin, United States"))
         self.assertTrue(is_named_us("Golden Gate Bridge, San Francisco"))
@@ -234,7 +242,10 @@ class AlertServiceTests(unittest.TestCase):
     def test_no_coverage_in_canada_points_to_the_browser(self):
         pointer = "Browse Weather Alerts covers Canada."
         self.assertTrue(F.no_coverage_text("Toronto, Ontario, Canada").endswith(pointer))
-        for name in ("London, England, United Kingdom", "Canada, Kentucky, United States"):
+        for name in ("Lions Gate Bridge, Vancouver", "Hudson Bay - Canada"):
+            self.assertTrue(F.no_coverage_text(name).endswith(pointer), name)
+        for name in ("London, England, United Kingdom", "Canada, Kentucky, United States",
+                     "Golden Gate Bridge, San Francisco", "Little Canada, Minnesota, United States"):
             self.assertNotIn(pointer, F.no_coverage_text(name))
 
 
