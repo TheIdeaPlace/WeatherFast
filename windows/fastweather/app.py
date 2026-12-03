@@ -710,7 +710,8 @@ class MainFrame(wx.Frame):
         # Land on the city in the list, so the screen reader says what was
         # added (focus used to go back to the empty search box).
         self.city_list.SetSelection(self.cities.names().index(name))
-        self.city_list.SetFocus()
+        if self._on_list_page():  # hidden if Full Weather opened while searching
+            self.city_list.SetFocus()
         self.update_buttons()
 
     def on_browse_alerts(self, event):
