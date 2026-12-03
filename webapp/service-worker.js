@@ -1,9 +1,9 @@
 // FastWeather Service Worker
 // Enables offline functionality and faster loading
-// UPDATED: December 2, 2026 - 2.4.2, a failed alert check is never "no alerts"
+// UPDATED: December 3, 2026 - 2.4.3, the Country filter searches the right country
 
-const CACHE_NAME = 'fastweather-v16';
-const RUNTIME_CACHE = 'fastweather-runtime-v16';
+const CACHE_NAME = 'fastweather-v17';
+const RUNTIME_CACHE = 'fastweather-runtime-v17';
 
 // Files to cache for offline use
 const STATIC_CACHE_URLS = [
