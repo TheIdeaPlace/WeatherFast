@@ -509,9 +509,10 @@ a problem is never mistaken for good news:</p>
 now.</li>
 <li><strong>"No active alerts."</strong> — the check succeeded and there
 is nothing in effect.</li>
-<li><strong>"Could not check for alerts."</strong> — the check itself
-failed. This is <em>not</em> the same as no alerts, and the section says
-so. Press Enter on the line below it to try again.</li>
+<li><strong>"Couldn't check alerts for" the place</strong> — the check
+itself failed. This is <em>not</em> the same as no alerts, and the
+section says so. The reason is on the next line. Press Enter on the line
+after that to try again.</li>
 </ul>
 <p>Alerts are shown for today only. Moving to another day with
 <strong>Prev Day</strong> or <strong>Next Day</strong> hides them,
@@ -597,8 +598,16 @@ As<strong>t</strong>ronomy. Escape closes each of these windows.</p>
 in a separate window. Alerts are listed with the most serious first;
 select one and choose <strong>View Details</strong> (or press Enter) to
 read the full alert. When there are none, the dialog clearly says so,
-and if the check fails it says the check could not be completed — a
-failure is never reported as "no alerts."</p>
+and if the check fails it says it couldn't check, with the reason on the
+next line — a failure is never reported as "no alerts."</p>
+<p>For a place outside the United States, it says WeatherFast has no
+alert service for that place, which is not the same as no alerts. This
+window checks only the National Weather Service; for Canada, use
+<strong>Browse Weather Alerts</strong>.</p>
+<p>Some U.S. bridges and beaches in Places of the World are pinned over
+water, where the National Weather Service may answer only for the sea.
+With no marine alert in effect, those say "Couldn't check alerts", and
+trying again won't change that.</p>
 <p>The same alerts also appear at the top of the city's Full Weather
 report, which is usually the quicker route — see <strong>Alerts in the
 report</strong>. This window remains useful when you want the alerts on
@@ -805,8 +814,12 @@ menu.</p>
 <h2 id="data-and-privacy">Data and Privacy</h2>
 <p>WeatherFast needs no account, sign-in, or API key. It stores its data
 locally under <code>%APPDATA%\WeatherFast</code> — your city list, your
-display and unit preferences, browse favorites, and a small cache.
-Nothing is uploaded about you.</p>
+display and unit preferences, browse favorites, and a small cache. When
+something goes wrong, the technical details go to
+<code>errors.log</code> in the same folder. Web addresses in it leave
+out the part that holds a place or a search. Read it before you share
+it, because an unexpected error can still include other details. Nothing
+is uploaded about you.</p>
 <p>The app contacts these services only to fetch the data you ask
 for:</p>
 <ul>
