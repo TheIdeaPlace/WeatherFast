@@ -310,8 +310,8 @@ class WeatherService: ObservableObject {
         // Also drop marine cache entries for this city so they don't linger (L4)
         marineCache = marineCache.filter { $0.key.cityId != city.id }
         marineCacheTimestamps = marineCacheTimestamps.filter { $0.key.cityId != city.id }
-        alertsCache.removeValue(forKey: city.id)
-        citiesWithoutWeatherKitAlerts.remove(city.id)
+        alertsCache.removeValue(forKey: alertPoint(city))
+        pointsWithoutWeatherKitAlerts.remove(alertPoint(city))
         saveCities()
     }
     
@@ -327,7 +327,7 @@ class WeatherService: ObservableObject {
         marineCache = [:]
         marineCacheTimestamps = [:]
         alertsCache = [:]
-        citiesWithoutWeatherKitAlerts = []
+        pointsWithoutWeatherKitAlerts = []
     }
     
     // MARK: - Weather Fetching
@@ -1562,46 +1562,20 @@ class WeatherService: ObservableObject {
     
     // MARK: - Weather Alerts (NWS & WeatherKit)
     
-    private var alertsCache: [UUID: (alerts: [WeatherAlert], timestamp: Date)] = [:]
+    private var alertsCache: [String: (alerts: [WeatherAlert], timestamp: Date)] = [:]
+    // Keyed by "lat,lon": Weather Around Me and My Location make a new City each time.
     // alertsCache is @MainActor-isolated (WeatherService is @MainActor); no lock needed.
 
-    /// Cities WeatherKit answered "region unsupported" for.
-    private var citiesWithoutWeatherKitAlerts: Set<UUID> = []
+    /// "lat,lon" of places WeatherKit said it has no alerts for. By place, not city ID, because
+    /// Weather Around Me makes a new City each time.
+    private var pointsWithoutWeatherKitAlerts: Set<String> = []
+
+    private func alertPoint(_ city: City) -> String { "\(city.latitude),\(city.longitude)" }
 
     // Coordinate-keyed cache of WeatherKit current WMO codes for the lightweight browse/regional
     // paths, with a short TTL. Avoids redundant WeatherKit billing — HI-1. Shared TTLCache type.
     private let wkConditionCache = TTLCache<String, Int>(ttl: 10 * 60)
     private let alertsCacheMinutes: TimeInterval = 5
-    
-    /// Countries where WeatherKit alerts are known to work
-    /// Source: Apple WeatherKit documentation and real-world testing
-    private let weatherKitSupportedCountries = Set([
-        "United States",
-        "Canada",
-        "United Kingdom",
-        "Germany",
-        "France",
-        "Spain",
-        "Italy",
-        "Netherlands",
-        "Belgium",
-        "Austria",
-        "Switzerland",
-        "Denmark",
-        "Sweden",
-        "Norway",
-        "Finland",
-        "Ireland",
-        "Portugal",
-        "Japan",
-        "Australia",
-        "New Zealand"
-    ])
-    
-    /// Checks if WeatherKit alerts are likely supported for this country
-    private func isWeatherKitSupported(for city: City) -> Bool {
-        return weatherKitSupportedCountries.contains(city.country)
-    }
     
     /// Country names the National Weather Service covers.
     private let nwsCountries: Set<String> = [
@@ -1615,7 +1589,7 @@ class WeatherService: ObservableObject {
 
     /// Fetches severe weather alerts using appropriate source based on location
     /// - US cities: National Weather Service (detailed alerts with full text)
-    /// - International: Apple WeatherKit (when feature flag enabled AND country supported)
+    /// - International: Apple WeatherKit (when feature flag enabled)
     /// - Returns: The alerts listed for the city. For an NWS city an empty list is not yet
     ///   "no alerts": use `checkAlerts(for:)` before saying that. Failures throw.
     enum AlertFetchError: Error {
@@ -1663,7 +1637,7 @@ class WeatherService: ObservableObject {
 
     func fetchNWSAlerts(for city: City) async throws -> [WeatherAlert] {
         // Check cache first, filtering out expired alerts
-        if let cached = alertsCache[city.id] {
+        if let cached = alertsCache[alertPoint(city)] {
             let age = Date().timeIntervalSince(cached.timestamp)
             if age < alertsCacheMinutes * 60 {
                 let activeAlerts = cached.alerts.filter { !$0.isExpired }
@@ -1676,10 +1650,11 @@ class WeatherService: ObservableObject {
             return try await fetchNWSAlertsDirectly(for: city)
         }
         
-        // International cities: Use WeatherKit if enabled AND country supported
+        // Everywhere else: ask WeatherKit, which says itself whether it has alerts for the place.
+        // A list of countries kept here left out some it covers (Mexico) and listed some it
+        // doesn't (Japan).
         guard FeatureFlags.shared.weatherKitAlertsEnabled,
-              isWeatherKitSupported(for: city),
-              !citiesWithoutWeatherKitAlerts.contains(city.id) else {
+              !pointsWithoutWeatherKitAlerts.contains(alertPoint(city)) else {
             throw AlertFetchError.notCovered
         }
         return try await fetchWeatherKitAlerts(for: city)
@@ -1759,7 +1734,7 @@ class WeatherService: ObservableObject {
             let activeAlerts = alerts.filter { !$0.isExpired }
             
             // Cache the results
-            alertsCache[city.id] = (activeAlerts, Date())
+            alertsCache[alertPoint(city)] = (activeAlerts, Date())
             
             return activeAlerts
 
@@ -1771,6 +1746,19 @@ class WeatherService: ObservableObject {
             throw error
         }
     }
+
+    #if canImport(WeatherKit)
+    /// What an empty WeatherKit alert list means: nil is "no alerts", anything else is why it isn't.
+    nonisolated static func meaningOfNoAlerts(
+        _ availability: WeatherAvailability.AvailabilityKind
+    ) -> AlertFetchError? {
+        switch availability {
+        case .available: return nil
+        case .unsupported: return .notCovered
+        default: return .unavailable
+        }
+    }
+    #endif
 
     /// Fetches weather alerts from Apple WeatherKit (international cities)
     private func fetchWeatherKitAlerts(for city: City) async throws -> [WeatherAlert] {
@@ -1786,14 +1774,14 @@ class WeatherService: ObservableObject {
 
             // An empty answer is "no alerts" only where WeatherKit says it has alert data.
             if (weatherAlerts ?? []).isEmpty {
-                switch availability.alertAvailability {
-                case .available:
-                    break
-                case .unsupported:
-                    citiesWithoutWeatherKitAlerts.insert(city.id)
+                switch Self.meaningOfNoAlerts(availability.alertAvailability) {
+                case .notCovered?:
+                    pointsWithoutWeatherKitAlerts.insert(alertPoint(city))
                     throw AlertFetchError.notCovered
-                default:
-                    throw AlertFetchError.unavailable
+                case let error?:
+                    throw error
+                case nil:
+                    break
                 }
             }
             
@@ -1834,7 +1822,7 @@ class WeatherService: ObservableObject {
             let activeAlerts = alerts.filter { !$0.isExpired }
             
             // Cache results
-            alertsCache[city.id] = (activeAlerts, Date())
+            alertsCache[alertPoint(city)] = (activeAlerts, Date())
 
             return activeAlerts
 

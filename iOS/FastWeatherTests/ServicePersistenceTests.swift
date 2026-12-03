@@ -340,9 +340,18 @@ final class AlertCoverageTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testUncoveredCountryThrowsNotCovered() async {
-        await assertNotCovered(city("Nairobi", "Kenya"))
+    // An empty WeatherKit list is "no alerts" only where WeatherKit says it has alert data.
+    func testEmptyWeatherKitAnswerDependsOnAvailability() {
+        XCTAssertNil(WeatherService.meaningOfNoAlerts(.available))
+        guard case .notCovered? = WeatherService.meaningOfNoAlerts(.unsupported) else {
+            return XCTFail("unsupported must be notCovered")
+        }
+        guard case .unavailable? = WeatherService.meaningOfNoAlerts(.temporarilyUnavailable) else {
+            return XCTFail("temporarilyUnavailable must be a failed check")
+        }
+        guard case .unavailable? = WeatherService.meaningOfNoAlerts(.unknown) else {
+            return XCTFail("unknown must be a failed check")
+        }
     }
 
     @MainActor
