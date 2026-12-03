@@ -5,8 +5,10 @@ New in build 2
 - Developer Settings no longer says alerts work in Japan and Australia. Apple doesn't list them as covered for other apps.
 
 What to test in build 2
-- Open Mexico City, Warsaw and Athens and go to Weather Alerts. Each should list alerts or say "No active alerts". Build 1 said there was no alert service.
-- Open Nairobi, Tokyo and Sydney. Each should say WeatherFast has no alert service for that place, and that this does not mean there are no alerts. If any says "Couldn't check for alerts" every time, that's a bug.
+These are what we expect from Apple's published list of sources. Nobody has tried them on a phone yet, so please report what you get.
+- Open Mexico City, Warsaw and Athens and go to Weather Alerts. We expect alerts or "No active alerts". Build 1 said there was no alert service.
+- Open Nairobi, Tokyo and Sydney. We expect each to say WeatherFast has no alert service for that place. If any says "Couldn't check for alerts" every time, that's a bug.
+- Open Marsh Harbour in the Bahamas. We expect "no alert service". If it says "No active alerts", tell us: Apple may be answering only for the sea there.
 - Open London again. With no warnings in effect, it should still say "No active alerts".
 
 Correction: the build 1 notes said Tokyo and Sydney should say "No active alerts". That was wrong. "No alert service" is right for them.

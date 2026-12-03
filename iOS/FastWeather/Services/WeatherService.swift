@@ -310,7 +310,7 @@ class WeatherService: ObservableObject {
         // Also drop marine cache entries for this city so they don't linger (L4)
         marineCache = marineCache.filter { $0.key.cityId != city.id }
         marineCacheTimestamps = marineCacheTimestamps.filter { $0.key.cityId != city.id }
-        alertsCache.removeValue(forKey: city.id)
+        alertsCache.removeValue(forKey: alertPoint(city))
         pointsWithoutWeatherKitAlerts.remove(alertPoint(city))
         saveCities()
     }
@@ -1562,7 +1562,8 @@ class WeatherService: ObservableObject {
     
     // MARK: - Weather Alerts (NWS & WeatherKit)
     
-    private var alertsCache: [UUID: (alerts: [WeatherAlert], timestamp: Date)] = [:]
+    private var alertsCache: [String: (alerts: [WeatherAlert], timestamp: Date)] = [:]
+    // Keyed by "lat,lon": Weather Around Me and My Location make a new City each time.
     // alertsCache is @MainActor-isolated (WeatherService is @MainActor); no lock needed.
 
     /// "lat,lon" of places WeatherKit said it has no alerts for. By place, not city ID, because
@@ -1636,7 +1637,7 @@ class WeatherService: ObservableObject {
 
     func fetchNWSAlerts(for city: City) async throws -> [WeatherAlert] {
         // Check cache first, filtering out expired alerts
-        if let cached = alertsCache[city.id] {
+        if let cached = alertsCache[alertPoint(city)] {
             let age = Date().timeIntervalSince(cached.timestamp)
             if age < alertsCacheMinutes * 60 {
                 let activeAlerts = cached.alerts.filter { !$0.isExpired }
@@ -1733,7 +1734,7 @@ class WeatherService: ObservableObject {
             let activeAlerts = alerts.filter { !$0.isExpired }
             
             // Cache the results
-            alertsCache[city.id] = (activeAlerts, Date())
+            alertsCache[alertPoint(city)] = (activeAlerts, Date())
             
             return activeAlerts
 
@@ -1821,7 +1822,7 @@ class WeatherService: ObservableObject {
             let activeAlerts = alerts.filter { !$0.isExpired }
             
             // Cache results
-            alertsCache[city.id] = (activeAlerts, Date())
+            alertsCache[alertPoint(city)] = (activeAlerts, Date())
 
             return activeAlerts
 
