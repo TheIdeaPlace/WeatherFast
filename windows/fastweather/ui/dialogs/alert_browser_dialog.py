@@ -13,6 +13,7 @@ import wx
 
 from ...models import alert as A
 from ...services import alert_browser_service as svc
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
 from ..alert_format import detail_lines, fmt_time
 
@@ -220,7 +221,7 @@ class AlertBrowserDialog(wx.Dialog):
             try:
                 alerts = svc.fetch_region_alerts(region["id"])
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._region_error, region["id"], str(e))
+                wx.CallAfter(self._region_error, region["id"], plain(e))
                 return
             wx.CallAfter(self._region_ready, region["id"], alerts)
 
@@ -235,10 +236,12 @@ class AlertBrowserDialog(wx.Dialog):
         if not self._is_current(region_id):
             return
         self._load_state = "error"
-        self.digest_status.SetLabel("Could not load alerts.")
+        self.digest_status.SetLabel("Couldn't load alerts.")
         self.group_list.Clear()
-        self.group_list.Append(f"Could not load alerts: {err}")
-        self.group_list.Append("This does NOT mean there are none - try again.")
+        self.group_list.Append(
+            f"Couldn't load alerts for {self.current_region['name']}. "
+            "This does not mean there are no alerts.")
+        self.group_list.Append(f"Reason: {err}")
         self.group_list.SetSelection(0)
 
     def _region_ready(self, region_id, alerts):

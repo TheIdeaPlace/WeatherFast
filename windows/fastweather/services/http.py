@@ -23,4 +23,8 @@ def get_json(url, params=None, headers=None, timeout=DEFAULT_TIMEOUT):
     """GET a URL and return parsed JSON, raising on HTTP error."""
     resp = session().get(url, params=params, headers=headers, timeout=timeout)
     resp.raise_for_status()
-    return resp.json()
+    try:
+        return resp.json()
+    except requests.JSONDecodeError as e:
+        e.response = resp  # so the message can name the service
+        raise

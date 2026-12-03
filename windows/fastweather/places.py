@@ -91,6 +91,19 @@ def is_named_us(name):
     return "United States" in name or name in _nws_saved_names()
 
 
+@lru_cache(maxsize=1)
+def _canada_saved_names():
+    return frozenset(saved_name(p) for c in load_categories() for p in c["places"]
+                     if p.get("country") == "Canada")
+
+
+def is_named_canada(name):
+    """Whether a city's name says it's in Canada: "Toronto, Ontario, Canada",
+    "Hudson Bay - Canada", or a saved Places of the World place, which names no
+    country ("Lions Gate Bridge, Vancouver")."""
+    return name == "Canada" or name.endswith((", Canada", " - Canada")) or name in _canada_saved_names()
+
+
 def category_label(category):
     """How a list reads in the chooser: "Famous Bridges (153 places)"."""
     n = len(category["places"])

@@ -10,6 +10,7 @@ import requests
 
 from ..cache.memory_cache import TTLCache
 from . import http, nws
+from .errors import PlainError
 
 NWS_ALERTS_URL = "https://api.weather.gov/alerts/active"
 NWS_ZONES_URL = "https://api.weather.gov/zones"
@@ -19,8 +20,10 @@ _out_of_bounds = set()  # points NWS said it doesn't cover, for this run
 _land = {}  # point -> whether NWS has a land zone there
 
 
-class NoAlertCoverage(Exception):
+class NoAlertCoverage(PlainError):
     """NWS has no alerts for this point, so nothing was checked."""
+
+    logged = False
 
 
 def _is_out_of_bounds(error):
@@ -34,9 +37,10 @@ def _is_out_of_bounds(error):
         return False
 
 
-def _features(data):
+def features(data, service="The National Weather Service"):
+    """The alert or zone list in a reply. A reply without one is a failed check."""
     if not isinstance(data, dict) or not isinstance(data.get("features"), list):
-        raise ValueError("The National Weather Service sent a reply with no list in it.")
+        raise PlainError(f"{service} sent a reply WeatherFast couldn't read.")
     return data["features"]
 
 
@@ -44,7 +48,7 @@ def _covers_land(lat, lon):
     """Whether NWS covers the land at a point, not just the sea around it."""
     key = f"{lat},{lon}"
     if key not in _land:
-        _land[key] = bool(_features(http.get_json(
+        _land[key] = bool(features(http.get_json(
             NWS_ZONES_URL, params={"type": "land", "point": key})))
     return _land[key]
 
@@ -65,7 +69,7 @@ def check_alerts(lat, lon, named_us):
     if alerts or _covers_land(lat, lon):
         return alerts
     if named_us:
-        raise RuntimeError("The National Weather Service answered only for the water here.")
+        raise PlainError("The National Weather Service answered only for the water here.")
     raise _no_coverage()
 
 
@@ -90,7 +94,7 @@ def fetch_alerts(lat, lon, use_cache=True):
             _out_of_bounds.add(key)
             raise _no_coverage() from e
         raise
-    alerts = [nws.parse_feature(f) for f in _features(data)]
+    alerts = [nws.parse_feature(f) for f in features(data)]
     alerts = [a for a in alerts if not a.is_expired()]
     alerts.sort(key=lambda a: a.sort_key)
     _cache.set(key, alerts)

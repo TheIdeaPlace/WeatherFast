@@ -14,6 +14,7 @@ from ..cache.disk_cache import DiskCache
 from ..constants import OPEN_METEO_API_URL, OPEN_METEO_ARCHIVE_URL
 from ..models.historical import HistoricalDay
 from . import http
+from .errors import plain
 
 _DAILY = "weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max"
 
@@ -109,7 +110,7 @@ def fetch_multi_year(lat, lon, month, day, years_back, end_year=None):
         try:
             return fetch_single_day(lat, lon, iso)
         except Exception as e:  # noqa: BLE001
-            return HistoricalDay(date=iso, error=str(e))
+            return HistoricalDay(date=iso, error=plain(e))
 
     with ThreadPoolExecutor(max_workers=5) as ex:
         return list(ex.map(one, years))

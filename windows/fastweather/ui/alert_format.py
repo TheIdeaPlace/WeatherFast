@@ -6,6 +6,8 @@ list, the detailed view's ALERTS section, and the alert sheets stay consistent.
 
 from datetime import datetime
 
+from ..places import is_named_canada
+
 # Sentinel payload for the ALERTS section's "check again" row.
 RETRY = "__retry__"
 
@@ -60,12 +62,20 @@ def detail_row(alert):
 
 
 def no_coverage_text(name):
-    """What to say for a place no alert service covers."""
-    return (f"WeatherFast has no alert service for {name}. "
+    """What to say for a place whose alerts WeatherFast can't look up."""
+    text = (f"WeatherFast has no alert service for {name}. "
             "This does not mean there are no alerts.")
+    if is_named_canada(name):
+        text += " Browse Weather Alerts covers Canada."
+    return text
 
 
-def section_lines(state, alerts=None, error=""):
+def failed_check_text(name):
+    """What to say when a check for alerts failed."""
+    return f"Couldn't check alerts for {name}. This does not mean there are no alerts."
+
+
+def section_lines(state, alerts=None, error="", name="this place"):
     """The ALERTS block for the detailed view, mirroring iOS WeatherAlertsSection.
 
     Returns ``(lines, row_actions)`` where ``row_actions`` maps an index within
@@ -84,10 +94,9 @@ def section_lines(state, alerts=None, error=""):
         lines.append("Checking for alerts...")
     elif state == "error":
         # Safety invariant: a failed check is never reported as "no alerts".
-        lines.append("Could not check for alerts.")
+        lines.append(failed_check_text(name))
         if error:
             lines.append(f"Reason: {error}")
-        lines.append("This does NOT mean there are no alerts.")
         row_alerts[len(lines)] = RETRY
         lines.append("Press Enter here to check again.")
     elif not alerts:

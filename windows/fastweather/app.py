@@ -28,6 +28,7 @@ from .ui.dialogs.config_dialog import WeatherConfigDialog
 from .ui.dialogs.location_browser import LocationBrowserDialog, add_summary
 from .ui.events import EVT_FETCH_RESULT
 from .services import alert_service, location_service, updater
+from .services.errors import plain
 from .ui.alert_format import RETRY, city_row_badge, highest, section_lines
 from .ui.dialogs.alert_browser_dialog import AlertBrowserDialog
 from .ui.dialogs.alert_detail_dialog import AlertDetailDialog
@@ -487,7 +488,7 @@ class MainFrame(wx.Frame):
                     f.write(text)
                 self.statusbar.SetStatusText(f"Saved {dlg.GetPath()}", 0)
             except Exception as e:  # noqa: BLE001
-                wx.MessageBox(f"Could not save: {e}", "Error", wx.OK | wx.ICON_ERROR)
+                wx.MessageBox(f"Couldn't save. {plain(e)}", "Error", wx.OK | wx.ICON_ERROR)
 
     # -- updates ---------------------------------------------------------------
     def _maybe_auto_check_updates(self):
@@ -673,7 +674,7 @@ class MainFrame(wx.Frame):
         if not matches:
             wx.MessageBox(f"No places found for '{orig}'.", "No Results",
                           wx.OK | wx.ICON_INFORMATION)
-            self.city_input.SetFocus()
+            self._focus_search()
             return
         # Always present the results list (even a single match) so keyboard /
         # screen-reader users get a consistent, selectable list.
@@ -681,13 +682,21 @@ class MainFrame(wx.Frame):
         if dlg.ShowModal() == wx.ID_OK:
             self.add_city_match(dlg.selected_match)
         else:
-            self.city_input.SetFocus()
+            self._focus_search()
         dlg.Destroy()
+
+    def _focus_search(self):
+        """Back to the search box, unless Full Weather opened while searching
+        (the box is hidden there)."""
+        if self._on_list_page():
+            self.city_input.SetFocus()
 
     def on_geo_error(self, err):
         self._geo_in_flight = False
         self.add_btn.Enable()
-        wx.MessageBox(f"Error: {err}", "Error", wx.OK | wx.ICON_ERROR)
+        self.statusbar.SetStatusText("Ready", 0)
+        wx.MessageBox(f"Couldn't search for the city. {err}", "Error", wx.OK | wx.ICON_ERROR)
+        self._focus_search()
 
     def add_city_match(self, match):
         name = match["display"]
@@ -701,7 +710,8 @@ class MainFrame(wx.Frame):
         # Land on the city in the list, so the screen reader says what was
         # added (focus used to go back to the empty search box).
         self.city_list.SetSelection(self.cities.names().index(name))
-        self.city_list.SetFocus()
+        if self._on_list_page():  # hidden if Full Weather opened while searching
+            self.city_list.SetFocus()
         self.update_buttons()
 
     def on_browse_alerts(self, event):
@@ -886,10 +896,10 @@ class MainFrame(wx.Frame):
         if error:
             self.full_alert_state = "error"
             self.full_alert_error = error
-            self.statusbar.SetStatusText(f"Could not check alerts for {city}", 0)
+            self.statusbar.SetStatusText(f"Couldn't check alerts for {city}", 0)
         elif alerts is None:
             self.full_alert_state = "off"
-            if self.statusbar.GetStatusText(0) == f"Could not check alerts for {city}":
+            if self.statusbar.GetStatusText(0) == f"Couldn't check alerts for {city}":
                 self.statusbar.SetStatusText("Ready", 0)  # an earlier failed check
         else:
             self.full_alert_state = "ok"
@@ -944,7 +954,7 @@ class MainFrame(wx.Frame):
         # another day (matches iOS, which clears alerts for a date offset).
         if self.day_offset == 0:
             alert_lines, alert_rows = section_lines(
-                self.full_alert_state, self.full_alerts, self.full_alert_error)
+                self.full_alert_state, self.full_alerts, self.full_alert_error, city)
         else:
             alert_lines, alert_rows = [], {}
 
@@ -975,7 +985,7 @@ class MainFrame(wx.Frame):
         # and say the refresh failed at the end.
         err = getattr(self, "current_full_error", None)
         if data is not None and err:
-            weather_lines = list(weather_lines) + [f"Error: couldn't refresh ({err})"]
+            weather_lines = list(weather_lines) + [f"Error: couldn't refresh. {err}"]
 
         # Splice the alerts in after the "Report for <city>" heading and its
         # rule, shifting the activation map to match their new positions.
@@ -1053,7 +1063,7 @@ class MainFrame(wx.Frame):
                 self.statusbar.SetStatusText("Ready", 0)
             if event.error:
                 if manual:
-                    wx.MessageBox(f"Could not check for updates: {event.error}",
+                    wx.MessageBox(f"Couldn't check for updates. {event.error}",
                                   "Update Check", wx.OK | wx.ICON_WARNING)
                 return
             if not event.payload:
@@ -1065,16 +1075,21 @@ class MainFrame(wx.Frame):
         elif event.kind == "update_download":
             self.statusbar.SetStatusText("Ready", 0)
             if event.error:
-                wx.MessageBox(f"Update download failed: {event.error}",
+                wx.MessageBox(f"Couldn't download the update. {event.error}",
                               "Update", wx.OK | wx.ICON_ERROR)
                 return
-            updater.launch_installer(event.payload)
+            try:
+                updater.launch_installer(event.payload)
+            except OSError as e:  # blocked or removed, for example by security software
+                wx.MessageBox(f"Couldn't start the installer. {plain(e)}",
+                              "Update", wx.OK | wx.ICON_ERROR)
+                return
             self.Close()
         elif event.kind == "mylocation":
             self.statusbar.SetStatusText("Ready", 0)
             self.mylocation_btn.Enable()
             if event.error:
-                wx.MessageBox(f"Could not determine your location: {event.error}",
+                wx.MessageBox(f"Couldn't find your location. {event.error}",
                               "Location Unavailable", wx.OK | wx.ICON_WARNING)
             else:
                 self._add_location_city(event.payload)

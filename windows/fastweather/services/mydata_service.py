@@ -7,6 +7,7 @@ Each endpoint failure is isolated so a marine outage doesn't hide forecast data.
 
 from ..constants import OPEN_METEO_API_URL
 from . import air_quality_service, http, marine_service
+from .errors import plain
 
 
 def _extract(data, keys, ref_time, results, errors, group):
@@ -40,7 +41,7 @@ def fetch_mydata(lat, lon, params):
             ref_time = data.get("current", {}).get("time")
             _extract(data, forecast_keys, ref_time, results, errors, "forecast")
         except Exception as e:  # noqa: BLE001
-            errors["forecast"] = str(e)
+            errors["forecast"] = plain(e)
             for k in forecast_keys:
                 results.setdefault(k, None)
 
@@ -49,7 +50,7 @@ def fetch_mydata(lat, lon, params):
             data = marine_service.fetch_marine(lat, lon, hourly_keys=marine_keys)
             _extract(data, marine_keys, ref_time, results, errors, "marine")
         except Exception as e:  # noqa: BLE001
-            errors["marine"] = str(e)
+            errors["marine"] = plain(e)
             for k in marine_keys:
                 results.setdefault(k, None)
 
@@ -58,7 +59,7 @@ def fetch_mydata(lat, lon, params):
             data = air_quality_service.fetch_air_quality(lat, lon, hourly_keys=aq_keys)
             _extract(data, aq_keys, ref_time, results, errors, "air_quality")
         except Exception as e:  # noqa: BLE001
-            errors["air_quality"] = str(e)
+            errors["air_quality"] = plain(e)
             for k in aq_keys:
                 results.setdefault(k, None)
 
