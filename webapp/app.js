@@ -113,6 +113,7 @@ let cachedCityCoordinates = null; // Cache for pre-geocoded US city coordinates
 let cachedInternationalCoordinates = null; // Cache for pre-geocoded international city coordinates
 let cachedPlaceCategories = []; // Places of the World lists (see places.js)
 let nwsPlaceNames = new Set();  // saved names of Places of the World places NWS covers
+let alertPointPlaces = [];      // places pinned over water, with a point on land for alerts
 let placesReady = Promise.resolve(); // settles once Places of the World has loaded (or failed)
 let currentStateCities = null; // Store current state cities being viewed
 let currentStateName = null; // Store current state name
@@ -223,7 +224,9 @@ async function loadCachedInternationalCoordinates() {
 // tab says so rather than offering an empty list.
 async function loadPlacesOfTheWorld() {
     try {
-        const response = await fetch('places-of-the-world.json');
+        // Alert checks wait for this file, so it mustn't hang
+        const response = await fetch('places-of-the-world.json',
+            AbortSignal.timeout ? { signal: AbortSignal.timeout(10000) } : {});
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         cachedPlaceCategories = parsePlaceCategories(await response.json());
     } catch (error) {
@@ -231,6 +234,7 @@ async function loadPlacesOfTheWorld() {
         cachedPlaceCategories = [];
     }
     nwsPlaceNames = nwsPlaceSavedNames(cachedPlaceCategories);
+    alertPointPlaces = placeAlertPoints(cachedPlaceCategories);
     populatePlacesDropdown();
 }
 
@@ -5041,14 +5045,18 @@ async function isNamedUS(cityKey) {
 // for the sea. Only a land zone at the point makes it "none".
 async function checkWeatherAlerts(cityKey, lat, lon) {
     const alerts = await fetchWeatherAlerts(cityKey, lat, lon);
-    if (alerts.length || await nwsCoversLand(`${lat},${lon}`)) return alerts;
+    if (alerts.length) return alerts;
+    [lat, lon] = alertPointFor(alertPointPlaces, lat, lon);
+    if (await nwsCoversLand(`${lat},${lon}`)) return alerts;
     if (await isNamedUS(cityKey)) throw new Error('NWS answered only for the water here');
     throw new AlertsNotCoveredError(cityKey);
 }
 
 // The alerts NWS lists for a point, for badges. An empty list is NOT "no
 // alerts" (see checkWeatherAlerts). Throws AlertsNotCoveredError where NWS has
-// no coverage, and any other error when the check failed.
+// no coverage, and any other error when the check failed. A place pinned over
+// water gets the alerts for the water and for the land beside it; if either
+// can't be checked, the check failed.
 async function fetchWeatherAlerts(cityKey, lat, lon) {
     console.log(`Fetching weather alerts for ${cityKey}...`);
     
@@ -5063,31 +5071,16 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
     
     // NWS API only works for US locations
     if (!inNwsArea(lat, lon) && !await isNamedUS(cityKey)) throw new AlertsNotCoveredError(cityKey);
-    const point = `${lat},${lon}`;
-    if (outsideNws.has(point)) throw new AlertsNotCoveredError(cityKey);
+    await placesReady;  // the alert points come with the places
+    const points = new Set([`${lat},${lon}`, alertPointFor(alertPointPlaces, lat, lon).join(',')]);
 
     try {
-        const url = `https://api.weather.gov/alerts/active?point=${lat},${lon}`;
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'WeatherFast Web/2.3'
-            }
+        const lists = await Promise.all([...points].map(point => fetchPointAlerts(cityKey, point)));
+        const alerts = [];
+        lists.flat().forEach(alert => {
+            if (!alert.id || !alerts.some(a => a.id === alert.id)) alerts.push(alert);
         });
-        
-        if (!response.ok) {
-            // NWS answers 400 "out of bounds" for a point it doesn't cover
-            const problem = response.status === 400 ? await response.json().catch(() => null) : null;
-            if (/out of bounds/i.test(problem?.detail || '')) {
-                outsideNws.add(point);
-                throw new AlertsNotCoveredError(cityKey);
-            }
-            throw new Error(`NWS alerts API returned ${response.status}`);
-        }
 
-        const data = await response.json();
-        if (!Array.isArray(data?.features)) throw new Error('NWS alerts reply had no alert list');
-        const alerts = parseNWSAlerts(data);
-        
         // Cache the results
         alertsCache[cityKey] = {
             alerts: alerts,
@@ -5103,6 +5096,27 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
         }
         throw error;
     }
+}
+
+async function fetchPointAlerts(cityKey, point) {
+    if (outsideNws.has(point)) throw new AlertsNotCoveredError(cityKey);
+    const response = await fetch(`https://api.weather.gov/alerts/active?point=${point}`, {
+        headers: {
+            'User-Agent': 'WeatherFast Web/2.3'
+        }
+    });
+    if (!response.ok) {
+        // NWS answers 400 "out of bounds" for a point it doesn't cover
+        const problem = response.status === 400 ? await response.json().catch(() => null) : null;
+        if (/out of bounds/i.test(problem?.detail || '')) {
+            outsideNws.add(point);
+            throw new AlertsNotCoveredError(cityKey);
+        }
+        throw new Error(`NWS alerts API returned ${response.status}`);
+    }
+    const data = await response.json();
+    if (!Array.isArray(data?.features)) throw new Error('NWS alerts reply had no alert list');
+    return parseNWSAlerts(data);
 }
 
 function parseNWSAlerts(nwsResponse) {

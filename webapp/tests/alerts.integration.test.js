@@ -3,7 +3,7 @@
  * three different answers, and only the first may be said as "no active alerts".
  */
 
-import { loadApp, state, until } from './helpers/loadApp';
+import { loadApp, read, state, until } from './helpers/loadApp';
 
 const MONONA = 'Monona, Wisconsin, United States';  // not a starter city, so never cached at startup
 const spoken = () => document.getElementById('sr-announcer')?.textContent || '';
@@ -79,8 +79,42 @@ describe('weather alerts', () => {
 
     test.each([MONONA, 'Golden Gate Bridge, San Francisco'])('only the sea covered at %s is "couldn\'t check"', async name => {
         state.landZones = [];
-        expect(await pressAlerts(name, [37.82, -122.48])).toBe(
+        expect(await pressAlerts(name, [43.07, -89.38])).toBe(
             `Couldn't check alerts for ${name}. This does not mean there are no alerts.`);
+    });
+
+    test('a place pinned over water is asked about there and on land', async () => {
+        const brooklyn = JSON.parse(read('places-of-the-world.json')).categories
+            .flatMap(c => c.places).find(p => p.name === 'Brooklyn Bridge');
+        global.fetch.mockClear();
+        expect(await pressAlerts('Brooklyn Bridge, New York', [brooklyn.lat, brooklyn.lon])).toBe(
+            'No active weather alerts for Brooklyn Bridge, New York');
+        const asked = global.fetch.mock.calls.map(([u]) => String(u)).filter(u => u.includes('api.weather.gov'));
+        const [pin, land] = [`point=${brooklyn.lat},${brooklyn.lon}`, `point=${brooklyn.alertLat},${brooklyn.alertLon}`];
+        expect(asked.some(u => u.includes('/alerts') && u.endsWith(pin))).toBe(true);
+        expect(asked.some(u => u.includes('/alerts') && u.endsWith(land))).toBe(true);
+        const zones = asked.filter(u => u.includes('/zones'));
+        expect(zones).toHaveLength(1);
+        expect(zones[0].endsWith(land)).toBe(true);
+
+        // Alerts over the water and on land are both shown, and one at both only once
+        const alert = id => ({ properties: { id, event: id, severity: 'Severe' } });
+        const check = () => {
+            Object.keys(window.__t.alertsCache).forEach(k => delete window.__t.alertsCache[k]);
+            return window.__t.fetchWeatherAlerts('Brooklyn Bridge, New York', brooklyn.lat, brooklyn.lon);
+        };
+        state.alertsFor = u => u.endsWith(pin) ? [alert('Gale Warning'), alert('Flood Warning')]
+            : [alert('Flood Warning'), alert('Heat Advisory')];
+        expect((await check()).map(a => a.event)).toEqual(['Gale Warning', 'Flood Warning', 'Heat Advisory']);
+
+        // Either one failing is a failed check
+        for (const down of [pin, land]) {
+            const usual = global.fetch.getMockImplementation();
+            global.fetch.mockImplementation(async u => String(u).endsWith(down) && String(u).includes('/alerts')
+                ? { ok: false, status: 503, json: async () => ({}) } : usual(u));
+            await expect(check()).rejects.toThrow('503');
+            global.fetch.mockImplementation(usual);
+        }
     });
 
     test('a sea-only place still gets alerts issued later', async () => {

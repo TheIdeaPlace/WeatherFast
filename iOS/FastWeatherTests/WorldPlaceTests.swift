@@ -35,6 +35,20 @@ final class WorldPlaceTests: XCTestCase {
         XCTAssertEqual(place.locationLine, "Antarctica")
     }
 
+    func testPlacePinnedOverWaterUsesItsPointOnLandForAlerts() throws {
+        let bridge = try XCTUnwrap(CityDataService().placeCategories.flatMap(\.places)
+            .first { $0.name == "Brooklyn Bridge" })
+        let land = (try XCTUnwrap(bridge.alertLatitude), try XCTUnwrap(bridge.alertLongitude))
+
+        let pin = WorldPlace.alertCoordinate(latitude: bridge.latitude, longitude: bridge.longitude)
+        XCTAssertEqual(pin.latitude, land.0)
+        XCTAssertEqual(pin.longitude, land.1)
+
+        let madison = WorldPlace.alertCoordinate(latitude: 43.07, longitude: -89.38)
+        XCTAssertEqual(madison.latitude, 43.07)
+        XCTAssertEqual(madison.longitude, -89.38)
+    }
+
     func testSavedNameIncludesNearbyCity() {
         let bridge = WorldPlace(name: "Golden Gate Bridge", description: "Suspension bridge",
                                 city: "San Francisco", state: "California", country: "United States",

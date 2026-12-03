@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from fastweather.models import alert as A
-from fastweather.places import is_named_us
+from fastweather.places import is_named_us, load_categories
 from fastweather.services import alert_browser_service, alert_service, nws
 from fastweather.services.errors import PlainError
 from fastweather.ui import alert_format as F
@@ -174,11 +174,53 @@ class AlertServiceTests(unittest.TestCase):
                 with self.assertRaises(PlainError):
                     alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
 
+    def test_a_place_pinned_over_water_is_asked_about_on_land(self):
+        bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
+        self._answers([{}])
+        self.assertEqual(alert_service.check_alerts(bridge["lat"], bridge["lon"], True), [])
+        pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")
+        self.assertEqual(self.points, [pin, land, land])  # alerts at both, then the land zone
+
+    def test_a_point_beside_a_land_point_is_asked_about_itself(self):
+        pipeline = next(p for c in load_categories() for p in c["places"] if p["name"] == "Banzai Pipeline")
+        self._answers([{}])
+        near = (round(pipeline["alertLat"] - 0.0002, 4), round(pipeline["alertLon"] - 0.0003, 4))
+        alert_service.check_alerts(*near, True)
+        self.assertIn(f"{near[0]},{near[1]}", self.points)
+        self.assertIn(f"{pipeline['alertLat']},{pipeline['alertLon']}", self.points)
+
+    def test_alerts_over_the_water_and_on_land_are_both_shown_once(self):
+        bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
+        pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")
+
+        def alert(name, severity):
+            return {"properties": {"id": name, "event": name, "severity": severity, "areaDesc": "A",
+                                   "ends": _future()}}
+        both = alert("Coastal Flood Warning", "Severe")
+        at = {pin: [alert("Small Craft Advisory", "Minor"), both], land: [both, alert("Tornado Warning", "Extreme")]}
+
+        def get(url, params=None, **k):
+            if at.get(params["point"]) is None:
+                raise OSError("down")
+            return {"features": at[params["point"]]}
+        alert_service.http.get_json = get
+        alerts = alert_service.check_alerts(bridge["lat"], bridge["lon"], True)
+        self.assertEqual([a.event for a in alerts],
+                         ["Tornado Warning", "Coastal Flood Warning", "Small Craft Advisory"])
+        for down in (pin, land):
+            with self.subTest(down=down):
+                alert_service._cache.clear()
+                saved, at[down] = at[down], None
+                with self.assertRaises(OSError):
+                    alert_service.check_alerts(bridge["lat"], bridge["lon"], True)
+                at[down] = saved
+
     def _answers(self, zones, alerts=()):
-        self.asked = []
+        self.asked, self.points = [], []
 
         def get(url, params=None, **k):
             self.asked.append(url)
+            self.points.append((params or {}).get("point"))
             if url == alert_service.NWS_ZONES_URL:
                 if isinstance(zones, Exception):
                     raise zones
@@ -197,7 +239,7 @@ class AlertServiceTests(unittest.TestCase):
         with self.assertRaises(alert_service.NoAlertCoverage):
             alert_service.check_alerts(26.5, -77.0, False)
         with self.assertRaises(RuntimeError):
-            alert_service.check_alerts(37.82, -122.48, True)
+            alert_service.check_alerts(43.0, -89.0, True)
 
     def test_sea_only_place_still_gets_alerts_issued_later(self):
         self._answers([])

@@ -394,6 +394,50 @@ final class AlertCoverageTests: XCTestCase {
         return try await service.checkAlerts(for: city("South Beach", "United States"))
     }
 
+    /// Alerts over the water and on land are both shown, one at both only once, and either
+    /// request failing is a failed check.
+    @MainActor
+    func testPlacePinnedOverWaterIsCheckedThereAndOnLand() async throws {
+        let bridge = try XCTUnwrap(CityDataService().placeCategories.flatMap(\.places)
+            .first { $0.name == "Brooklyn Bridge" })
+        let pin = "\(bridge.latitude),\(bridge.longitude)"
+        let landLatitude = try XCTUnwrap(bridge.alertLatitude)
+        let landLongitude = try XCTUnwrap(bridge.alertLongitude)
+        let land = "\(landLatitude),\(landLongitude)"
+        func alert(_ id: String) -> String {
+            "{\"properties\":{\"id\":\"\(id)\",\"event\":\"\(id)\",\"severity\":\"Severe\",\"headline\":\"\(id)\","
+                + "\"description\":\"d\",\"instruction\":null,\"areaDesc\":\"A\"}}"
+        }
+        let lists = [pin: [alert("Gale"), alert("Flood")], land: [alert("Flood"), alert("Heat")]]
+        func service(failing: String?) -> WeatherService {
+            StubURLProtocol.handler = { req in
+                let point = URLComponents(url: req.url!, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first { $0.name == "point" }?.value ?? ""
+                let features = (lists[point] ?? []).joined(separator: ",")
+                return (HTTPURLResponse(url: req.url!, statusCode: point == failing ? 503 : 200,
+                                        httpVersion: nil, headerFields: nil)!,
+                        Data("{\"features\":[\(features)]}".utf8))
+            }
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [StubURLProtocol.self]
+            let service = WeatherService()
+            service.alertsURLSession = URLSession(configuration: config)
+            return service
+        }
+
+        let alerts = try await service(failing: nil).checkAlerts(for: bridge.toCity())
+        XCTAssertEqual(alerts.map(\.id), ["Gale", "Flood", "Heat"])
+
+        for down in [pin, land] {
+            do {
+                _ = try await service(failing: down).checkAlerts(for: bridge.toCity())
+                XCTFail("A failed request for \(down) must be a failed check")
+            } catch WeatherService.AlertFetchError.badStatus(let status) {
+                XCTAssertEqual(status, 503)
+            }
+        }
+    }
+
     @MainActor
     func testEmptyAnswerOverLandIsNoAlerts() async throws {
         let alerts = try await checkAlerts(landZones: #"[{"id":"zone"}]"#)

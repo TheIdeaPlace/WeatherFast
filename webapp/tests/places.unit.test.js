@@ -12,6 +12,8 @@ const {
     placeCategoryLabel,
     isNwsPlace,
     nwsPlaceSavedNames,
+    placeAlertPoints,
+    alertPointFor,
     placeToCityInfo,
     chunk,
     weatherResultsFromResponse
@@ -123,6 +125,26 @@ describe('weatherResultsFromResponse', () => {
 
     test('short or broken answers leave nulls, never shift places', () => {
         expect(weatherResultsFromResponse([ok(1), {}, null], 4)).toEqual([ok(1), null, null, null]);
+    });
+});
+
+describe('alert points', () => {
+    const wet = { name: 'Wet', lat: 40.7, lon: -74, alertLat: 40.71, alertLon: -74.01 };
+    const places = placeAlertPoints([{ name: 'x', places: [wet, { name: 'Dry', lat: 41, lon: -75 }] }]);
+
+    test('only places with a point on land are kept', () => {
+        expect(places).toEqual([wet]);
+    });
+
+    test('a pin gets its point on land, and so does a search result beside it', () => {
+        expect(alertPointFor(places, 40.7, -74)).toEqual([40.71, -74.01]);
+        expect(alertPointFor(places, 40.7004, -74.0005)).toEqual([40.71, -74.01]);
+    });
+
+    test('anywhere else is asked about as it is', () => {
+        expect(alertPointFor(places, 40.71, -74)).toEqual([40.71, -74]);
+        expect(alertPointFor(places, 41, -75)).toEqual([41, -75]);
+        expect(alertPointFor([], 40.7, -74)).toEqual([40.7, -74]);
     });
 });
 

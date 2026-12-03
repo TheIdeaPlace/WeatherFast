@@ -22,6 +22,16 @@ VOSTOK = {
 }
 
 
+class AlertPointTests(unittest.TestCase):
+    def test_pins_over_water_move_to_land_and_nothing_else_does(self):
+        bridge = next(p for c in places.load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
+        on_land = (bridge["alertLat"], bridge["alertLon"])
+        self.assertEqual(places.alert_point(bridge["lat"], bridge["lon"]), on_land)
+        self.assertEqual(places.alert_point(bridge["lat"] + 0.001, bridge["lon"] - 0.001), on_land)
+        self.assertEqual(places.alert_point(43.07, -89.38), (43.07, -89.38))
+        self.assertEqual(places.alert_point(bridge["lat"] + 0.01, bridge["lon"]), (bridge["lat"] + 0.01, bridge["lon"]))
+
+
 class HelperTests(unittest.TestCase):
     def test_location_line(self):
         self.assertEqual(places.location_line(GOLDEN_GATE),

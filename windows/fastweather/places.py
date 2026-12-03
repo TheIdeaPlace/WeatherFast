@@ -91,6 +91,30 @@ def is_named_us(name):
     return "United States" in name or name in _nws_saved_names()
 
 
+_ALERT_POINT_REACH = 0.003  # degrees, about 300 m
+
+
+@lru_cache(maxsize=1)
+def _alert_points():
+    return tuple((p["lat"], p["lon"], float(p["alertLat"]), float(p["alertLon"]))
+                 for c in load_categories() for p in c["places"]
+                 if p.get("alertLat") is not None and p.get("alertLon") is not None)
+
+
+def alert_point(lat, lon):
+    """The land to ask about for a point's alerts: usually the point itself.
+
+    Some US bridges and beaches are pinned over water, where NWS answers only
+    for the sea. Those have a second point on land, asked about as well as the
+    pin and used for alerts only. Matched by coordinates, so places saved before
+    the data had these points work too.
+    """
+    for plat, plon, alat, alon in _alert_points():
+        if abs(plat - lat) <= _ALERT_POINT_REACH and abs(plon - lon) <= _ALERT_POINT_REACH:
+            return alat, alon
+    return lat, lon
+
+
 @lru_cache(maxsize=1)
 def _canada_saved_names():
     return frozenset(saved_name(p) for c in load_categories() for p in c["places"]
