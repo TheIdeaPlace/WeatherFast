@@ -623,6 +623,8 @@ struct ListRowView: View {
             
             do {
                 alerts = try await weatherService.fetchNWSAlerts(for: city)
+            } catch WeatherService.AlertFetchError.notCovered {
+                alerts = []  // don't keep another place's alerts on this row
             } catch {
                 // Silently fail - alerts are optional
             }
@@ -633,6 +635,8 @@ struct ListRowView: View {
             
             do {
                 alerts = try await weatherService.fetchNWSAlerts(for: city)
+            } catch WeatherService.AlertFetchError.notCovered {
+                alerts = []  // don't keep another place's alerts on this row
             } catch {
                 // Silently fail - alerts are optional
             }

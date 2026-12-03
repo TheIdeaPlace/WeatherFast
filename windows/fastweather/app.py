@@ -14,6 +14,7 @@ import wx
 from . import __version__, browse_favorites
 from .constants import USER_GUIDE_URL
 from .city_data import flatten_cities, load_cached_cities
+from .places import is_named_us
 from .places import load_categories as load_place_categories
 from .locale_units import locale_default_units
 from .models.city import CityStore
@@ -871,7 +872,7 @@ class MainFrame(wx.Frame):
 
         def check():
             try:
-                return alert_service.fetch_alerts(lat, lon, known_us="United States" in city)
+                return alert_service.check_alerts(lat, lon, is_named_us(city))
             except alert_service.NoAlertCoverage:
                 return None  # near the US, but not in it: no section, as elsewhere
 
@@ -888,7 +889,8 @@ class MainFrame(wx.Frame):
             self.statusbar.SetStatusText(f"Could not check alerts for {city}", 0)
         elif alerts is None:
             self.full_alert_state = "off"
-            self.statusbar.SetStatusText("Ready", 0)  # not an earlier failed check
+            if self.statusbar.GetStatusText(0) == f"Could not check alerts for {city}":
+                self.statusbar.SetStatusText("Ready", 0)  # an earlier failed check
         else:
             self.full_alert_state = "ok"
             self.full_alerts = alerts
@@ -1105,7 +1107,7 @@ class MainFrame(wx.Frame):
             return
         self.fetch.submit(
             "alert_badge",
-            lambda: alert_service.fetch_alerts(lat, lon, known_us="United States" in city),
+            lambda: alert_service.fetch_alerts(lat, lon),
             request_id=city,
         )
 

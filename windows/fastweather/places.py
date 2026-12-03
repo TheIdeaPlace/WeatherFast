@@ -9,6 +9,8 @@ missing or null, for example for an Antarctic station.
 Kept free of wx so it can be tested.
 """
 
+from functools import lru_cache
+
 from .city_data import _load_first
 
 FILENAME = "places-of-the-world.json"
@@ -75,6 +77,18 @@ NWS_COUNTRIES = frozenset({"United States", "Puerto Rico", "United States Virgin
 def is_nws_place(place):
     """Whether NWS alerts cover a place (a browse row or a place dict)."""
     return place.get("country") in NWS_COUNTRIES
+
+
+@lru_cache(maxsize=1)
+def _nws_saved_names():
+    return frozenset(saved_name(p) for c in load_categories() for p in c["places"]
+                     if is_nws_place(p))
+
+
+def is_named_us(name):
+    """Whether a city's name says it's in the US. A saved Places of the World
+    place ("Golden Gate Bridge, San Francisco") names no country."""
+    return "United States" in name or name in _nws_saved_names()
 
 
 def category_label(category):

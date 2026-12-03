@@ -77,6 +77,21 @@ describe('weather alerts', () => {
             /^WeatherFast has no alert service for Marsh Harbour/);
     });
 
+    test.each([MONONA, 'Golden Gate Bridge, San Francisco'])('only the sea covered at %s is "couldn\'t check"', async name => {
+        state.landZones = [];
+        expect(await pressAlerts(name, [37.82, -122.48])).toBe(
+            `Couldn't check alerts for ${name}. This does not mean there are no alerts.`);
+    });
+
+    test('a sea-only place still gets alerts issued later', async () => {
+        state.landZones = [];
+        await pressAlerts('Marsh Harbour, Bahamas', [26.54, -77.06]);
+        Object.keys(window.__t.alertsCache).forEach(k => delete window.__t.alertsCache[k]);
+        state.alertsFor = () => [{ properties: { event: 'Gale Warning', severity: 'Severe' } }];
+        const alerts = await window.__t.fetchWeatherAlerts('Marsh Harbour, Bahamas', 26.54, -77.06);
+        expect(alerts.map(a => a.event)).toEqual(['Gale Warning']);
+    });
+
     test('a failed land check is "couldn\'t check"', async () => {
         nwsAnswers(reply(503, {}), 'api.weather.gov/zones');
         expect(await pressAlerts('Marsh Harbour, Bahamas', [26.54, -77.06])).toMatch(/^Couldn't check alerts/);

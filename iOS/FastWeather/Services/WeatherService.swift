@@ -1606,14 +1606,18 @@ class WeatherService: ObservableObject {
     /// Country names the National Weather Service covers.
     private let nwsCountries: Set<String> = [
         "United States", "Puerto Rico", "United States Virgin Islands", "U.S. Virgin Islands",
-        "Guam", "Northern Mariana Islands", "American Samoa"
+        "Guam", "Northern Mariana Islands", "American Samoa",
+        "Palau", "Micronesia", "Marshall Islands"
     ]
+
+    /// "lat,lon" -> whether NWS has a land zone there.
+    private var nwsLandPoints: [String: Bool] = [:]
 
     /// Fetches severe weather alerts using appropriate source based on location
     /// - US cities: National Weather Service (detailed alerts with full text)
     /// - International: Apple WeatherKit (when feature flag enabled AND country supported)
-    /// - Returns: Array of active weather alerts. Empty means a service covers the city, the check
-    ///   succeeded, and there are none. Everything else throws.
+    /// - Returns: The alerts listed for the city. For an NWS city an empty list is not yet
+    ///   "no alerts": use `checkAlerts(for:)` before saying that. Failures throw.
     enum AlertFetchError: Error {
         /// The alert state could not be determined.
         case badStatus(Int)
@@ -1625,6 +1629,37 @@ class WeatherService: ObservableObject {
     /// URLSession used for NWS alert fetches. Injectable so the failure / empty-200 paths can be
     /// tested deterministically without the network (defaults to `.shared`).
     var alertsURLSession: URLSession = .shared
+
+    /// The check to use before saying "No active alerts": an empty list from here means none.
+    /// NWS also answers for its ocean zones, so a bridge or beach pinned over the water gets an
+    /// empty list that only speaks for the sea. Only a land zone at the point makes it "none".
+    func checkAlerts(for city: City) async throws -> [WeatherAlert] {
+        let alerts = try await fetchNWSAlerts(for: city)
+        if alerts.isEmpty, nwsCountries.contains(city.country) {
+            guard try await nwsCoversLand(at: city) else { throw AlertFetchError.unavailable }
+        }
+        return alerts
+    }
+
+    private func nwsCoversLand(at city: City) async throws -> Bool {
+        struct Zones: Decodable {
+            struct Zone: Decodable {}
+            let features: [Zone]
+        }
+        let point = "\(city.latitude),\(city.longitude)"
+        if let known = nwsLandPoints[point] { return known }
+        guard let url = URL(string: "https://api.weather.gov/zones?type=land&point=\(point)") else {
+            throw AlertFetchError.unavailable
+        }
+        var request = URLRequest(url: url)
+        request.setValue("WeatherFast/1.0 iOS", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await alertsURLSession.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard status == 200 else { throw AlertFetchError.badStatus(status) }
+        let covered = !(try JSONDecoder().decode(Zones.self, from: data)).features.isEmpty
+        nwsLandPoints[point] = covered
+        return covered
+    }
 
     func fetchNWSAlerts(for city: City) async throws -> [WeatherAlert] {
         // Check cache first, filtering out expired alerts
@@ -1812,7 +1847,7 @@ class WeatherService: ObservableObject {
             // HTTP 400 = this region simply has no WeatherKit alert coverage.
             if errorDescription.contains("400") || errorDescription.contains("responseFailed: 400") {
                 debugLog("⚠️ WeatherKit alerts not available for \(city.name) (region unsupported)")
-                citiesWithoutWeatherKitAlerts.insert(city.id)
+                // Not remembered: "400" in an error's text is a weak sign, so ask again next time.
                 throw AlertFetchError.notCovered
             }
 

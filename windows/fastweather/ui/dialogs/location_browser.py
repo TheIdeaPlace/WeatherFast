@@ -538,7 +538,7 @@ class LocationBrowserDialog(wx.Dialog):
                 if gen != state.gen:
                     return
                 try:
-                    alerts = alert_service.fetch_alerts(c["lat"], c["lon"], known_us=True)
+                    alerts = alert_service.fetch_alerts(c["lat"], c["lon"])
                 except Exception:  # noqa: BLE001 - no marker; checked again on reload
                     return
                 finally:

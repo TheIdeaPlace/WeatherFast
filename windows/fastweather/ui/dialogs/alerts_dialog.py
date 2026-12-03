@@ -9,6 +9,7 @@ import threading
 
 import wx
 
+from ...places import is_named_us
 from ...services import alert_service
 from ..accessible_list import AccessibleLinesPanel
 from ..alert_format import detail_lines, no_coverage_text, summary_row
@@ -79,7 +80,7 @@ class AlertsDialog(wx.Dialog):
 
         def work():
             try:
-                alerts = alert_service.fetch_alerts(lat, lon)
+                alerts = alert_service.check_alerts(lat, lon, is_named_us(name))
             except alert_service.NoAlertCoverage:
                 wx.CallAfter(self._not_covered)
                 return

@@ -368,6 +368,48 @@ final class AlertCoverageTests: XCTestCase {
         let alerts = try await service.fetchNWSAlerts(for: city("San Juan", "Puerto Rico"))
         XCTAssertTrue(alerts.isEmpty)
     }
+
+    /// checkAlerts with an empty alert list and the given number of land zones at the point.
+    @MainActor
+    private func checkAlerts(landZones: String, zoneStatus: Int = 200) async throws -> [WeatherAlert] {
+        StubURLProtocol.handler = { req in
+            let isZones = req.url!.path == "/zones"
+            return (HTTPURLResponse(url: req.url!, statusCode: isZones ? zoneStatus : 200,
+                                    httpVersion: nil, headerFields: nil)!,
+                    Data((isZones ? "{\"features\":\(landZones)}" : "{\"features\":[]}").utf8))
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        let service = WeatherService()
+        service.alertsURLSession = URLSession(configuration: config)
+        return try await service.checkAlerts(for: city("South Beach", "United States"))
+    }
+
+    @MainActor
+    func testEmptyAnswerOverLandIsNoAlerts() async throws {
+        let alerts = try await checkAlerts(landZones: #"[{"id":"zone"}]"#)
+        XCTAssertTrue(alerts.isEmpty)
+    }
+
+    @MainActor
+    func testEmptyAnswerOverSeaOnlyIsAFailedCheck() async {
+        do {
+            _ = try await checkAlerts(landZones: "[]")
+            XCTFail("Only the sea was checked, so this must not resolve to 'no alerts'")
+        } catch {
+            // expected
+        }
+    }
+
+    @MainActor
+    func testFailedLandCheckIsAFailedCheck() async {
+        do {
+            _ = try await checkAlerts(landZones: "[]", zoneStatus: 503)
+            XCTFail("A failed land check must not resolve to 'no alerts'")
+        } catch {
+            // expected
+        }
+    }
 }
 
 // MARK: - Wind-Derived Movement Tests

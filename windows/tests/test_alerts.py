@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from fastweather.models import alert as A
+from fastweather.places import is_named_us
 from fastweather.services import alert_service, nws
 from fastweather.ui import alert_format as F
 
@@ -115,7 +116,9 @@ class NWSParseTests(unittest.TestCase):
 class AlertServiceTests(unittest.TestCase):
     def setUp(self):
         self._orig = alert_service.http.get_json
-        alert_service._not_covered.clear()
+        alert_service._out_of_bounds.clear()
+        alert_service._land.clear()
+        alert_service._cache.clear()
 
     def tearDown(self):
         alert_service.http.get_json = self._orig
@@ -170,7 +173,7 @@ class AlertServiceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
 
-    def _empty_alerts(self, zones):
+    def _answers(self, zones, alerts=()):
         self.asked = []
 
         def get(url, params=None, **k):
@@ -179,30 +182,47 @@ class AlertServiceTests(unittest.TestCase):
                 if isinstance(zones, Exception):
                     raise zones
                 return {"features": zones}
-            return {"features": []}
+            return {"features": list(alerts)}
         alert_service.http.get_json = get
 
-    def test_empty_answer_over_sea_only_is_no_coverage(self):
-        self._empty_alerts([])
-        for _ in range(2):
-            with self.assertRaises(alert_service.NoAlertCoverage):
-                alert_service.fetch_alerts(26.541, -77.061)
-        self.assertEqual(len(self.asked), 2)  # remembered, so not asked again
+    def test_none_needs_a_land_zone(self):
+        self._answers([{}])
+        self.assertEqual(alert_service.check_alerts(43.0, -89.0, True), [])
+        self.assertEqual(alert_service.check_alerts(43.0, -89.0, False), [])
+        self.assertEqual(self.asked.count(alert_service.NWS_ZONES_URL), 1)  # remembered
 
-    def test_empty_answer_over_land_is_no_alerts(self):
-        self._empty_alerts([{}])
-        self.assertEqual(alert_service.fetch_alerts(43.0, -89.0, use_cache=False), [])
+    def test_sea_only_abroad_is_no_coverage_and_in_the_us_a_failed_check(self):
+        self._answers([])
+        with self.assertRaises(alert_service.NoAlertCoverage):
+            alert_service.check_alerts(26.5, -77.0, False)
+        with self.assertRaises(RuntimeError):
+            alert_service.check_alerts(37.82, -122.48, True)
+
+    def test_sea_only_place_still_gets_alerts_issued_later(self):
+        self._answers([])
+        with self.assertRaises(alert_service.NoAlertCoverage):
+            alert_service.check_alerts(26.5, -77.0, False)
+        alert_service._cache.clear()
+        self._answers([], [{"properties": {"event": "Gale Warning", "severity": "Severe",
+                                           "areaDesc": "A", "ends": _future()}}])
+        alerts = alert_service.check_alerts(26.5, -77.0, False)
+        self.assertEqual([a.event for a in alerts], ["Gale Warning"])
 
     def test_failed_land_check_is_a_failed_check(self):
-        self._empty_alerts(RuntimeError("down"))
-        with self.assertRaises(RuntimeError):
-            alert_service.fetch_alerts(26.5, -77.0, use_cache=False)
+        self._answers(OSError("down"))
+        with self.assertRaises(OSError):
+            alert_service.check_alerts(26.5, -77.0, False)
 
-    def test_known_us_skips_the_land_check(self):
-        self._empty_alerts([])
-        self.assertEqual(
-            alert_service.fetch_alerts(43.0, -89.0, use_cache=False, known_us=True), [])
+    def test_badges_ask_only_for_alerts(self):
+        self._answers([])
+        self.assertEqual(alert_service.fetch_alerts(43.0, -89.0), [])
         self.assertEqual(self.asked, [alert_service.NWS_ALERTS_URL])
+
+    def test_named_us_includes_saved_us_places(self):
+        self.assertTrue(is_named_us("Madison, Wisconsin, United States"))
+        self.assertTrue(is_named_us("Golden Gate Bridge, San Francisco"))
+        self.assertFalse(is_named_us("Millau Viaduct, Millau"))
+        self.assertFalse(is_named_us("Marsh Harbour, Bahamas"))
 
     def test_no_coverage_never_reads_as_no_alerts(self):
         self.assertEqual(
