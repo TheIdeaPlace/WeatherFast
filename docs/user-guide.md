@@ -304,7 +304,7 @@ The menu bar is reachable with Alt, then the underlined letter of a menu.
 
 ## Data and Privacy
 
-WeatherFast needs no account, sign-in, or API key. It stores its data locally under `%APPDATA%\WeatherFast` — your city list, your display and unit preferences, browse favorites, and a small cache. When something goes wrong, the technical details go to `errors.log` in the same folder, without the places or searches you looked up. Nothing is uploaded about you.
+WeatherFast needs no account, sign-in, or API key. It stores its data locally under `%APPDATA%\WeatherFast` — your city list, your display and unit preferences, browse favorites, and a small cache. When something goes wrong, the technical details go to `errors.log` in the same folder. Web addresses in it leave out the part that holds a place or a search. Read it before you share it, because an unexpected error can still include other details. Nothing is uploaded about you.
 
 The app contacts these services only to fetch the data you ask for:
 
