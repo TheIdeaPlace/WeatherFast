@@ -274,10 +274,11 @@ function populateCountryDropdown() {
     const countries = Object.keys(cachedInternationalCoordinates).sort();
     
     // Country name to ISO code, for the Add City filter. Every country in the
-    // data needs one; a test checks them all.
+    // data needs one, and a test checks them all, except Antarctica: Nominatim gives
+    // places there no country code, so limiting a search to it never finds anything.
     const countryCodeMap = {
         'Afghanistan': 'af', 'Albania': 'al', 'Algeria': 'dz', 'Andorra': 'ad', 'Angola': 'ao',
-        'Antarctica': 'aq', 'Argentina': 'ar', 'Armenia': 'am', 'Australia': 'au', 'Austria': 'at',
+        'Argentina': 'ar', 'Armenia': 'am', 'Australia': 'au', 'Austria': 'at',
         'Azerbaijan': 'az', 'Bahamas': 'bs', 'Bahrain': 'bh', 'Bangladesh': 'bd', 'Barbados': 'bb',
         'Belarus': 'by', 'Belgium': 'be', 'Belize': 'bz', 'Benin': 'bj', 'Bhutan': 'bt', 'Bolivia': 'bo',
         'Bosnia and Herzegovina': 'ba', 'Botswana': 'bw', 'Brazil': 'br', 'Brunei': 'bn', 'Bulgaria': 'bg',

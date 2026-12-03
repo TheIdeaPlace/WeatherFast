@@ -23,8 +23,9 @@ describe('Country filter', () => {
         options = [...$('country-select').options].slice(1);
     });
 
-    test('lists every country in the data', () => {
-        const countries = Object.keys(JSON.parse(read('international-cities-cached.json'))).sort();
+    test('lists every country in the data but Antarctica, which the search can\'t filter by', () => {
+        const countries = Object.keys(JSON.parse(read('international-cities-cached.json'))).sort()
+            .filter(name => name !== 'Antarctica');
         expect(options.map(o => o.textContent)).toEqual(countries);
     });
 
@@ -40,5 +41,14 @@ describe('Country filter', () => {
             .map(o => [o.textContent, o.value, region.of(o.value.toUpperCase())])
             .filter(([name, , actual]) => plain(actual) !== plain(name) && plain(actual) !== OTHER_NAMES[name]);
         expect(wrong).toEqual([]);
+    });
+
+    test('a search with a country chosen is limited to that country', async () => {
+        $('city-input').value = 'Nassau';
+        $('country-select').value = options.find(o => o.textContent === 'Bahamas').value;
+        $('add-city-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        const search = () => global.fetch.mock.calls.map(([u]) => String(u)).find(u => u.includes('q=Nassau'));
+        await until(search);
+        expect(new URL(search()).searchParams.get('countrycodes')).toBe('bs');
     });
 });
