@@ -83,3 +83,5 @@ Potential improvements for this feature:
 - Filtering cities by population or region
 - Bulk add functionality
 - Search within state cities
+
+<!-- Checking that CI skips the iOS tests. Not for merging. -->
