@@ -14,6 +14,7 @@ import wx
 from . import __version__, browse_favorites
 from .constants import USER_GUIDE_URL
 from .city_data import flatten_cities, load_cached_cities
+from .places import is_named_us
 from .places import load_categories as load_place_categories
 from .locale_units import locale_default_units
 from .models.city import CityStore
@@ -868,11 +869,14 @@ class MainFrame(wx.Frame):
             self.full_alert_state = "off"
             return
         self.full_alert_state = "loading"
-        self.fetch.submit(
-            "full_alerts",
-            lambda: alert_service.fetch_alerts(lat, lon),
-            request_id=city,
-        )
+
+        def check():
+            try:
+                return alert_service.check_alerts(lat, lon, is_named_us(city))
+            except alert_service.NoAlertCoverage:
+                return None  # near the US, but not in it: no section, as elsewhere
+
+        self.fetch.submit("full_alerts", check, request_id=city)
 
     def _on_full_alerts(self, city, alerts, error):
         # Ignore results for a city the user has already navigated away from.
@@ -883,9 +887,13 @@ class MainFrame(wx.Frame):
             self.full_alert_state = "error"
             self.full_alert_error = error
             self.statusbar.SetStatusText(f"Could not check alerts for {city}", 0)
+        elif alerts is None:
+            self.full_alert_state = "off"
+            if self.statusbar.GetStatusText(0) == f"Could not check alerts for {city}":
+                self.statusbar.SetStatusText("Ready", 0)  # an earlier failed check
         else:
             self.full_alert_state = "ok"
-            self.full_alerts = alerts or []
+            self.full_alerts = alerts
             n = len(self.full_alerts)
             self.statusbar.SetStatusText(
                 f"{n} active alert{'s' if n != 1 else ''} for {city}" if n
@@ -1080,12 +1088,15 @@ class MainFrame(wx.Frame):
 
     @staticmethod
     def _is_us_coord(lat, lon):
-        """Rough US coverage test (NWS is US-only): CONUS, AK, HI, PR."""
+        """Rough US coverage test: whether it's worth asking NWS about a point."""
         boxes = (
             (24.0, 50.0, -125.0, -66.0),   # continental US
             (51.0, 72.0, -170.0, -129.0),  # Alaska
             (18.0, 23.0, -161.0, -154.0),  # Hawaii
-            (17.5, 18.6, -67.5, -65.0),    # Puerto Rico
+            (17.5, 18.8, -68.0, -64.4),    # Puerto Rico and the US Virgin Islands
+            (51.0, 56.0, 172.0, 180.0),    # western Aleutians
+            (0.0, 21.0, 130.0, 173.0),     # Guam, Northern Marianas, Palau, Micronesia
+            (-15.0, -11.0, -171.5, -168.0),  # American Samoa
         )
         return any(la0 <= lat <= la1 and lo0 <= lon <= lo1
                    for la0, la1, lo0, lo1 in boxes)

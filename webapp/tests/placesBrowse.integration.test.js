@@ -281,7 +281,7 @@ describe('Places of the World', () => {
         await window.__t.fetchWeatherAlerts('Golden Gate Bridge, San Francisco', 37.8, -122.5);
         expect(global.fetch.mock.calls.some(([u]) => String(u).includes('api.weather.gov'))).toBe(true);
         global.fetch.mockClear();
-        await window.__t.fetchWeatherAlerts('Millau Viaduct, Millau', 44.08, 3.02);
+        await expect(window.__t.fetchWeatherAlerts('Millau Viaduct, Millau', 44.08, 3.02)).rejects.toThrow();
         expect(global.fetch.mock.calls.some(([u]) => String(u).includes('api.weather.gov'))).toBe(false);
     });
 });

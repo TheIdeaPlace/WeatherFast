@@ -30,7 +30,7 @@ class FetchManager:
         try:
             payload = fn()
         except Exception as e:  # noqa: BLE001 - surface any failure to the UI
-            error = str(e)
+            error = str(e) or type(e).__name__  # never empty: that would read as success
         # The target may be destroyed during shutdown; guard the post.
         try:
             wx.PostEvent(

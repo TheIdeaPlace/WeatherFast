@@ -33,7 +33,8 @@ struct WeatherMovementAnalyzer {
     
     /// Analyze weather movement based on wind direction at remote location
     /// - Parameters:
-    ///   - windDirection: Wind direction in degrees at remote location (0=N, 90=E, etc.)
+    ///   - windDirection: Direction the wind blows FROM at the remote location, in degrees
+    ///     (0=N, 90=E), as Open-Meteo and WeatherKit report it
     ///   - windSpeed: Wind speed in km/h at remote location
     ///   - bearingToLocation: Bearing from center point to remote location (0=N, 90=E, etc.)
     /// - Returns: Movement direction and angle difference
@@ -50,9 +51,11 @@ struct WeatherMovementAnalyzer {
         // Calculate the bearing FROM the remote location BACK TO the center point
         let bearingBackToCenter = (bearingToLocation + 180).truncatingRemainder(dividingBy: 360)
         
-        // Calculate angle between wind direction and bearing back to center
-        // If wind is blowing in the same direction as bearing back to center, weather is approaching
-        var angleDiff = windDirection - bearingBackToCenter
+        // Weather travels downwind: a west wind (270°) carries it east (90°).
+        let heading = (windDirection + 180).truncatingRemainder(dividingBy: 360)
+
+        // Angle between where the weather is heading and the way back to center
+        var angleDiff = heading - bearingBackToCenter
         
         // Normalize to [-180, 180]
         if angleDiff > 180 {
@@ -81,7 +84,7 @@ struct WeatherMovementAnalyzer {
     
     /// Analyze weather movement with detailed description
     /// - Parameters:
-    ///   - windDirection: Wind direction in degrees at remote location
+    ///   - windDirection: Direction the wind blows FROM at the remote location, in degrees
     ///   - windSpeed: Wind speed in km/h at remote location
     ///   - windSpeedUnit: User's preferred wind speed unit for output
     ///   - bearingToLocation: Bearing from center point to remote location

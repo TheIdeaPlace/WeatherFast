@@ -2643,7 +2643,7 @@ function createCityCard(cityName, lat, lon, weather, index) {
         fetchWeatherAlerts(cityName, lat, lon).then(alerts => {
             const el = document.getElementById(_flatBadgeId);
             if (el) el.innerHTML = renderAlertBadge(alerts, cityName);
-        });
+        }).catch(() => {});  // no badge: the check failed or NWS doesn't cover it
     }
     
     card.appendChild(featureActions);
@@ -2814,7 +2814,7 @@ function renderTableView(container) {
                     const badgeHTML = renderAlertBadge(alerts, cityName);
                     if (badgeHTML) el.innerHTML = badgeHTML;
                 }
-            });
+            }).catch(() => {});  // no badge: the check failed or NWS doesn't cover it
         }
         cityCell.appendChild(alertSpan);
         
@@ -3256,15 +3256,18 @@ function renderListView(container) {
     make('around', s => showWeatherAroundMe(s.name, s.lat, s.lon), 'feature-btn');
     make('alerts', async s => {
         try {
-            const alerts = await fetchWeatherAlerts(s.name, s.lat, s.lon);
-            if (alerts && alerts.length) {
+            const alerts = await checkWeatherAlerts(s.name, s.lat, s.lon);
+            if (alerts.length) {
                 showAlertDetails(alerts, s.name);
             } else {
                 // Pressing the button and hearing nothing sounds broken
                 announceToScreenReader(`No active weather alerts for ${s.name}`);
             }
         } catch (error) {
-            announceToScreenReader(`Couldn't check alerts for ${s.name}`);
+            // Neither of these is "no alerts", and each says so
+            announceToScreenReader(error instanceof AlertsNotCoveredError
+                ? `WeatherFast has no alert service for ${s.name}. This does not mean there are no alerts.`
+                : `Couldn't check alerts for ${s.name}. This does not mean there are no alerts.`);
         }
     }, 'feature-btn').id = 'list-alert-btn';
     make('up', s => moveCityUp(s.name));
@@ -4969,7 +4972,62 @@ const dialogClosers = {
 
 // ===== WEATHER ALERTS (NWS API for US locations) =====
 const alertsCache = {}; // Cache alerts by city key
+const outsideNws = new Set();  // "lat,lon" of points NWS said it doesn't cover
 
+// No alert service covers this place, so nothing was (or can be) checked
+class AlertsNotCoveredError extends Error {}
+
+// Rough boxes around the places NWS covers: [south, north, west, east]. They
+// take in some foreign places, which checkWeatherAlerts and NWS's own "out of
+// bounds" answer sort out.
+const NWS_AREAS = [
+    [24, 50, -125, -66],       // the lower 48
+    [51, 72, -180, -129],      // Alaska
+    [51, 56, 172, 180],        // the western Aleutians
+    [18, 23, -161, -154],      // Hawaii
+    [17.5, 18.8, -68, -64.4],  // Puerto Rico and the US Virgin Islands
+    [0, 21, 130, 173],         // Guam, the Northern Marianas, Palau, Micronesia, the Marshalls
+    [-15, -11, -171.5, -168]   // American Samoa
+];
+
+function inNwsArea(lat, lon) {
+    return NWS_AREAS.some(([s, n, w, e]) => lat >= s && lat <= n && lon >= w && lon <= e);
+}
+
+const nwsLandPoints = new Map();  // "lat,lon" -> whether NWS has a land zone there
+
+async function nwsCoversLand(point) {
+    if (nwsLandPoints.has(point)) return nwsLandPoints.get(point);
+    const response = await fetch(`https://api.weather.gov/zones?type=land&point=${point}`);
+    if (!response.ok) throw new Error(`NWS zones API returned ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data?.features)) throw new Error('NWS zones reply had no zone list');
+    nwsLandPoints.set(point, data.features.length > 0);
+    return data.features.length > 0;
+}
+
+// Whether the name says it's in the US. A saved US place from Places of the
+// World ("Golden Gate Bridge, San Francisco") names no country.
+async function isNamedUS(cityKey) {
+    if (cityKey.includes('United States')) return true;
+    await placesReady;
+    return nwsPlaceNames.has(cityKey);
+}
+
+// The check to use before saying "no alerts": an empty list from here means
+// there are none. NWS also answers for points in its ocean zones, so a Bahamian
+// town, or a bridge pinned over the water, gets an empty list that only speaks
+// for the sea. Only a land zone at the point makes it "none".
+async function checkWeatherAlerts(cityKey, lat, lon) {
+    const alerts = await fetchWeatherAlerts(cityKey, lat, lon);
+    if (alerts.length || await nwsCoversLand(`${lat},${lon}`)) return alerts;
+    if (await isNamedUS(cityKey)) throw new Error('NWS answered only for the water here');
+    throw new AlertsNotCoveredError(cityKey);
+}
+
+// The alerts NWS lists for a point, for badges. An empty list is NOT "no
+// alerts" (see checkWeatherAlerts). Throws AlertsNotCoveredError where NWS has
+// no coverage, and any other error when the check failed.
 async function fetchWeatherAlerts(cityKey, lat, lon) {
     console.log(`Fetching weather alerts for ${cityKey}...`);
     
@@ -4983,17 +5041,10 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
     }
     
     // NWS API only works for US locations
-    // Simple heuristic: if the city key doesn't contain "United States", skip,
-    // unless it's a saved US place from Places of the World ("Golden Gate
-    // Bridge, San Francisco" names no country)
-    if (!cityKey.includes('United States')) {
-        await placesReady;
-    }
-    if (!cityKey.includes('United States') && !nwsPlaceNames.has(cityKey)) {
-        console.log(`Skipping alerts for non-US city: ${cityKey}`);
-        return [];
-    }
-    
+    if (!inNwsArea(lat, lon) && !await isNamedUS(cityKey)) throw new AlertsNotCoveredError(cityKey);
+    const point = `${lat},${lon}`;
+    if (outsideNws.has(point)) throw new AlertsNotCoveredError(cityKey);
+
     try {
         const url = `https://api.weather.gov/alerts/active?point=${lat},${lon}`;
         const response = await fetch(url, {
@@ -5003,11 +5054,17 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
         });
         
         if (!response.ok) {
-            console.log(`NWS alerts API returned ${response.status} for ${cityKey}`);
-            return [];
+            // NWS answers 400 "out of bounds" for a point it doesn't cover
+            const problem = response.status === 400 ? await response.json().catch(() => null) : null;
+            if (/out of bounds/i.test(problem?.detail || '')) {
+                outsideNws.add(point);
+                throw new AlertsNotCoveredError(cityKey);
+            }
+            throw new Error(`NWS alerts API returned ${response.status}`);
         }
-        
+
         const data = await response.json();
+        if (!Array.isArray(data?.features)) throw new Error('NWS alerts reply had no alert list');
         const alerts = parseNWSAlerts(data);
         
         // Cache the results
@@ -5020,8 +5077,10 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
         return alerts;
         
     } catch (error) {
-        console.error(`Error fetching alerts for ${cityKey}:`, error);
-        return [];
+        if (!(error instanceof AlertsNotCoveredError)) {
+            console.error(`Error fetching alerts for ${cityKey}:`, error);
+        }
+        throw error;
     }
 }
 
