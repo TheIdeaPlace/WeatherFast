@@ -270,8 +270,9 @@ function populateCountryDropdown() {
         return;
     }
     
-    // Get sorted list of countries
-    const countries = Object.keys(cachedInternationalCoordinates).sort();
+    // Alphabetical, with accented letters beside plain ones (Côte d'Ivoire before Croatia)
+    const byName = (a, b) => a.localeCompare(b, 'en');
+    const countries = Object.keys(cachedInternationalCoordinates).sort(byName);
     
     // Country name to ISO code, for the Add City filter. Every country in the
     // data needs one, and a test checks them all, except Antarctica: Nominatim gives
@@ -336,7 +337,9 @@ function populateCountryDropdown() {
         while (filterSelect.options.length > 1) {
             filterSelect.remove(1);
         }
-        countries.forEach(country => {
+        // The United States isn't in the international data, but people search it too
+        const filterCountries = [...new Set([...countries, 'United States'])].sort(byName);
+        filterCountries.forEach(country => {
             const option = document.createElement('option');
             const code = countryCodeMap[country];
             if (!code) return;  // a guessed code would search another country
@@ -344,7 +347,7 @@ function populateCountryDropdown() {
             option.textContent = country;
             filterSelect.appendChild(option);
         });
-        console.log(`✓ Populated Add City filter dropdown with ${countries.length} countries`);
+        console.log(`✓ Populated Add City filter dropdown with ${filterSelect.options.length - 1} countries`);
     }
 }
 
