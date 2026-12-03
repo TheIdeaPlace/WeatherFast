@@ -1,0 +1,18 @@
+This build fixes what WeatherFast says about weather alerts, and which way it says the weather is moving. It's an internal test build.
+
+Fixed
+- Weather Alerts in a city's details says "No active alerts" only when that's known. If no alert service covers the place, it says so. If the check didn't work, it says "Couldn't check for alerts".
+- Weather Around Me: "Approaching" and "Moving away" were reversed.
+- Expected Precipitation: the side nearby precipitation is on, and the way it's moving, were reversed.
+- Puerto Rico, Guam and other U.S. territories now get National Weather Service alerts.
+
+What to test
+- Open London, Tokyo and Sydney and go to Weather Alerts. With no warnings in effect, each should say "No active alerts". If they all say "Couldn't check for alerts", that's a bug.
+- Open Nairobi. It should say "WeatherFast has no alert service for Nairobi. This does not mean there are no alerts."
+- Open a U.S. city you know. With no alerts it should say "No active alerts". With alerts, they should be listed.
+- In airplane mode, open a U.S. city you haven't opened since starting the app. Weather Alerts should say "Couldn't check for alerts", with a Try Again button. Turn airplane mode off and press it.
+- In Weather Around Me, pick the direction the wind is coming from. Cities with that same wind should say "Approaching". Cities the opposite way should say "Moving away". In light wind you hear only the wind speed.
+- When rain or snow is on the way, open Expected Precipitation. With a west wind, it should be to the west, moving East.
+
+Known
+- Some U.S. bridges and beaches in Places of the World, such as Brooklyn Bridge and South Beach, are pinned over water. They say "Couldn't check for alerts" when there's no marine alert, and Try Again won't change that.
