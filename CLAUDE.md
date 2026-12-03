@@ -45,6 +45,8 @@ xcodebuild test \
     -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2'
 ```
 
+CI skips the iOS tests on a pull request that changes only `webapp/`, `windows/`, `installer/` or `docs/` (the `changes` job in `.github/workflows/ci.yml`). If the iOS app ever uses a file from one of those folders, take that folder off the list.
+
 Test files are in `iOS/FastWeatherTests/`. The module name is `WeatherFast` (used in `@testable import WeatherFast`).
 
 ### First-Time Setup — Secrets.swift
