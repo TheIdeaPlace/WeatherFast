@@ -147,7 +147,7 @@ class MyDataDialog(wx.Dialog):
         if errors:
             lines.append("")
             for group, msg in errors.items():
-                lines.append(f"({group} unavailable: {msg})")
+                lines.append(f"{group.replace('_', ' ').capitalize()} unavailable. {msg}")
         self.status.SetLabel(f"My Data for {self.center[0]}.")
         self.lines.set_lines(lines)
         self.lines.set_focus()

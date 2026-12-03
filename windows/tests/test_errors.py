@@ -112,6 +112,9 @@ class PlainTests(unittest.TestCase):
         self.assertIn("Traceback", text)
         self.assertIn("test_errors.py", text)
 
+    def test_a_reply_with_no_alert_list_is_logged(self):
+        self.assertIn("couldn't read", self.logged(PlainError("X sent a reply WeatherFast couldn't read.")))
+
     def test_no_coverage_is_not_logged_as_an_error(self):
         self.assertEqual(self.logged(alert_service.NoAlertCoverage("Not covered.")), "")
 

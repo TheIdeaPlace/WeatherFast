@@ -23,6 +23,8 @@ _land = {}  # point -> whether NWS has a land zone there
 class NoAlertCoverage(PlainError):
     """NWS has no alerts for this point, so nothing was checked."""
 
+    logged = False
+
 
 def _is_out_of_bounds(error):
     """NWS answers 400 "out of bounds" for a point it doesn't cover."""

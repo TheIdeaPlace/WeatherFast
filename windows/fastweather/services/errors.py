@@ -38,6 +38,8 @@ _SERVICES = (
 class PlainError(RuntimeError):
     """A failure whose message is already a sentence to show as it is."""
 
+    logged = True  # False for an answer that isn't a fault
+
 
 def start_log(folder):
     """Write technical details to ``folder``/errors.log, at most about 200 KB."""
@@ -72,6 +74,8 @@ def _sentence(text):
 def plain(error):
     """The sentence to show for an exception. Never empty, never technical."""
     if isinstance(error, PlainError):
+        if error.logged:
+            log.warning("%s", _without_queries(str(error)))
         return str(error) or "Something went wrong."
     expected = isinstance(error, (requests.RequestException, OSError))
     details = (f"{type(error).__name__}: {error}" if expected
@@ -82,7 +86,7 @@ def plain(error):
         status = error.response.status_code if error.response is not None else None
         if status == 429:
             return _sentence(f"{service} is busy. Try again in a few minutes.")
-        if status and status < 500:  # waiting won't change the answer
+        if status and status < 500 and status != 408:  # waiting won't change the answer
             return _sentence(f"{service} refused the request ({status}).")
         detail = f" ({status})" if status else ""
         return _sentence(f"{service} answered with an error{detail}. Try again in a few minutes.")
