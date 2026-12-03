@@ -316,35 +316,57 @@ final class AlertFetchTests: XCTestCase {
 
 // MARK: - Alert Coverage Tests
 
+/// A city no alert service covers must throw notCovered, never return an empty "no alerts" list.
 final class AlertCoverageTests: XCTestCase {
+
+    override func tearDown() {
+        StubURLProtocol.handler = nil
+        super.tearDown()
+    }
 
     private func city(_ name: String, _ country: String) -> City {
         City(name: name, state: nil, country: country, latitude: 0, longitude: 0)
     }
 
-    // A country no alert service covers returns an empty list without checking anything, so
-    // the detail view needs hasAlertService to avoid saying "No active alerts".
     @MainActor
-    func testUncoveredCountryHasNoAlertService() async throws {
-        let service = WeatherService()
-        let nairobi = city("Nairobi", "Kenya")
-        let alerts = try await service.fetchNWSAlerts(for: nairobi)
-        XCTAssertTrue(alerts.isEmpty)
-        XCTAssertFalse(service.hasAlertService(for: nairobi))
+    private func assertNotCovered(_ city: City, line: UInt = #line) async {
+        do {
+            _ = try await WeatherService().fetchNWSAlerts(for: city)
+            XCTFail("\(city.name) has no alert service and must not resolve to 'no alerts'", line: line)
+        } catch WeatherService.AlertFetchError.notCovered {
+            // expected
+        } catch {
+            XCTFail("Expected notCovered, got \(error)", line: line)
+        }
     }
 
     @MainActor
-    func testCoveredCountriesHaveAnAlertService() {
+    func testUncoveredCountryThrowsNotCovered() async {
+        await assertNotCovered(city("Nairobi", "Kenya"))
+    }
+
+    @MainActor
+    func testInternationalAlertsTurnedOffThrowsNotCovered() async {
         let flags = FeatureFlags.shared
         let saved = flags.weatherKitAlertsEnabled
         defer { flags.weatherKitAlertsEnabled = saved }
-        let service = WeatherService()
-
-        flags.weatherKitAlertsEnabled = true
-        XCTAssertTrue(service.hasAlertService(for: city("London", "United Kingdom")))
         flags.weatherKitAlertsEnabled = false
-        XCTAssertFalse(service.hasAlertService(for: city("London", "United Kingdom")))
-        XCTAssertTrue(service.hasAlertService(for: city("Madison", "United States")))
+        await assertNotCovered(city("London", "United Kingdom"))
+    }
+
+    @MainActor
+    func testUSTerritoriesAreCheckedWithNWS() async throws {
+        StubURLProtocol.handler = { req in
+            XCTAssertEqual(req.url?.host, "api.weather.gov")
+            return (HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+                    Data(#"{"features":[]}"#.utf8))
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        let service = WeatherService()
+        service.alertsURLSession = URLSession(configuration: config)
+        let alerts = try await service.fetchNWSAlerts(for: city("San Juan", "Puerto Rico"))
+        XCTAssertTrue(alerts.isEmpty)
     }
 }
 

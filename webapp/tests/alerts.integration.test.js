@@ -3,23 +3,16 @@
  * three different answers, and only the first may be said as "no active alerts".
  */
 
-import { loadApp, state } from './helpers/loadApp';
+import { loadApp, state, until } from './helpers/loadApp';
 
 const MONONA = 'Monona, Wisconsin, United States';  // not a starter city, so never cached at startup
-const until = async (test, ms = 3000) => {
-    const end = Date.now() + ms;
-    while (!test()) {
-        if (Date.now() > end) throw new Error('timed out');
-        await new Promise(resolve => setTimeout(resolve, 10));
-    }
-};
 const spoken = () => document.getElementById('sr-announcer')?.textContent || '';
 
-// Answer NWS requests with this; everything else as usual
-function nwsAnswers(answer) {
+// Answer NWS alert requests with this; everything else as usual
+function nwsAnswers(answer, part = 'api.weather.gov/alerts') {
     const usual = global.fetch.getMockImplementation();
     global.fetch.mockImplementation(async url =>
-        String(url).includes('api.weather.gov') ? answer() : usual(url));
+        String(url).includes(part) ? answer() : usual(url));
 }
 const reply = (status, body) => async () => ({ ok: status < 400, status, json: async () => body });
 const OUT_OF_BOUNDS = reply(400, { status: 400, detail: 'Parameter "point" is invalid: out of bounds' });
@@ -40,8 +33,8 @@ async function pressAlerts(name, coords) {
 describe('weather alerts', () => {
     beforeEach(async () => {
         state.alertsFor = () => [];
+        state.landZones = [{}];
         loadApp();
-        document.dispatchEvent(new Event('DOMContentLoaded'));
         await until(() => window.__t.nwsPlaceNames.size > 0);
         jest.spyOn(console, 'error').mockImplementation(() => {});
     });
@@ -78,6 +71,17 @@ describe('weather alerts', () => {
         expect(global.fetch.mock.calls.some(([u]) => String(u).includes('api.weather.gov'))).toBe(false);
     });
 
+    test('an empty answer that only covers the sea is not "no alerts"', async () => {
+        state.landZones = [];
+        expect(await pressAlerts('Marsh Harbour, Bahamas', [26.54, -77.06])).toMatch(
+            /^WeatherFast has no alert service for Marsh Harbour/);
+    });
+
+    test('a failed land check is "couldn\'t check"', async () => {
+        nwsAnswers(reply(503, {}), 'api.weather.gov/zones');
+        expect(await pressAlerts('Marsh Harbour, Bahamas', [26.54, -77.06])).toMatch(/^Couldn't check alerts/);
+    });
+
     test('a US place whose name has no country is still checked', async () => {
         expect(await pressAlerts('Cabin', [43.07, -89.38])).toBe('No active weather alerts for Cabin');
     });
@@ -96,7 +100,8 @@ describe('weather alerts', () => {
         process.on('unhandledRejection', unhandled);
         window.__t.cities[MONONA] = [43.07, -89.38];
         window.__t.switchView(view);
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await until(() => global.fetch.mock.calls.some(([u]) => String(u).includes('point=43.07,-89.38')));
+        await new Promise(resolve => setTimeout(resolve, 50));
         process.off('unhandledRejection', unhandled);
         expect(unhandled).not.toHaveBeenCalled();
         expect(document.querySelector('.alert-badge')).toBeNull();

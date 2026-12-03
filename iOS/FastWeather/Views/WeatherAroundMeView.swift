@@ -628,7 +628,9 @@ struct WeatherAroundMeView: View {
             )
             async let alertsTask = weatherService.fetchNWSAlerts(for: tempCity)
             
-            let (weather, alerts) = try await (weatherTask, alertsTask)
+            let weather = try await weatherTask
+            // A city with no alert service, or a failed check, still gets its weather.
+            let alerts = (try? await alertsTask) ?? []
             
             let temp = weather.current.temperature2m
             let condition = weather.current.weatherCodeEnum?.description ?? "Unknown"

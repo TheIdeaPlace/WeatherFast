@@ -871,9 +871,9 @@ class MainFrame(wx.Frame):
 
         def check():
             try:
-                return alert_service.fetch_alerts(lat, lon)
+                return alert_service.fetch_alerts(lat, lon, known_us="United States" in city)
             except alert_service.NoAlertCoverage:
-                return None  # near the border, but not US: no section, as elsewhere
+                return None  # near the US, but not in it: no section, as elsewhere
 
         self.fetch.submit("full_alerts", check, request_id=city)
 
@@ -888,6 +888,7 @@ class MainFrame(wx.Frame):
             self.statusbar.SetStatusText(f"Could not check alerts for {city}", 0)
         elif alerts is None:
             self.full_alert_state = "off"
+            self.statusbar.SetStatusText("Ready", 0)  # not an earlier failed check
         else:
             self.full_alert_state = "ok"
             self.full_alerts = alerts
@@ -1085,12 +1086,15 @@ class MainFrame(wx.Frame):
 
     @staticmethod
     def _is_us_coord(lat, lon):
-        """Rough US coverage test (NWS is US-only): CONUS, AK, HI, PR."""
+        """Rough US coverage test: whether it's worth asking NWS about a point."""
         boxes = (
             (24.0, 50.0, -125.0, -66.0),   # continental US
             (51.0, 72.0, -170.0, -129.0),  # Alaska
             (18.0, 23.0, -161.0, -154.0),  # Hawaii
-            (17.5, 18.6, -67.5, -65.0),    # Puerto Rico
+            (17.5, 18.8, -68.0, -64.4),    # Puerto Rico and the US Virgin Islands
+            (51.0, 56.0, 172.0, 180.0),    # western Aleutians
+            (0.0, 21.0, 130.0, 173.0),     # Guam, Northern Marianas, Palau, Micronesia
+            (-15.0, -11.0, -171.5, -168.0),  # American Samoa
         )
         return any(la0 <= lat <= la1 and lo0 <= lon <= lo1
                    for la0, la1, lo0, lo1 in boxes)
@@ -1101,7 +1105,7 @@ class MainFrame(wx.Frame):
             return
         self.fetch.submit(
             "alert_badge",
-            lambda: alert_service.fetch_alerts(lat, lon),
+            lambda: alert_service.fetch_alerts(lat, lon, known_us="United States" in city),
             request_id=city,
         )
 

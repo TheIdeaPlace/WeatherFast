@@ -2504,6 +2504,7 @@ struct WeatherAlertsSection: View {
     @State private var isLoading = true
     @State private var hasLoaded = false  // Prevent re-fetching on every appear
     @State private var loadFailed = false // Distinguish "couldn't check" from "no alerts"
+    @State private var notCovered = false // No alert service covers this city
 
     var body: some View {
         GroupBox(label: Label("Weather Alerts", systemImage: "exclamationmark.triangle.fill")) {
@@ -2525,7 +2526,7 @@ struct WeatherAlertsSection: View {
                     }
                     .frame(minHeight: 60)
                     .padding()
-                } else if alerts.isEmpty && !weatherService.hasAlertService(for: city) {
+                } else if notCovered {
                     // Nothing was checked, so this must not look like "no alerts" either.
                     Text("WeatherFast has no alert service for \(city.name). This does not mean there are no alerts.")
                         .font(.subheadline)
@@ -2594,10 +2595,15 @@ struct WeatherAlertsSection: View {
     private func loadAlerts() async {
         isLoading = true
         loadFailed = false
+        notCovered = false
         do {
             let fetchedAlerts = try await weatherService.fetchNWSAlerts(for: city)
             alerts = fetchedAlerts.sorted { $0.severity.sortOrder < $1.severity.sortOrder }
             isLoading = false
+            hasLoaded = true
+        } catch WeatherService.AlertFetchError.notCovered {
+            isLoading = false
+            notCovered = true
             hasLoaded = true
         } catch {
             // Could not determine alert state — show the "couldn't check" state, not "no alerts".

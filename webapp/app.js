@@ -4978,14 +4978,15 @@ const outsideNws = new Set();  // "lat,lon" of points NWS said it doesn't cover
 class AlertsNotCoveredError extends Error {}
 
 // Rough boxes around the places NWS covers: [south, north, west, east]. They
-// take in some of Canada and Mexico; NWS itself says "out of bounds" there.
+// take in some foreign places, which nwsCoversLand and NWS's own "out of
+// bounds" answer sort out.
 const NWS_AREAS = [
     [24, 50, -125, -66],       // the lower 48
     [51, 72, -180, -129],      // Alaska
     [51, 56, 172, 180],        // the western Aleutians
     [18, 23, -161, -154],      // Hawaii
     [17.5, 18.8, -68, -64.4],  // Puerto Rico and the US Virgin Islands
-    [13, 15.5, 144, 146.5],    // Guam and the Northern Marianas
+    [0, 21, 130, 173],         // Guam, the Northern Marianas, Palau, Micronesia, the Marshalls
     [-15, -11, -171.5, -168]   // American Samoa
 ];
 
@@ -4993,7 +4994,17 @@ function inNwsArea(lat, lon) {
     return NWS_AREAS.some(([s, n, w, e]) => lat >= s && lat <= n && lon >= w && lon <= e);
 }
 
-// Active alerts for a place. An empty list means NWS answered and there are
+// NWS also answers for points in its ocean zones, so a Bahamian town gets an
+// empty list that only speaks for the sea. Only a land zone makes it "none".
+async function nwsCoversLand(point) {
+    const response = await fetch(`https://api.weather.gov/zones?type=land&point=${point}`);
+    if (!response.ok) throw new Error(`NWS zones API returned ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data?.features)) throw new Error('NWS zones reply had no zone list');
+    return data.features.length > 0;
+}
+
+// Active alerts for a place. An empty list means NWS covers it and there are
 // none. Throws AlertsNotCoveredError where NWS has no coverage, and any other
 // error when the check failed: neither may ever be shown as "no alerts".
 async function fetchWeatherAlerts(cityKey, lat, lon) {
@@ -5012,10 +5023,12 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
     // Ask when the name says United States, when it's a saved US place from
     // Places of the World ("Golden Gate Bridge, San Francisco" names no
     // country), or when the coordinates are in or near NWS territory.
-    if (!cityKey.includes('United States') && !inNwsArea(lat, lon)) {
+    let knownUS = cityKey.includes('United States');
+    if (!knownUS) {
         await placesReady;
-        if (!nwsPlaceNames.has(cityKey)) throw new AlertsNotCoveredError(cityKey);
+        knownUS = nwsPlaceNames.has(cityKey);
     }
+    if (!knownUS && !inNwsArea(lat, lon)) throw new AlertsNotCoveredError(cityKey);
     const point = `${lat},${lon}`;
     if (outsideNws.has(point)) throw new AlertsNotCoveredError(cityKey);
 
@@ -5040,6 +5053,10 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
         const data = await response.json();
         if (!Array.isArray(data?.features)) throw new Error('NWS alerts reply had no alert list');
         const alerts = parseNWSAlerts(data);
+        if (!alerts.length && !knownUS && !await nwsCoversLand(point)) {
+            outsideNws.add(point);
+            throw new AlertsNotCoveredError(cityKey);
+        }
         
         // Cache the results
         alertsCache[cityKey] = {

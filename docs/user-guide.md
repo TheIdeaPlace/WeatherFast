@@ -205,7 +205,7 @@ The **Weather** menu (Alt+W) holds specialized reports that apply to the city cu
 
 ### Weather Alerts
 
-Shows active US National Weather Service alerts for the selected city in a separate window. Alerts are listed with the most serious first; select one and choose **View Details** (or press Enter) to read the full alert. When there are none, the dialog clearly says so, and if the check fails it says the check could not be completed — a failure is never reported as "no alerts." For a place outside the United States, it says WeatherFast has no alert service there, which is not the same as no alerts.
+Shows active US National Weather Service alerts for the selected city in a separate window. Alerts are listed with the most serious first; select one and choose **View Details** (or press Enter) to read the full alert. When there are none, the dialog clearly says so, and if the check fails it says the check could not be completed — a failure is never reported as "no alerts." For a place outside the United States, it says WeatherFast has no alert service for that place, which is not the same as no alerts. This window checks only the National Weather Service; for Canada, use **Browse Weather Alerts**.
 
 The same alerts also appear at the top of the city's Full Weather report, which is usually the quicker route — see **Alerts in the report**. This window remains useful when you want the alerts on their own, without the forecast around them.
 

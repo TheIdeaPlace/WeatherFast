@@ -1603,21 +1603,24 @@ class WeatherService: ObservableObject {
         return weatherKitSupportedCountries.contains(city.country)
     }
     
-    /// Whether any alert service covers this city. When it's false, an empty result from
-    /// `fetchNWSAlerts` means nothing was checked, and must not be shown as "No active alerts".
-    func hasAlertService(for city: City) -> Bool {
-        if city.country == "United States" { return true }
-        return FeatureFlags.shared.weatherKitAlertsEnabled
-            && isWeatherKitSupported(for: city)
-            && !citiesWithoutWeatherKitAlerts.contains(city.id)
-    }
+    /// Country names the National Weather Service covers.
+    private let nwsCountries: Set<String> = [
+        "United States", "Puerto Rico", "United States Virgin Islands", "U.S. Virgin Islands",
+        "Guam", "Northern Mariana Islands", "American Samoa"
+    ]
 
     /// Fetches severe weather alerts using appropriate source based on location
     /// - US cities: National Weather Service (detailed alerts with full text)
     /// - International: Apple WeatherKit (when feature flag enabled AND country supported)
-    /// - Returns: Array of active weather alerts (empty if no alerts or service unavailable)
-    /// Signals that the alert state could not be determined (vs. a genuine "no alerts").
-    enum AlertFetchError: Error { case badStatus(Int) }
+    /// - Returns: Array of active weather alerts. Empty means a service covers the city, the check
+    ///   succeeded, and there are none. Everything else throws.
+    enum AlertFetchError: Error {
+        /// The alert state could not be determined.
+        case badStatus(Int)
+        case unavailable
+        /// No alert service covers this city, so nothing was checked.
+        case notCovered
+    }
 
     /// URLSession used for NWS alert fetches. Injectable so the failure / empty-200 paths can be
     /// tested deterministically without the network (defaults to `.shared`).
@@ -1634,20 +1637,17 @@ class WeatherService: ObservableObject {
         }
         
         // US cities: Use NWS for detailed alerts
-        if city.country == "United States" {
+        if nwsCountries.contains(city.country) {
             return try await fetchNWSAlertsDirectly(for: city)
         }
         
         // International cities: Use WeatherKit if enabled AND country supported
-        if FeatureFlags.shared.weatherKitAlertsEnabled {
-            if isWeatherKitSupported(for: city) {
-                return try await fetchWeatherKitAlerts(for: city)
-            } else {
-                return []
-            }
-        } else {
-            return []
+        guard FeatureFlags.shared.weatherKitAlertsEnabled,
+              isWeatherKitSupported(for: city),
+              !citiesWithoutWeatherKitAlerts.contains(city.id) else {
+            throw AlertFetchError.notCovered
         }
+        return try await fetchWeatherKitAlerts(for: city)
     }
     
     /// Fetches alerts directly from National Weather Service API (US only)
@@ -1655,9 +1655,9 @@ class WeatherService: ObservableObject {
         
         let urlString = "https://api.weather.gov/alerts/active?point=\(city.latitude),\(city.longitude)"
         guard let url = URL(string: urlString) else {
-            return []
+            throw AlertFetchError.unavailable
         }
-        
+
         var request = URLRequest(url: url)
         request.setValue("WeatherFast/1.0 iOS", forHTTPHeaderField: "User-Agent")
 
@@ -1744,10 +1744,23 @@ class WeatherService: ObservableObject {
         let appleWeatherService = WeatherKit.WeatherService.shared
         
         do {
-            let weatherAlerts = try await appleWeatherService.weather(
+            let (weatherAlerts, availability) = try await appleWeatherService.weather(
                 for: location,
-                including: .alerts
+                including: .alerts, .availability
             )
+
+            // An empty answer is "no alerts" only where WeatherKit says it has alert data.
+            if (weatherAlerts ?? []).isEmpty {
+                switch availability.alertAvailability {
+                case .available:
+                    break
+                case .unsupported:
+                    citiesWithoutWeatherKitAlerts.insert(city.id)
+                    throw AlertFetchError.notCovered
+                default:
+                    throw AlertFetchError.unavailable
+                }
+            }
             
             // Convert WeatherKit alerts to our WeatherAlert model
             let alerts = weatherAlerts?.compactMap { wkAlert -> WeatherAlert? in
@@ -1787,21 +1800,20 @@ class WeatherService: ObservableObject {
             
             // Cache results
             alertsCache[city.id] = (activeAlerts, Date())
-            citiesWithoutWeatherKitAlerts.remove(city.id)
 
             return activeAlerts
-            
+
+        } catch let error as AlertFetchError {
+            throw error
         } catch {
             let nsError = error as NSError
             let errorDescription = nsError.localizedDescription
 
-            // HTTP 400 = this region simply has no WeatherKit alert coverage. That's not a failure
-            // to check, so cache empty and return normally; hasAlertService(for:) reports it.
+            // HTTP 400 = this region simply has no WeatherKit alert coverage.
             if errorDescription.contains("400") || errorDescription.contains("responseFailed: 400") {
                 debugLog("⚠️ WeatherKit alerts not available for \(city.name) (region unsupported)")
-                alertsCache[city.id] = ([], Date())
                 citiesWithoutWeatherKitAlerts.insert(city.id)
-                return []
+                throw AlertFetchError.notCovered
             }
 
             // Any other error (auth, daemon, network) means we could NOT determine the alert
@@ -1812,7 +1824,7 @@ class WeatherService: ObservableObject {
         }
         #else
         debugLog("⚠️ WeatherKit not available on this platform")
-        return []
+        throw AlertFetchError.notCovered
         #endif
     }
     

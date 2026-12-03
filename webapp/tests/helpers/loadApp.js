@@ -61,7 +61,8 @@ export function meteoAnswer(url) {
 export const state = {
     meteoCalls: [],
     holdMeteo: null,     // when set, Open-Meteo answers wait for it
-    alertsFor: () => []  // (url) => NWS features for that point
+    alertsFor: () => [], // (url) => NWS features for that point
+    landZones: [{}]      // NWS land zones for any point; [] means only sea is covered
 };
 
 export function installFetch() {
@@ -77,6 +78,9 @@ export function installFetch() {
             state.meteoCalls.push(u);
             if (state.holdMeteo) await state.holdMeteo;
             return { ok: true, status: 200, json: async () => meteoAnswer(u) };
+        }
+        if (u.includes('api.weather.gov/zones')) {
+            return { ok: true, status: 200, json: async () => ({ features: state.landZones }) };
         }
         if (u.includes('api.weather.gov')) {
             return { ok: true, status: 200, json: async () => ({ features: state.alertsFor(u) }) };
