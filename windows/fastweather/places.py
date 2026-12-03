@@ -102,11 +102,12 @@ def _alert_points():
 
 
 def alert_point(lat, lon):
-    """Where to ask about alerts for a point: usually the point itself.
+    """The land to ask about for a point's alerts: usually the point itself.
 
     Some US bridges and beaches are pinned over water, where NWS answers only
-    for the sea. Those have a second point on land, used for alerts only. Matched
-    by coordinates, so places saved before the data had these points work too.
+    for the sea. Those have a second point on land, asked about as well as the
+    pin and used for alerts only. Matched by coordinates, so places saved before
+    the data had these points work too.
     """
     for plat, plon, alat, alon in _alert_points():
         if abs(plat - lat) <= _ALERT_POINT_REACH and abs(plon - lon) <= _ALERT_POINT_REACH:

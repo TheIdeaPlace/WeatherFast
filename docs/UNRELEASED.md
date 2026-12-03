@@ -6,7 +6,7 @@ Don't bump versions or edit `docs/user-guide.md` ahead of a Windows release: eit
 
 ## All three apps
 
-- **Alerts at U.S. bridges and beaches pinned over water** (#169). At 22 places, such as Brooklyn Bridge, the Golden Gate Bridge and South Beach, the apps asked the National Weather Service only about the sea. They now ask about the nearest land, so heat, flood and hurricane alerts show, and "Couldn't check" no longer appears every time there's no marine alert. Places people already saved work too. At these places the apps no longer show marine-only alerts, such as a Small Craft Advisory.
+- **Alerts at U.S. bridges and beaches pinned over water** (#169). At 22 places, such as Brooklyn Bridge, the Golden Gate Bridge and South Beach, the apps asked the National Weather Service only about the sea. They now ask about the nearest land too, so heat, flood and hurricane alerts show as well as marine ones, and "Couldn't check" no longer appears every time there's no marine alert. Places people already saved work too. Lake Pontchartrain Causeway uses the south shore, so alerts only for the north shore don't show.
 
 ## Windows
 
@@ -16,7 +16,7 @@ Last released: 3.2.1.
 
 ## Web
 
-Last released: 2.4.4. `places-of-the-world.json` and `places.js` changed, so upload them too, and change the version in `index.html` and the cache names in `service-worker.js`.
+Last released: 2.4.4. `places-of-the-world.json` and `places.js` changed, so upload them with `app.js`, and change the version in `index.html` and the cache names in `service-worker.js`. The new `app.js` needs the new `places.js`: with an old one from a browser's cache, every alert check would fail.
 
 ## iOS
 

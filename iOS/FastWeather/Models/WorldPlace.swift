@@ -29,7 +29,8 @@ struct WorldPlace: Codable, Hashable {
     let latitude: Double
     let longitude: Double
     /// Some US bridges and beaches are pinned over water, where the National Weather Service
-    /// answers only for the sea. Those have a second point on land, used for alerts only.
+    /// answers only for the sea. Those have a second point on land, asked about as well as the
+    /// pin and used for alerts only.
     var alertLatitude: Double? = nil
     var alertLongitude: Double? = nil
 
@@ -53,7 +54,7 @@ struct WorldPlace: Codable, Hashable {
         return file.categories.flatMap(\.places).filter { $0.alertLatitude != nil && $0.alertLongitude != nil }
     }()
 
-    /// Where to ask about alerts for a point: usually the point itself. Matched by coordinates
+    /// The land to ask about for a point's alerts: usually the point itself. Matched by coordinates
     /// (within about 300 m), so places saved before the data had alert points work too.
     static func alertCoordinate(latitude: Double, longitude: Double) -> (latitude: Double, longitude: Double) {
         let reach = 0.003

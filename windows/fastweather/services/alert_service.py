@@ -78,9 +78,20 @@ def fetch_alerts(lat, lon, use_cache=True):
     """Return the alerts NWS lists for a point, most severe first, for badges.
 
     An empty list is NOT "no alerts" (see check_alerts). Raises on network/parse
-    failure, and NoAlertCoverage where NWS has no coverage.
+    failure, and NoAlertCoverage where NWS has no coverage. A place pinned over
+    water gets the alerts for the water and for the land beside it; if either
+    can't be checked, the check failed.
     """
-    lat, lon = alert_point(lat, lon)
+    alerts = _fetch_point(lat, lon, use_cache)
+    land = alert_point(lat, lon)
+    if land != (lat, lon):
+        seen = {a.id for a in alerts}
+        alerts = alerts + [a for a in _fetch_point(*land, use_cache) if not a.id or a.id not in seen]
+        alerts.sort(key=lambda a: a.sort_key)
+    return alerts
+
+
+def _fetch_point(lat, lon, use_cache):
     key = f"{lat:.3f},{lon:.3f}"
     if use_cache:
         cached = _cache.get(key)

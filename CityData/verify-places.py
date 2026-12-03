@@ -9,8 +9,8 @@ Check places-of-the-world.json for mistakes before distributing it.
   country than the entry says.
 - Alerts: the National Weather Service has separate zones for land and sea. Every
   place in a country it covers must have a land zone at its pin, or at its
-  alertLat and alertLon when the pin is over water. The apps use that point for
-  alerts only; weather still uses the pin.
+  alertLat and alertLon when the pin is over water. The apps ask about alerts at
+  both points; weather uses only the pin.
 - Position: searches Nominatim for each place by name and reports places more
   than 15 km from the match. Places Nominatim can't find are listed separately
   for a manual look; that's common for weather stations and small beaches.
@@ -122,11 +122,11 @@ def structure_problems(data):
                 if key in seen_coords:
                     problems.append(f"{label}: same coordinates as another place")
                 seen_coords.add(key)
-            alert = (p.get("alertLat"), p.get("alertLon"))
-            if alert != (None, None):
-                if not all(isinstance(x, (int, float)) for x in alert):
-                    problems.append(f"{label}: alertLat and alertLon must both be numbers")
-                elif distance_km(lat, lon, *alert) > MAX_ALERT_DISTANCE_KM:
+            if "alertLat" in p or "alertLon" in p:
+                points = (lat, lon, p.get("alertLat"), p.get("alertLon"))
+                if not all(isinstance(x, (int, float)) for x in points):
+                    problems.append(f"{label}: lat, lon, alertLat and alertLon must all be numbers")
+                elif distance_km(*points) > MAX_ALERT_DISTANCE_KM:
                     problems.append(f"{label}: alert point is more than {MAX_ALERT_DISTANCE_KM} km from the pin")
             if p.get("name") in seen_names:
                 problems.append(f"{label}: duplicate name")
@@ -187,6 +187,11 @@ def main():
         data = json.load(f)
 
     problems = structure_problems(data)
+    if problems and not args.offline:
+        print("Fix these before the online checks:")
+        for line in problems:
+            print(f"  {line}")
+        sys.exit(1)
     for cat in data["categories"]:
         print(f"{cat['name']}: {len(cat['places'])} places")
 

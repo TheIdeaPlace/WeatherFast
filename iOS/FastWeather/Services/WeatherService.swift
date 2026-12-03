@@ -1570,9 +1570,10 @@ class WeatherService: ObservableObject {
     /// Weather Around Me makes a new City each time.
     private var pointsWithoutWeatherKitAlerts: Set<String> = []
 
-    /// "lat,lon" to ask about alerts for a city: its own, or a point on land for a place pinned
-    /// over water.
-    private func alertPoint(_ city: City) -> String {
+    private func alertPoint(_ city: City) -> String { "\(city.latitude),\(city.longitude)" }
+
+    /// "lat,lon" of the land to ask about: the city's own point, unless it's pinned over water.
+    private func landPoint(_ city: City) -> String {
         let point = WorldPlace.alertCoordinate(latitude: city.latitude, longitude: city.longitude)
         return "\(point.latitude),\(point.longitude)"
     }
@@ -1625,7 +1626,7 @@ class WeatherService: ObservableObject {
             struct Zone: Decodable {}
             let features: [Zone]
         }
-        let point = alertPoint(city)
+        let point = landPoint(city)
         if let known = nwsLandPoints[point] { return known }
         guard let url = URL(string: "https://api.weather.gov/zones?type=land&point=\(point)") else {
             throw AlertFetchError.unavailable
@@ -1665,10 +1666,22 @@ class WeatherService: ObservableObject {
         return try await fetchWeatherKitAlerts(for: city)
     }
     
-    /// Fetches alerts directly from National Weather Service API (US only)
+    /// Fetches alerts directly from National Weather Service API (US only). A place pinned over
+    /// water gets the alerts for the water and for the land beside it; if either can't be
+    /// checked, the check failed.
     private func fetchNWSAlertsDirectly(for city: City) async throws -> [WeatherAlert] {
-        
-        let urlString = "https://api.weather.gov/alerts/active?point=\(alertPoint(city))"
+        var alerts = try await fetchNWSAlerts(at: alertPoint(city), for: city)
+        if landPoint(city) != alertPoint(city) {
+            let seen = Set(alerts.map(\.id))
+            alerts += try await fetchNWSAlerts(at: landPoint(city), for: city).filter { !seen.contains($0.id) }
+        }
+        alertsCache[alertPoint(city)] = (alerts, Date())
+        return alerts
+    }
+
+    private func fetchNWSAlerts(at point: String, for city: City) async throws -> [WeatherAlert] {
+
+        let urlString = "https://api.weather.gov/alerts/active?point=\(point)"
         guard let url = URL(string: urlString) else {
             throw AlertFetchError.unavailable
         }
@@ -1736,12 +1749,7 @@ class WeatherService: ObservableObject {
             }
             
             // Filter out expired alerts
-            let activeAlerts = alerts.filter { !$0.isExpired }
-            
-            // Cache the results
-            alertsCache[alertPoint(city)] = (activeAlerts, Date())
-            
-            return activeAlerts
+            return alerts.filter { !$0.isExpired }
 
         } catch {
             // Network/decoding failure — we could NOT determine the alert state. Rethrow so the UI

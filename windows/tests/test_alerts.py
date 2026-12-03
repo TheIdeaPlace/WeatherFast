@@ -178,7 +178,34 @@ class AlertServiceTests(unittest.TestCase):
         bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
         self._answers([{}])
         self.assertEqual(alert_service.check_alerts(bridge["lat"], bridge["lon"], True), [])
-        self.assertEqual(self.points, [f"{bridge['alertLat']},{bridge['alertLon']}"] * 2)
+        pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")
+        self.assertEqual(self.points, [pin, land, land])  # alerts at both, then the land zone
+
+    def test_alerts_over_the_water_and_on_land_are_both_shown_once(self):
+        bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
+        pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")
+
+        def alert(name, severity):
+            return {"properties": {"id": name, "event": name, "severity": severity, "areaDesc": "A",
+                                   "ends": _future()}}
+        both = alert("Coastal Flood Warning", "Severe")
+        at = {pin: [alert("Small Craft Advisory", "Minor"), both], land: [both, alert("Tornado Warning", "Extreme")]}
+
+        def get(url, params=None, **k):
+            if at.get(params["point"]) is None:
+                raise OSError("down")
+            return {"features": at[params["point"]]}
+        alert_service.http.get_json = get
+        alerts = alert_service.check_alerts(bridge["lat"], bridge["lon"], True)
+        self.assertEqual([a.event for a in alerts],
+                         ["Tornado Warning", "Coastal Flood Warning", "Small Craft Advisory"])
+        for down in (pin, land):
+            with self.subTest(down=down):
+                alert_service._cache.clear()
+                saved, at[down] = at[down], None
+                with self.assertRaises(OSError):
+                    alert_service.check_alerts(bridge["lat"], bridge["lon"], True)
+                at[down] = saved
 
     def _answers(self, zones, alerts=()):
         self.asked, self.points = [], []
