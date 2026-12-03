@@ -59,6 +59,12 @@ def detail_row(alert):
     return " - ".join(parts)
 
 
+def no_coverage_text(name):
+    """What to say for a place no alert service covers."""
+    return (f"WeatherFast has no alert service for {name}. "
+            "This does not mean there are no alerts.")
+
+
 def section_lines(state, alerts=None, error=""):
     """The ALERTS block for the detailed view, mirroring iOS WeatherAlertsSection.
 

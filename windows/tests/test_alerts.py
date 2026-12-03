@@ -1,6 +1,8 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
+import requests
+
 from fastweather.models import alert as A
 from fastweather.services import alert_service, nws
 from fastweather.ui import alert_format as F
@@ -136,6 +138,42 @@ class AlertServiceTests(unittest.TestCase):
         alert_service.http.get_json = boom
         with self.assertRaises(RuntimeError):
             alert_service.fetch_alerts(9.0, 9.0, use_cache=False)
+
+
+    def _http_error(self, status, body):
+        resp = requests.Response()
+        resp.status_code = status
+        resp._content = body
+
+        def fail(*a, **k):
+            raise requests.HTTPError("refused", response=resp)
+        alert_service.http.get_json = fail
+
+    def test_out_of_bounds_is_no_coverage(self):
+        self._http_error(400, b'{"detail": "Parameter \\"point\\" is invalid: out of bounds"}')
+        with self.assertRaises(alert_service.NoAlertCoverage):
+            alert_service.fetch_alerts(51.5, -0.12, use_cache=False)
+
+    def test_other_http_errors_are_failed_checks(self):
+        for status, body in ((400, b'{"detail": "bad request"}'), (400, b"<html>"),
+                             (400, b"[]"), (503, b"")):
+            with self.subTest(status=status, body=body):
+                self._http_error(status, body)
+                with self.assertRaises(requests.HTTPError):
+                    alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
+
+    def test_reply_without_an_alert_list_is_a_failed_check(self):
+        for reply in ({}, [], None, {"features": None}):
+            with self.subTest(reply=reply):
+                alert_service.http.get_json = lambda *a, **k: reply
+                with self.assertRaises(ValueError):
+                    alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
+
+    def test_no_coverage_never_reads_as_no_alerts(self):
+        self.assertEqual(
+            F.no_coverage_text("London"),
+            "WeatherFast has no alert service for London. "
+            "This does not mean there are no alerts.")
 
 
 class CityRowBadgeTests(unittest.TestCase):

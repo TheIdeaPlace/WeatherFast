@@ -311,6 +311,7 @@ class WeatherService: ObservableObject {
         marineCache = marineCache.filter { $0.key.cityId != city.id }
         marineCacheTimestamps = marineCacheTimestamps.filter { $0.key.cityId != city.id }
         alertsCache.removeValue(forKey: city.id)
+        citiesWithoutWeatherKitAlerts.remove(city.id)
         saveCities()
     }
     
@@ -326,6 +327,7 @@ class WeatherService: ObservableObject {
         marineCache = [:]
         marineCacheTimestamps = [:]
         alertsCache = [:]
+        citiesWithoutWeatherKitAlerts = []
     }
     
     // MARK: - Weather Fetching
@@ -1563,6 +1565,9 @@ class WeatherService: ObservableObject {
     private var alertsCache: [UUID: (alerts: [WeatherAlert], timestamp: Date)] = [:]
     // alertsCache is @MainActor-isolated (WeatherService is @MainActor); no lock needed.
 
+    /// Cities WeatherKit answered "region unsupported" for.
+    private var citiesWithoutWeatherKitAlerts: Set<UUID> = []
+
     // Coordinate-keyed cache of WeatherKit current WMO codes for the lightweight browse/regional
     // paths, with a short TTL. Avoids redundant WeatherKit billing — HI-1. Shared TTLCache type.
     private let wkConditionCache = TTLCache<String, Int>(ttl: 10 * 60)
@@ -1598,6 +1603,15 @@ class WeatherService: ObservableObject {
         return weatherKitSupportedCountries.contains(city.country)
     }
     
+    /// Whether any alert service covers this city. When it's false, an empty result from
+    /// `fetchNWSAlerts` means nothing was checked, and must not be shown as "No active alerts".
+    func hasAlertService(for city: City) -> Bool {
+        if city.country == "United States" { return true }
+        return FeatureFlags.shared.weatherKitAlertsEnabled
+            && isWeatherKitSupported(for: city)
+            && !citiesWithoutWeatherKitAlerts.contains(city.id)
+    }
+
     /// Fetches severe weather alerts using appropriate source based on location
     /// - US cities: National Weather Service (detailed alerts with full text)
     /// - International: Apple WeatherKit (when feature flag enabled AND country supported)
@@ -1773,7 +1787,7 @@ class WeatherService: ObservableObject {
             
             // Cache results
             alertsCache[city.id] = (activeAlerts, Date())
-            
+            citiesWithoutWeatherKitAlerts.remove(city.id)
 
             return activeAlerts
             
@@ -1781,11 +1795,12 @@ class WeatherService: ObservableObject {
             let nsError = error as NSError
             let errorDescription = nsError.localizedDescription
 
-            // HTTP 400 = this region simply has no WeatherKit alert coverage. That's a genuine
-            // "no alerts here," not a failure to check — cache empty and return normally.
+            // HTTP 400 = this region simply has no WeatherKit alert coverage. That's not a failure
+            // to check, so cache empty and return normally; hasAlertService(for:) reports it.
             if errorDescription.contains("400") || errorDescription.contains("responseFailed: 400") {
                 debugLog("⚠️ WeatherKit alerts not available for \(city.name) (region unsupported)")
                 alertsCache[city.id] = ([], Date())
+                citiesWithoutWeatherKitAlerts.insert(city.id)
                 return []
             }
 

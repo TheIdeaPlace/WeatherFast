@@ -868,11 +868,14 @@ class MainFrame(wx.Frame):
             self.full_alert_state = "off"
             return
         self.full_alert_state = "loading"
-        self.fetch.submit(
-            "full_alerts",
-            lambda: alert_service.fetch_alerts(lat, lon),
-            request_id=city,
-        )
+
+        def check():
+            try:
+                return alert_service.fetch_alerts(lat, lon)
+            except alert_service.NoAlertCoverage:
+                return None  # near the border, but not US: no section, as elsewhere
+
+        self.fetch.submit("full_alerts", check, request_id=city)
 
     def _on_full_alerts(self, city, alerts, error):
         # Ignore results for a city the user has already navigated away from.
@@ -883,9 +886,11 @@ class MainFrame(wx.Frame):
             self.full_alert_state = "error"
             self.full_alert_error = error
             self.statusbar.SetStatusText(f"Could not check alerts for {city}", 0)
+        elif alerts is None:
+            self.full_alert_state = "off"
         else:
             self.full_alert_state = "ok"
-            self.full_alerts = alerts or []
+            self.full_alerts = alerts
             n = len(self.full_alerts)
             self.statusbar.SetStatusText(
                 f"{n} active alert{'s' if n != 1 else ''} for {city}" if n

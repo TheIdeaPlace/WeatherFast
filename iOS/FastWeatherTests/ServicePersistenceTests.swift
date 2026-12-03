@@ -314,6 +314,75 @@ final class AlertFetchTests: XCTestCase {
     }
 }
 
+// MARK: - Alert Coverage Tests
+
+final class AlertCoverageTests: XCTestCase {
+
+    private func city(_ name: String, _ country: String) -> City {
+        City(name: name, state: nil, country: country, latitude: 0, longitude: 0)
+    }
+
+    // A country no alert service covers returns an empty list without checking anything, so
+    // the detail view needs hasAlertService to avoid saying "No active alerts".
+    @MainActor
+    func testUncoveredCountryHasNoAlertService() async throws {
+        let service = WeatherService()
+        let nairobi = city("Nairobi", "Kenya")
+        let alerts = try await service.fetchNWSAlerts(for: nairobi)
+        XCTAssertTrue(alerts.isEmpty)
+        XCTAssertFalse(service.hasAlertService(for: nairobi))
+    }
+
+    @MainActor
+    func testCoveredCountriesHaveAnAlertService() {
+        let flags = FeatureFlags.shared
+        let saved = flags.weatherKitAlertsEnabled
+        defer { flags.weatherKitAlertsEnabled = saved }
+        let service = WeatherService()
+
+        flags.weatherKitAlertsEnabled = true
+        XCTAssertTrue(service.hasAlertService(for: city("London", "United Kingdom")))
+        flags.weatherKitAlertsEnabled = false
+        XCTAssertFalse(service.hasAlertService(for: city("London", "United Kingdom")))
+        XCTAssertTrue(service.hasAlertService(for: city("Madison", "United States")))
+    }
+}
+
+// MARK: - Wind-Derived Movement Tests
+
+/// Wind direction is where the wind blows FROM. These pin that down: movement was once reversed.
+final class WeatherMovementTests: XCTestCase {
+
+    private func movement(wind: Double, bearing: Double, speed: Double = 20)
+        -> WeatherMovementAnalyzer.MovementDirection {
+        WeatherMovementAnalyzer.analyzeMovement(
+            windDirection: wind, windSpeed: speed, bearingToLocation: bearing).direction
+    }
+
+    func testWeatherUpwindApproachesAndDownwindRecedes() {
+        for bearing in stride(from: 0.0, to: 360.0, by: 45.0) {
+            let opposite = (bearing + 180).truncatingRemainder(dividingBy: 360)
+            XCTAssertEqual(movement(wind: bearing, bearing: bearing), .approaching, "bearing \(bearing)")
+            XCTAssertEqual(movement(wind: opposite, bearing: bearing), .receding, "bearing \(bearing)")
+        }
+    }
+
+    func testAcrossNorthCrosswindAndCalm() {
+        XCTAssertEqual(movement(wind: 350, bearing: 10), .approaching)
+        XCTAssertEqual(movement(wind: 10, bearing: 350), .approaching)
+        XCTAssertEqual(movement(wind: 360, bearing: 0), .approaching)
+        XCTAssertEqual(movement(wind: 0, bearing: 270), .parallel)
+        XCTAssertEqual(movement(wind: 270, bearing: 270, speed: 4), .calm)
+    }
+
+    func testPrecipitationComesFromUpwindAndMovesDownwind() {
+        XCTAssertEqual(RadarService.upwindDirection(windFrom: 270), "west")
+        XCTAssertEqual(RadarService.downwindDirection(windFrom: 270), "East")
+        XCTAssertEqual(RadarService.upwindDirection(windFrom: 350), "north")
+        XCTAssertEqual(RadarService.downwindDirection(windFrom: 350), "South")
+    }
+}
+
 // MARK: - BrowseSortOrder Model Tests
 
 final class BrowseSortOrderModelTests: XCTestCase {

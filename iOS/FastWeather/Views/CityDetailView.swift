@@ -2525,6 +2525,13 @@ struct WeatherAlertsSection: View {
                     }
                     .frame(minHeight: 60)
                     .padding()
+                } else if alerts.isEmpty && !weatherService.hasAlertService(for: city) {
+                    // Nothing was checked, so this must not look like "no alerts" either.
+                    Text("WeatherFast has no alert service for \(city.name). This does not mean there are no alerts.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .frame(minHeight: 60)
+                        .padding()
                 } else if alerts.isEmpty {
                     Text("No active alerts")
                         .font(.subheadline)

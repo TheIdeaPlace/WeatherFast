@@ -1,9 +1,9 @@
 // FastWeather Service Worker
 // Enables offline functionality and faster loading
-// UPDATED: November 30, 2026 - 2.4.1, fewer Historical Weather requests at once
+// UPDATED: December 2, 2026 - 2.4.2, a failed alert check is never "no alerts"
 
-const CACHE_NAME = 'fastweather-v15';
-const RUNTIME_CACHE = 'fastweather-runtime-v15';
+const CACHE_NAME = 'fastweather-v16';
+const RUNTIME_CACHE = 'fastweather-runtime-v16';
 
 // Files to cache for offline use
 const STATIC_CACHE_URLS = [
