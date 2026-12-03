@@ -401,7 +401,9 @@ final class AlertCoverageTests: XCTestCase {
         let bridge = try XCTUnwrap(CityDataService().placeCategories.flatMap(\.places)
             .first { $0.name == "Brooklyn Bridge" })
         let pin = "\(bridge.latitude),\(bridge.longitude)"
-        let land = "\(try XCTUnwrap(bridge.alertLatitude)),\(try XCTUnwrap(bridge.alertLongitude))"
+        let landLatitude = try XCTUnwrap(bridge.alertLatitude)
+        let landLongitude = try XCTUnwrap(bridge.alertLongitude)
+        let land = "\(landLatitude),\(landLongitude)"
         func alert(_ id: String) -> String {
             "{\"properties\":{\"id\":\"\(id)\",\"event\":\"\(id)\",\"severity\":\"Severe\",\"headline\":\"\(id)\","
                 + "\"description\":\"d\",\"instruction\":null,\"areaDesc\":\"A\"}}"
@@ -430,8 +432,8 @@ final class AlertCoverageTests: XCTestCase {
             do {
                 _ = try await service(failing: down).checkAlerts(for: bridge.toCity())
                 XCTFail("A failed request for \(down) must be a failed check")
-            } catch {
-                // expected
+            } catch WeatherService.AlertFetchError.badStatus(let status) {
+                XCTAssertEqual(status, 503)
             }
         }
     }

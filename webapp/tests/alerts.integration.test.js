@@ -93,7 +93,9 @@ describe('weather alerts', () => {
         const [pin, land] = [`point=${brooklyn.lat},${brooklyn.lon}`, `point=${brooklyn.alertLat},${brooklyn.alertLon}`];
         expect(asked.some(u => u.includes('/alerts') && u.endsWith(pin))).toBe(true);
         expect(asked.some(u => u.includes('/alerts') && u.endsWith(land))).toBe(true);
-        expect(asked.filter(u => u.includes('/zones')).every(u => u.endsWith(land))).toBe(true);
+        const zones = asked.filter(u => u.includes('/zones'));
+        expect(zones).toHaveLength(1);
+        expect(zones[0].endsWith(land)).toBe(true);
 
         // Alerts over the water and on land are both shown, and one at both only once
         const alert = id => ({ properties: { id, event: id, severity: 'Severe' } });

@@ -181,6 +181,14 @@ class AlertServiceTests(unittest.TestCase):
         pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")
         self.assertEqual(self.points, [pin, land, land])  # alerts at both, then the land zone
 
+    def test_a_point_beside_a_land_point_is_asked_about_itself(self):
+        pipeline = next(p for c in load_categories() for p in c["places"] if p["name"] == "Banzai Pipeline")
+        self._answers([{}])
+        near = (round(pipeline["alertLat"] - 0.0002, 4), round(pipeline["alertLon"] - 0.0003, 4))
+        alert_service.check_alerts(*near, True)
+        self.assertIn(f"{near[0]},{near[1]}", self.points)
+        self.assertIn(f"{pipeline['alertLat']},{pipeline['alertLon']}", self.points)
+
     def test_alerts_over_the_water_and_on_land_are_both_shown_once(self):
         bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
         pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")

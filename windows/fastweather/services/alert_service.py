@@ -92,7 +92,7 @@ def fetch_alerts(lat, lon, use_cache=True):
 
 
 def _fetch_point(lat, lon, use_cache):
-    key = f"{lat:.3f},{lon:.3f}"
+    key = f"{lat},{lon}"  # exact: a rounded key could answer for the water with the land's alerts
     if use_cache:
         cached = _cache.get(key)
         if cached is not None:
