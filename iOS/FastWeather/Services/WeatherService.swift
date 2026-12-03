@@ -1570,7 +1570,12 @@ class WeatherService: ObservableObject {
     /// Weather Around Me makes a new City each time.
     private var pointsWithoutWeatherKitAlerts: Set<String> = []
 
-    private func alertPoint(_ city: City) -> String { "\(city.latitude),\(city.longitude)" }
+    /// "lat,lon" to ask about alerts for a city: its own, or a point on land for a place pinned
+    /// over water.
+    private func alertPoint(_ city: City) -> String {
+        let point = WorldPlace.alertCoordinate(latitude: city.latitude, longitude: city.longitude)
+        return "\(point.latitude),\(point.longitude)"
+    }
 
     // Coordinate-keyed cache of WeatherKit current WMO codes for the lightweight browse/regional
     // paths, with a short TTL. Avoids redundant WeatherKit billing — HI-1. Shared TTLCache type.
@@ -1620,7 +1625,7 @@ class WeatherService: ObservableObject {
             struct Zone: Decodable {}
             let features: [Zone]
         }
-        let point = "\(city.latitude),\(city.longitude)"
+        let point = alertPoint(city)
         if let known = nwsLandPoints[point] { return known }
         guard let url = URL(string: "https://api.weather.gov/zones?type=land&point=\(point)") else {
             throw AlertFetchError.unavailable
@@ -1663,7 +1668,7 @@ class WeatherService: ObservableObject {
     /// Fetches alerts directly from National Weather Service API (US only)
     private func fetchNWSAlertsDirectly(for city: City) async throws -> [WeatherAlert] {
         
-        let urlString = "https://api.weather.gov/alerts/active?point=\(city.latitude),\(city.longitude)"
+        let urlString = "https://api.weather.gov/alerts/active?point=\(alertPoint(city))"
         guard let url = URL(string: urlString) else {
             throw AlertFetchError.unavailable
         }

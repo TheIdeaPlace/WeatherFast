@@ -113,6 +113,7 @@ let cachedCityCoordinates = null; // Cache for pre-geocoded US city coordinates
 let cachedInternationalCoordinates = null; // Cache for pre-geocoded international city coordinates
 let cachedPlaceCategories = []; // Places of the World lists (see places.js)
 let nwsPlaceNames = new Set();  // saved names of Places of the World places NWS covers
+let alertPointPlaces = [];      // places pinned over water, with a point on land for alerts
 let placesReady = Promise.resolve(); // settles once Places of the World has loaded (or failed)
 let currentStateCities = null; // Store current state cities being viewed
 let currentStateName = null; // Store current state name
@@ -231,6 +232,7 @@ async function loadPlacesOfTheWorld() {
         cachedPlaceCategories = [];
     }
     nwsPlaceNames = nwsPlaceSavedNames(cachedPlaceCategories);
+    alertPointPlaces = placeAlertPoints(cachedPlaceCategories);
     populatePlacesDropdown();
 }
 
@@ -5041,7 +5043,9 @@ async function isNamedUS(cityKey) {
 // for the sea. Only a land zone at the point makes it "none".
 async function checkWeatherAlerts(cityKey, lat, lon) {
     const alerts = await fetchWeatherAlerts(cityKey, lat, lon);
-    if (alerts.length || await nwsCoversLand(`${lat},${lon}`)) return alerts;
+    if (alerts.length) return alerts;
+    [lat, lon] = alertPointFor(alertPointPlaces, lat, lon);
+    if (await nwsCoversLand(`${lat},${lon}`)) return alerts;
     if (await isNamedUS(cityKey)) throw new Error('NWS answered only for the water here');
     throw new AlertsNotCoveredError(cityKey);
 }
@@ -5063,6 +5067,8 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
     
     // NWS API only works for US locations
     if (!inNwsArea(lat, lon) && !await isNamedUS(cityKey)) throw new AlertsNotCoveredError(cityKey);
+    await placesReady;  // the alert points come with the places
+    [lat, lon] = alertPointFor(alertPointPlaces, lat, lon);
     const point = `${lat},${lon}`;
     if (outsideNws.has(point)) throw new AlertsNotCoveredError(cityKey);
 

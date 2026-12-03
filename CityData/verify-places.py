@@ -7,6 +7,10 @@ Check places-of-the-world.json for mistakes before distributing it.
 - Country: reverse geocodes every place with Nominatim (1 request per second,
   per its usage policy) and reports places whose coordinates land in a different
   country than the entry says.
+- Alerts: the National Weather Service has separate zones for land and sea. Every
+  place in a country it covers must have a land zone at its pin, or at its
+  alertLat and alertLon when the pin is over water. The apps use that point for
+  alerts only; weather still uses the pin.
 - Position: searches Nominatim for each place by name and reports places more
   than 15 km from the match. Places Nominatim can't find are listed separately
   for a manual look; that's common for weather stations and small beaches.
@@ -31,6 +35,8 @@ DATA = os.path.join(HERE, "places-of-the-world.json")
 CACHE = os.path.join(HERE, "verify-places-cache.json")
 MAX_PER_CATEGORY = 200
 MAX_DISTANCE_KM = 15
+MAX_ALERT_DISTANCE_KM = 25
+NWS_COUNTRIES = {"United States", "Puerto Rico", "United States Virgin Islands", "Guam"}
 USER_AGENT = "WeatherFast-CityData/1.0 (https://weatherfast.online)"
 
 # Nominatim's English country names that differ from the names used in the data
@@ -116,6 +122,12 @@ def structure_problems(data):
                 if key in seen_coords:
                     problems.append(f"{label}: same coordinates as another place")
                 seen_coords.add(key)
+            alert = (p.get("alertLat"), p.get("alertLon"))
+            if alert != (None, None):
+                if not all(isinstance(x, (int, float)) for x in alert):
+                    problems.append(f"{label}: alertLat and alertLon must both be numbers")
+                elif distance_km(lat, lon, *alert) > MAX_ALERT_DISTANCE_KM:
+                    problems.append(f"{label}: alert point is more than {MAX_ALERT_DISTANCE_KM} km from the pin")
             if p.get("name") in seen_names:
                 problems.append(f"{label}: duplicate name")
             seen_names.add(p.get("name"))
@@ -144,6 +156,15 @@ def search_position(place):
     return None
 
 
+def has_land_zone(lat, lon):
+    req = urllib.request.Request(
+        f"https://api.weather.gov/zones?type=land&point={lat:.4f},{lon:.4f}",
+        headers={"User-Agent": USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return bool(json.load(resp)["features"])
+
+
 def reverse_country(lat, lon):
     query = urllib.parse.urlencode({
         "lat": lat, "lon": lon, "format": "jsonv2", "zoom": 5, "accept-language": "en",
@@ -159,7 +180,7 @@ def reverse_country(lat, lon):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--offline", action="store_true", help="skip the Nominatim country check")
+    parser.add_argument("--offline", action="store_true", help="skip the Nominatim and weather service checks")
     args = parser.parse_args()
 
     with open(DATA, encoding="utf-8") as f:
@@ -193,6 +214,24 @@ def main():
                         problems.append(f"{cat['name']} / {p['name']}: coordinates resolve to no country (open water?)")
                 elif not same_country(found, expected):
                     problems.append(f"{cat['name']} / {p['name']}: entry says {expected}, coordinates are in {found}")
+
+        for cat in data["categories"]:
+            for p in cat["places"]:
+                if p["country"] not in NWS_COUNTRIES:
+                    continue
+                lat, lon = p.get("alertLat", p["lat"]), p.get("alertLon", p["lon"])
+                key = f"land:{lat:.4f},{lon:.4f}"
+                if key not in cache:
+                    try:
+                        cache[key] = has_land_zone(lat, lon)
+                    except Exception as e:
+                        problems.append(f"{cat['name']} / {p['name']}: couldn't check its alert zone ({e})")
+                        continue
+                    with open(CACHE, "w", encoding="utf-8") as f:
+                        json.dump(cache, f, indent=1)
+                if not cache[key]:
+                    problems.append(f"{cat['name']} / {p['name']}: no National Weather Service land zone at "
+                                    f"{lat}, {lon}; add alertLat and alertLon on land nearby")
 
         not_found = []
         for cat in data["categories"]:

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from fastweather.models import alert as A
-from fastweather.places import is_named_us
+from fastweather.places import is_named_us, load_categories
 from fastweather.services import alert_browser_service, alert_service, nws
 from fastweather.services.errors import PlainError
 from fastweather.ui import alert_format as F
@@ -174,11 +174,18 @@ class AlertServiceTests(unittest.TestCase):
                 with self.assertRaises(PlainError):
                     alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
 
+    def test_a_place_pinned_over_water_is_asked_about_on_land(self):
+        bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
+        self._answers([{}])
+        self.assertEqual(alert_service.check_alerts(bridge["lat"], bridge["lon"], True), [])
+        self.assertEqual(self.points, [f"{bridge['alertLat']},{bridge['alertLon']}"] * 2)
+
     def _answers(self, zones, alerts=()):
-        self.asked = []
+        self.asked, self.points = [], []
 
         def get(url, params=None, **k):
             self.asked.append(url)
+            self.points.append((params or {}).get("point"))
             if url == alert_service.NWS_ZONES_URL:
                 if isinstance(zones, Exception):
                     raise zones
@@ -197,7 +204,7 @@ class AlertServiceTests(unittest.TestCase):
         with self.assertRaises(alert_service.NoAlertCoverage):
             alert_service.check_alerts(26.5, -77.0, False)
         with self.assertRaises(RuntimeError):
-            alert_service.check_alerts(37.82, -122.48, True)
+            alert_service.check_alerts(43.0, -89.0, True)
 
     def test_sea_only_place_still_gets_alerts_issued_later(self):
         self._answers([])
