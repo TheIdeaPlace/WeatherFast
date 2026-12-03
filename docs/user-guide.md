@@ -167,7 +167,7 @@ The section always tells you which of three situations you are in, so a problem 
 
 - **Alerts are listed** — those are what is in effect now.
 - **"No active alerts."** — the check succeeded and there is nothing in effect.
-- **"Could not check for alerts."** — the check itself failed. This is *not* the same as no alerts, and the section says so. Press Enter on the line below it to try again.
+- **"Couldn't check alerts for" the place** — the check itself failed. This is *not* the same as no alerts, and the section says so. The reason is on the next line. Press Enter on the line after that to try again.
 
 Alerts are shown for today only. Moving to another day with **Prev Day** or **Next Day** hides them, because a warning in force now says nothing about another day's forecast.
 
@@ -205,7 +205,11 @@ The **Weather** menu (Alt+W) holds specialized reports that apply to the city cu
 
 ### Weather Alerts
 
-Shows active US National Weather Service alerts for the selected city in a separate window. Alerts are listed with the most serious first; select one and choose **View Details** (or press Enter) to read the full alert. When there are none, the dialog clearly says so, and if the check fails it says the check could not be completed — a failure is never reported as "no alerts."
+Shows active US National Weather Service alerts for the selected city in a separate window. Alerts are listed with the most serious first; select one and choose **View Details** (or press Enter) to read the full alert. When there are none, the dialog clearly says so, and if the check fails it says it couldn't check, with the reason on the next line — a failure is never reported as "no alerts."
+
+For a place outside the United States, it says WeatherFast has no alert service for that place, which is not the same as no alerts. This window checks only the National Weather Service; for Canada, use **Browse Weather Alerts**.
+
+Some U.S. bridges and beaches in Places of the World are pinned over water, where the National Weather Service may answer only for the sea. With no marine alert in effect, those say "Couldn't check alerts", and trying again won't change that.
 
 The same alerts also appear at the top of the city's Full Weather report, which is usually the quicker route — see **Alerts in the report**. This window remains useful when you want the alerts on their own, without the forecast around them.
 
@@ -300,7 +304,7 @@ The menu bar is reachable with Alt, then the underlined letter of a menu.
 
 ## Data and Privacy
 
-WeatherFast needs no account, sign-in, or API key. It stores its data locally under `%APPDATA%\WeatherFast` — your city list, your display and unit preferences, browse favorites, and a small cache. Nothing is uploaded about you.
+WeatherFast needs no account, sign-in, or API key. It stores its data locally under `%APPDATA%\WeatherFast` — your city list, your display and unit preferences, browse favorites, and a small cache. When something goes wrong, the technical details go to `errors.log` in the same folder, without the places or searches you looked up. Nothing is uploaded about you.
 
 The app contacts these services only to fetch the data you ask for:
 
