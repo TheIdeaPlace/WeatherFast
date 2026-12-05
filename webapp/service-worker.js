@@ -1,9 +1,9 @@
 // FastWeather Service Worker
 // Enables offline functionality and faster loading
-// UPDATED: December 3, 2026 - 2.4.4, the United States in the Country filter
+// UPDATED: December 5, 2026 - 2.4.5, alerts at U.S. places pinned over water ask about land too
 
-const CACHE_NAME = 'fastweather-v18';
-const RUNTIME_CACHE = 'fastweather-runtime-v18';
+const CACHE_NAME = 'fastweather-v19';
+const RUNTIME_CACHE = 'fastweather-runtime-v19';
 
 // Files to cache for offline use
 const STATIC_CACHE_URLS = [
