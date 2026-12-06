@@ -533,7 +533,7 @@ class MainFrame(wx.Frame):
 
     def on_about(self, event):
         wx.MessageBox(
-            f"WeatherFast for Windows\nVersion {__version__}\n\n"
+            f"WeatherFast for Windows\nVersion {__version__} (diagnostic bld01)\n\n"
             "Weather data by Open-Meteo.com (CC BY 4.0)\n"
             "Geocoding by OpenStreetMap / Nominatim",
             "About WeatherFast", wx.OK | wx.ICON_INFORMATION,
@@ -749,6 +749,9 @@ class MainFrame(wx.Frame):
         self.on_browse_cities(event, start_page="places")
 
     def on_browse_cities(self, event, start_page=None):
+        from . import diag
+        diag.log(f"Browse chosen (start_page={start_page}); focus "
+                 f"{diag.describe(wx.Window.FindFocus())}")
         if not self.us_cities_cache and not self.intl_cities_cache and not self.place_categories:
             wx.MessageBox(
                 "City data files not found. Please ensure us-cities-cached.json and "
@@ -761,7 +764,10 @@ class MainFrame(wx.Frame):
                                     self.browse_favs, self.fmt,
                                     place_categories=self.place_categories,
                                     start_page=start_page)
+        diag.log("dialog built; calling ShowModal")
+        diag.watch_dialog(dlg)
         result = dlg.ShowModal()
+        diag.log(f"ShowModal returned {result}")
         # Persist any favorites changes regardless of OK/Cancel.
         self.browse_favs = dlg.get_favorites()
         browse_favorites.save(self.browse_favs)

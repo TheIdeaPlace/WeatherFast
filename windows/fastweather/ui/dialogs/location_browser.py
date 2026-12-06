@@ -86,8 +86,18 @@ def fill_choice(choice, prompt, items):
     row by row froze the window for seconds before Browse appeared or took
     focus.
     """
-    choice.Set([prompt] + list(items))
+    from ... import diag
+    items = list(items)
+    t = time.perf_counter()
+    if diag.old_fill:
+        choice.Append(prompt)
+        for x in items:
+            choice.Append(x)
+    else:
+        choice.Set([prompt] + items)
     choice.SetSelection(0)
+    diag.log(f"  filled '{prompt}' ({len(items) + 1} rows, "
+             f"{'old' if diag.old_fill else 'new'}) in {time.perf_counter() - t:.3f}s")
 
 
 def _deliver(state, gen, fn, *args):
@@ -194,6 +204,8 @@ class LocationBrowserDialog(wx.Dialog):
                  place_categories=None, start_page=None):
         title = ("Browse Places of the World" if start_page == "places" and place_categories
                  else "Browse Cities by Location")
+        from ... import diag
+        diag.log("dialog constructor starts")
         super().__init__(parent, title=title, size=(720, 640))
         self.us_cities_cache = us_cities_cache
         self.intl_cities_cache = intl_cities_cache
@@ -224,6 +236,7 @@ class LocationBrowserDialog(wx.Dialog):
         if self.place_categories:
             self._build_places_tab()
         self._build_fav_tab()
+        diag.log("tabs built")
         vbox.Add(self.notebook, 0, wx.EXPAND | wx.ALL, 8)
         if start_page in self._pages:
             self.notebook.SetSelection(self._pages[start_page])
@@ -269,6 +282,7 @@ class LocationBrowserDialog(wx.Dialog):
         self.sort_choice.Bind(wx.EVT_CHOICE, lambda e: self._populate())
         self.Bind(wx.EVT_CLOSE, self._on_close)
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
+        diag.log("dialog constructor done")
 
     def _build_us_tab(self):
         us_panel = wx.Panel(self.notebook)

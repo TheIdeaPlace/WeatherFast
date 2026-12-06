@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import sys
 
 import wx
 
@@ -35,11 +36,15 @@ def main():
                         help="Reset (delete) the saved city data file")
     parser.add_argument("-c", "--config",
                         help="Path to a specific city data JSON file to use")
+    parser.add_argument("--old-browse-fill", action="store_true",
+                        help="Diagnostic build: fill Browse's drop-downs row by row, as before")
     args = parser.parse_args()
 
     app.SetAppName("WeatherFast")
     data_dir = user_data_dir()  # single source of truth (with legacy migration)
     start_log(data_dir)
+    from . import diag
+    diag.start(data_dir, sys.argv)
 
     city_file = args.config if args.config else os.path.join(data_dir, "city.json")
 
