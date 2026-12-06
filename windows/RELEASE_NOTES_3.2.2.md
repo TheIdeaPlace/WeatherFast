@@ -1,0 +1,8 @@
+WeatherFast 3.2.2 for Windows fixes Browse Cities, which could freeze and lose keyboard focus, and checks alerts on land for bridges and beaches pinned over water. It updates 3.2.1, and WeatherFast offers it to you the next time it starts.
+
+## Fixed
+
+- **Browse opens straight away.** Opening Browse Cities by State/Country, or Browse Places of the World, could freeze WeatherFast for several seconds while it filled the lists of states and countries, and longer on a slower PC with a screen reader running. After a long freeze, Windows could hand keyboard focus back to the main window instead of Browse, so nothing you typed went anywhere and the app seemed to hang. Browse now opens in well under a second.
+- **Adding many cities at once is quicker.** Adding a whole state from Browse used to save your city list once for each city and then fetch the weather again for every city you have. It now saves once and fetches weather only for the cities you added.
+- **Alerts at U.S. bridges and beaches pinned over water.** At 22 places in Places of the World, such as Brooklyn Bridge, the Golden Gate Bridge and South Beach, WeatherFast asked the National Weather Service only about the sea. It now asks about the nearest land too, so heat, flood and hurricane alerts show as well as marine ones, and "Couldn't check alerts" no longer appears every time there's no marine alert. Places you already saved work too. Lake Pontchartrain Causeway uses the south shore, so alerts only for the north shore don't show.
+- **WeatherFast closes promptly.** With many cities, or a slow connection, WeatherFast could keep running in the background for a while after its window closed, which could get in the way of installing an update.

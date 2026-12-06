@@ -116,6 +116,7 @@ class _CheckList(wx.ListCtrl):
         self.EnableCheckBoxes(True)
         self.InsertColumn(0, "City")
         self._data = []
+        self._rows = {}     # id(data) -> row, so a weather result finds its row at once
         self.Bind(wx.EVT_SIZE, self._on_size)
 
     def _on_size(self, event):
@@ -125,10 +126,12 @@ class _CheckList(wx.ListCtrl):
     def Clear(self):
         self.DeleteAllItems()
         self._data = []
+        self._rows = {}
 
     def Append(self, label, data=None):
         i = self.InsertItem(self.GetItemCount(), label)
         self._data.append(data)
+        self._rows[id(data)] = i
         if i == 0:
             # Select and focus the first row, so arriving in the list reads a
             # city rather than an empty list.
@@ -141,11 +144,11 @@ class _CheckList(wx.ListCtrl):
 
     def SetLabelFor(self, data, label):
         """Change the text of the row holding ``data``, in place."""
-        for i, d in enumerate(self._data):
-            if d is data:
-                if self.GetItemText(i) != label:
-                    self.SetItemText(i, label)
-                return
+        i = self._rows.get(id(data))
+        if i is None or self._data[i] is not data:
+            return
+        if self.GetItemText(i) != label:
+            self.SetItemText(i, label)
 
     def GetClientData(self, i):
         return self._data[i]

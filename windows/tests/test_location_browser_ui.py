@@ -76,6 +76,20 @@ class LocationBrowserUITests(unittest.TestCase):
         d._on_places_choice(None)
         self.assertEqual(d.places_desc.GetValue(), "Famous beaches.")
 
+    def test_row_label_updates_the_right_row_after_refill(self):
+        d = self.make()
+        lst = d.cities_list
+        a, b, c = {"n": "a"}, {"n": "b"}, {"n": "c"}
+        for x in (a, b):
+            lst.Append(x["n"], x)
+        lst.Clear()                       # a re-sort refills the list
+        for x in (b, a):
+            lst.Append(x["n"], x)
+        lst.SetLabelFor(a, "a - 45°F")
+        lst.SetLabelFor(c, "not in the list")   # ignored
+        self.assertEqual([lst.GetItemText(i) for i in range(lst.GetCount())],
+                         ["b", "a - 45°F"])
+
     def test_empty_caches_leave_drop_downs_empty(self):
         d = self.make(us_cities_cache={}, intl_cities_cache={}, favorites=[])
         self.assertEqual(d.state_choice.GetCount(), 0)

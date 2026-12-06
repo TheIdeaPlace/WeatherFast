@@ -209,8 +209,6 @@ Shows active US National Weather Service alerts for the selected city in a separ
 
 For a place outside the United States, it says WeatherFast has no alert service for that place, which is not the same as no alerts. This window checks only the National Weather Service; for Canada, use **Browse Weather Alerts**.
 
-Some U.S. bridges and beaches in Places of the World are pinned over water, where the National Weather Service may answer only for the sea. With no marine alert in effect, those say "Couldn't check alerts", and trying again won't change that.
-
 The same alerts also appear at the top of the city's Full Weather report, which is usually the quicker route — see **Alerts in the report**. This window remains useful when you want the alerts on their own, without the forecast around them.
 
 ### Expected Precipitation

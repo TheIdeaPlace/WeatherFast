@@ -766,18 +766,15 @@ class MainFrame(wx.Frame):
         self.browse_favs = dlg.get_favorites()
         browse_favorites.save(self.browse_favs)
         if result == wx.ID_OK:
-            cities_to_add = dlg.get_selected_cities()
-            added_count = 0
-            skipped_count = 0
-            for city_name, lat, lon in cities_to_add:
-                if self.cities.add(city_name, lat, lon):
-                    added_count += 1
-                else:
-                    skipped_count += 1
-
-            if added_count > 0:
-                self.update_city_list()
-            summary = add_summary(added_count, skipped_count, dlg.selected_are_places())
+            # Saved once, and only the new cities fetch weather: adding a
+            # whole state used to rewrite city.json once per city and then
+            # refetch every city in the list.
+            added, skipped_count = self.cities.add_many(dlg.get_selected_cities())
+            if added:
+                self.update_city_list(reload=False)
+                for name in added:
+                    self._fetch_weather(name, *self.cities.coords(name), "basic")
+            summary = add_summary(len(added), skipped_count, dlg.selected_are_places())
             if summary:
                 wx.MessageBox(summary[0], summary[1], wx.OK | wx.ICON_INFORMATION)
         dlg.Destroy()

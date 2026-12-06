@@ -45,6 +45,24 @@ class CityStore:
         self.save()
         return True
 
+    def add_many(self, items):
+        """Add ``(name, lat, lon)`` items, saving once.
+
+        Returns ``(added_names, skipped)``: the names added, in order, and how
+        many were already in the list (or repeated in ``items``). Adding a
+        whole state from Browse used to rewrite the file once per city.
+        """
+        added, skipped = [], 0
+        for name, lat, lon in items:
+            if name in self.cities:
+                skipped += 1
+                continue
+            self.cities[name] = [lat, lon]
+            added.append(name)
+        if added:
+            self.save()
+        return added, skipped
+
     def remove(self, name):
         if name in self.cities:
             del self.cities[name]
