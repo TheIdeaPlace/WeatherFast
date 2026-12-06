@@ -77,15 +77,16 @@ def add_summary(added, skipped, places=False):
 
 
 def fill_choice(choice, prompt, items):
-    """Fill a drop-down with a prompt row and then ``items``, and select the
-    prompt.
+    """Replace a drop-down's rows with a prompt row and then ``items``, and
+    select the prompt.
 
-    The whole list goes in one call. Appending row by row cost 8-14 ms a row
-    with JAWS running (each added row is an accessibility event it handles),
-    so the 200-odd states, countries and lists froze the window for seconds
-    before Browse appeared or took focus.
+    The whole list goes in one call. On Windows a wx.Choice resizes its
+    drop-down after every Append, which cost 8-14 ms a row here (measured
+    with JAWS running), so the 200-odd states, countries and lists added
+    row by row froze the window for seconds before Browse appeared or took
+    focus.
     """
-    choice.Append([prompt] + list(items))
+    choice.Set([prompt] + list(items))
     choice.SetSelection(0)
 
 

@@ -53,11 +53,11 @@ class DeliverTests(unittest.TestCase):
 
 class _FakeChoice:
     def __init__(self):
-        self.appends = []
+        self.sets = []
         self.selection = None
 
-    def Append(self, items):
-        self.appends.append(items)
+    def Set(self, items):
+        self.sets.append(items)
 
     def SetSelection(self, i):
         self.selection = i
@@ -70,18 +70,18 @@ class FillChoiceTests(unittest.TestCase):
     def test_one_call_prompt_first_and_selected(self):
         c = _FakeChoice()
         fill_choice(c, "-- Select a State --", ["Alabama", "Alaska"])
-        self.assertEqual(c.appends, [["-- Select a State --", "Alabama", "Alaska"]])
+        self.assertEqual(c.sets, [["-- Select a State --", "Alabama", "Alaska"]])
         self.assertEqual(c.selection, 0)
 
     def test_takes_any_iterable(self):
         c = _FakeChoice()
         fill_choice(c, "-- Select a List --", (x for x in ["Bridges"]))
-        self.assertEqual(c.appends, [["-- Select a List --", "Bridges"]])
+        self.assertEqual(c.sets, [["-- Select a List --", "Bridges"]])
 
     def test_no_items_leaves_the_prompt(self):
         c = _FakeChoice()
         fill_choice(c, "-- Select a List --", [])
-        self.assertEqual(c.appends, [["-- Select a List --"]])
+        self.assertEqual(c.sets, [["-- Select a List --"]])
         self.assertEqual(c.selection, 0)
 
 
