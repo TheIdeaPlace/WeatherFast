@@ -48,7 +48,10 @@ class AddManyTests(unittest.TestCase):
 
 class ShutdownTests(unittest.TestCase):
     def test_queued_work_is_dropped(self):
-        with mock.patch.object(fetch_manager.wx, "PostEvent"):
+        # No wx objects at all: building a real event with no wx.App, on a
+        # worker thread, crashed Python at exit (seen in CI as exit code 1).
+        with mock.patch.object(fetch_manager.wx, "PostEvent"), \
+                mock.patch.object(fetch_manager, "FetchResultEvent"):
             fm = fetch_manager.FetchManager(target_window=None, max_workers=1)
             gate = threading.Event()
             started = threading.Event()
