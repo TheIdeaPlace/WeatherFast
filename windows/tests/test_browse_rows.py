@@ -3,7 +3,7 @@ these are module-level helpers (importing wx doesn't open anything)."""
 import types
 import unittest
 
-from fastweather.ui.dialogs.location_browser import _deliver, row_label
+from fastweather.ui.dialogs.location_browser import _deliver, fill_choice, row_label
 
 
 def _city(**kw):
@@ -49,6 +49,40 @@ class DeliverTests(unittest.TestCase):
         self.state.alive = False
         _deliver(self.state, 3, self.fn, "a")
         self.assertEqual(self.calls, [])
+
+
+class _FakeChoice:
+    def __init__(self):
+        self.sets = []
+        self.selection = None
+
+    def Set(self, items):
+        self.sets.append(items)
+
+    def SetSelection(self, i):
+        self.selection = i
+
+
+class FillChoiceTests(unittest.TestCase):
+    """The drop-downs are filled in one call: row by row froze Browse for
+    seconds under JAWS before it opened."""
+
+    def test_one_call_prompt_first_and_selected(self):
+        c = _FakeChoice()
+        fill_choice(c, "-- Select a State --", ["Alabama", "Alaska"])
+        self.assertEqual(c.sets, [["-- Select a State --", "Alabama", "Alaska"]])
+        self.assertEqual(c.selection, 0)
+
+    def test_takes_any_iterable(self):
+        c = _FakeChoice()
+        fill_choice(c, "-- Select a List --", (x for x in ["Bridges"]))
+        self.assertEqual(c.sets, [["-- Select a List --", "Bridges"]])
+
+    def test_no_items_leaves_the_prompt(self):
+        c = _FakeChoice()
+        fill_choice(c, "-- Select a List --", [])
+        self.assertEqual(c.sets, [["-- Select a List --"]])
+        self.assertEqual(c.selection, 0)
 
 
 if __name__ == "__main__":

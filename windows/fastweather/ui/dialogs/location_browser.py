@@ -76,6 +76,20 @@ def add_summary(added, skipped, places=False):
     return None
 
 
+def fill_choice(choice, prompt, items):
+    """Replace a drop-down's rows with a prompt row and then ``items``, and
+    select the prompt.
+
+    The whole list goes in one call. On Windows a wx.Choice resizes its
+    drop-down after every Append, which cost 8-14 ms a row here (measured
+    with JAWS running), so the 200-odd states, countries and lists added
+    row by row froze the window for seconds before Browse appeared or took
+    focus.
+    """
+    choice.Set([prompt] + list(items))
+    choice.SetSelection(0)
+
+
 def _deliver(state, gen, fn, *args):
     """Run a background result on the UI thread, if it's still wanted.
 
@@ -262,10 +276,8 @@ class LocationBrowserDialog(wx.Dialog):
         s.Add(wx.StaticText(us_panel, label="Select a U.S. State:"), 0, wx.ALL, 10)
         self.state_choice = wx.Choice(us_panel)
         if self.us_cities_cache:
-            self.state_choice.Append("-- Select a State --")
-            for state in sorted(self.us_cities_cache.keys()):
-                self.state_choice.Append(state)
-            self.state_choice.SetSelection(0)
+            fill_choice(self.state_choice, "-- Select a State --",
+                        sorted(self.us_cities_cache.keys()))
         s.Add(self.state_choice, 0, wx.EXPAND | wx.ALL, 10)
         self.load_state_btn = wx.Button(us_panel, label="Load Cities")
         s.Add(self.load_state_btn, 0, wx.ALIGN_CENTER | wx.ALL, 10)
@@ -279,10 +291,8 @@ class LocationBrowserDialog(wx.Dialog):
         s.Add(wx.StaticText(intl_panel, label="Select a Country:"), 0, wx.ALL, 10)
         self.country_choice = wx.Choice(intl_panel)
         if self.intl_cities_cache:
-            self.country_choice.Append("-- Select a Country --")
-            for country in sorted(self.intl_cities_cache.keys()):
-                self.country_choice.Append(country)
-            self.country_choice.SetSelection(0)
+            fill_choice(self.country_choice, "-- Select a Country --",
+                        sorted(self.intl_cities_cache.keys()))
         s.Add(self.country_choice, 0, wx.EXPAND | wx.ALL, 10)
         self.load_country_btn = wx.Button(intl_panel, label="Load Cities")
         s.Add(self.load_country_btn, 0, wx.ALIGN_CENTER | wx.ALL, 10)
@@ -295,10 +305,8 @@ class LocationBrowserDialog(wx.Dialog):
         s = wx.BoxSizer(wx.VERTICAL)
         s.Add(wx.StaticText(p, label="Select a list of places:"), 0, wx.ALL, 10)
         self.places_choice = wx.Choice(p)
-        self.places_choice.Append("-- Select a List --")
-        for cat in self.place_categories:
-            self.places_choice.Append(world_places.category_label(cat))
-        self.places_choice.SetSelection(0)
+        fill_choice(self.places_choice, "-- Select a List --",
+                    [world_places.category_label(cat) for cat in self.place_categories])
         s.Add(self.places_choice, 0, wx.EXPAND | wx.ALL, 10)
         # What the chosen list is; read-only text, so a screen reader can
         # review it with Tab rather than only seeing it.
@@ -337,9 +345,10 @@ class LocationBrowserDialog(wx.Dialog):
 
     def _refresh_fav_list(self):
         self.fav_list.Clear()
-        for f in self.favorites:
-            label = f"{_KIND_PREFIX.get(f.get('kind'), 'Intl')}: {f.get('region', '')}"
-            self.fav_list.Append(label)
+        labels = [f"{_KIND_PREFIX.get(f.get('kind'), 'Intl')}: {f.get('region', '')}"
+                  for f in self.favorites]
+        if labels:
+            self.fav_list.Append(labels)
 
     # -- loading regions ------------------------------------------------------
     def on_load_state(self, event):
