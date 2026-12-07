@@ -90,6 +90,34 @@ class LocationBrowserUITests(unittest.TestCase):
         self.assertEqual([lst.GetItemText(i) for i in range(lst.GetCount())],
                          ["b", "a - 45°F"])
 
+    def test_adding_hands_over_the_weather_browse_has(self):
+        d = self.make()
+        d._fetch_weather = lambda kind, cities: None   # no network
+        d._load_region("us", "Wisconsin")
+        d._load_region("us", "Alabama")
+        d._load_region("us", "Wisconsin")
+        algoma = d.loaded_cities[0]
+        data = {"current": {"temperature_2m": 7.0}}
+        d._weather_ready([algoma], [data])
+        d.cities_list.Check(0, True)
+        d.EndModal = lambda code: None
+        d.on_add_cities(None)
+        self.assertEqual(d.get_selected_cities(),
+                         [("Algoma, Wisconsin, United States", 1.0, 2.0)])
+        self.assertEqual(d.get_selected_weather(),
+                         {"Algoma, Wisconsin, United States": data})
+
+    def test_no_weather_yet_hands_over_nothing(self):
+        d = self.make()
+        d._fetch_weather = lambda kind, cities: None
+        d._load_region("us", "Wisconsin")
+        d._weather_ready([d.loaded_cities[0]], [None])   # that city's fetch failed
+        d.cities_list.Check(0, True)
+        d.EndModal = lambda code: None
+        d.on_add_cities(None)
+        self.assertEqual(len(d.get_selected_cities()), 1)
+        self.assertEqual(d.get_selected_weather(), {})
+
     def test_empty_caches_leave_drop_downs_empty(self):
         d = self.make(us_cities_cache={}, intl_cities_cache={}, favorites=[])
         self.assertEqual(d.state_choice.GetCount(), 0)

@@ -206,6 +206,7 @@ class LocationBrowserDialog(wx.Dialog):
         self.favorites = list(favorites or [])
         self.fmt = fmt
         self.selected_cities = []
+        self.selected_weather = {}
         self.loaded_cities = []           # list of dicts for the current region
         self.loaded_region = None         # (kind, region_name)
         # alive, and gen (bumped on each load and on close, so stale work stops).
@@ -568,6 +569,9 @@ class LocationBrowserDialog(wx.Dialog):
                 row = city_row_text(c["display"], data, self.fmt) if data and self.fmt else None
                 if data:
                     c["temp"] = (data.get("current") or {}).get("temperature_2m")
+                    # Kept, so adding the city hands its weather to the main
+                    # list instead of asking Open-Meteo again seconds later.
+                    c["data"] = data
                 c["row"] = row
                 c["failed"] = not row
                 self.cities_list.SetLabelFor(c, self._label(c))
@@ -594,13 +598,16 @@ class LocationBrowserDialog(wx.Dialog):
 
     def on_add_cities(self, event):
         self.selected_cities = []
+        self.selected_weather = {}
         for i in range(self.cities_list.GetCount()):
             if self.cities_list.IsChecked(i):
                 c = self.cities_list.GetClientData(i)
                 if c:
                     # A place is saved as "Golden Gate Bridge, San Francisco"
-                    self.selected_cities.append((c.get("saved") or c["display"],
-                                                 c["lat"], c["lon"]))
+                    name = c.get("saved") or c["display"]
+                    self.selected_cities.append((name, c["lat"], c["lon"]))
+                    if c.get("data"):
+                        self.selected_weather[name] = c["data"]
         if not self.selected_cities:
             what = ("place" if self.loaded_region and self.loaded_region[0] == "places"
                     else "city")
@@ -611,6 +618,11 @@ class LocationBrowserDialog(wx.Dialog):
 
     def get_selected_cities(self):
         return self.selected_cities
+
+    def get_selected_weather(self):
+        """Saved name -> the weather Browse already fetched for it, for the
+        chosen cities that have it."""
+        return self.selected_weather
 
     def selected_are_places(self):
         """Whether the cities chosen came from a Places of the World list."""

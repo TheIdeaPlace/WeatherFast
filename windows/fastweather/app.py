@@ -766,14 +766,20 @@ class MainFrame(wx.Frame):
         self.browse_favs = dlg.get_favorites()
         browse_favorites.save(self.browse_favs)
         if result == wx.ID_OK:
-            # Saved once, and only the new cities fetch weather: adding a
-            # whole state used to rewrite city.json once per city and then
-            # refetch every city in the list.
+            # Saved once, and the new cities use the weather Browse already
+            # has; only those without it are fetched. Adding a whole state
+            # used to rewrite city.json once per city and then refetch every
+            # city, which ran into Open-Meteo's per-minute limit (HTTP 429)
+            # right after Browse had fetched the same cities.
             added, skipped_count = self.cities.add_many(dlg.get_selected_cities())
             if added:
                 self.update_city_list(reload=False)
+                have = dlg.get_selected_weather()
                 for name in added:
-                    self._fetch_weather(name, *self.cities.coords(name), "basic")
+                    if name in have:
+                        self.on_weather_ready(name, have[name])
+                    else:
+                        self._fetch_weather(name, *self.cities.coords(name), "basic")
             summary = add_summary(len(added), skipped_count, dlg.selected_are_places())
             if summary:
                 wx.MessageBox(summary[0], summary[1], wx.OK | wx.ICON_INFORMATION)
