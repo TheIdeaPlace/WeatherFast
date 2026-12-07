@@ -584,6 +584,7 @@ class LocationBrowserDialog(wx.Dialog):
 
     def _badge_ready(self, c, alerts):
         c["alerts_checked"] = True
+        c["alerts_at"] = time.monotonic()
         c["badge"] = city_row_badge(alerts)
         if c["badge"]:
             self.cities_list.SetLabelFor(c, self._label(c))

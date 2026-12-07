@@ -19,13 +19,15 @@ Plan = namedtuple("Plan", "texts badges fetch_weather check_alerts")
 def entry(city, now):
     """The hand-over for one Browse row (a dict from location_browser), or None.
 
-    ``badge`` is None when Browse never finished checking alerts, and a string
-    (maybe "") when it did.
+    ``badge`` is None when Browse never finished checking alerts, or checked
+    longer ago than MAX_AGE, and a string (maybe "") otherwise.
     """
     data = city.get("data")
     if not data or now - city.get("fetched", float("-inf")) > MAX_AGE:
         return None
-    return {"data": data, "badge": city["badge"] if city.get("alerts_checked") else None}
+    fresh = (city.get("alerts_checked")
+             and now - city.get("alerts_at", float("-inf")) <= MAX_AGE)
+    return {"data": data, "badge": city["badge"] if fresh else None}
 
 
 def plan_add(added, handed, row_text):

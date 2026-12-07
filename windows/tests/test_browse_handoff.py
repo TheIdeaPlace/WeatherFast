@@ -7,7 +7,8 @@ DATA = {"current": {"temperature_2m": 7.0}}
 
 
 def row(**kw):
-    c = {"data": DATA, "fetched": 1000.0, "badge": "", "alerts_checked": False}
+    c = {"data": DATA, "fetched": 1000.0, "badge": "", "alerts_checked": False,
+         "alerts_at": 1000.0}
     c.update(kw)
     return c
 
@@ -20,6 +21,14 @@ class EntryTests(unittest.TestCase):
         self.assertEqual(bh.entry(row(alerts_checked=True), 1010.0)["badge"], "")
         e = bh.entry(row(alerts_checked=True, badge="  [SEVERE: Gale Warning]"), 1010.0)
         self.assertEqual(e["badge"], "  [SEVERE: Gale Warning]")
+
+    def test_an_old_alert_check_is_not_handed_over(self):
+        # Weather refetched on a reload; the alert check is from long before.
+        c = row(fetched=5000.0, alerts_checked=True, badge="  [MINOR: Frost Advisory]")
+        self.assertIsNone(bh.entry(c, 5010.0)["badge"])
+        no_time = row(alerts_checked=True)
+        del no_time["alerts_at"]
+        self.assertIsNone(bh.entry(no_time, 1010.0)["badge"])
 
     def test_no_weather_or_too_old_hands_over_nothing(self):
         self.assertIsNone(bh.entry(row(data=None), 1010.0))

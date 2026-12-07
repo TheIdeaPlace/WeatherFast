@@ -803,10 +803,12 @@ class MainFrame(wx.Frame):
             return
         if wx.MessageBox(f"Remove {city}?", "Confirm", wx.YES_NO) == wx.YES:
             self.cities.remove(city)
-            # _row_seq is kept: if the city is added back, a fetch still in
-            # flight from before must not match the new one's number.
             for d in (self._row_text, self._row_badges):
                 d.pop(city, None)
+            # Moved on, not dropped: a fetch still in flight from before must
+            # never match, however the city is added back (Browse may add it
+            # with no fetch at all).
+            self._row_seq[city] = self._row_seq.get(city, 0) + 1
             self._row_stale.discard(city)
             self.update_city_list(False)
             # Stay at the same place in the list: the next city, or the new
