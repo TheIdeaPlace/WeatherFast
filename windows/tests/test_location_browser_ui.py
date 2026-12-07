@@ -36,7 +36,8 @@ US = {"Wisconsin": [_city("Algoma", "Wisconsin")], "Alabama": [_city("Mobile", "
 INTL = {"Japan": [_city("Tokyo", country="Japan")], "Chile": [_city("Arica", country="Chile")]}
 PLACES = [
     {"name": "Bridges", "description": "Famous bridges.",
-     "places": [{"name": "Golden Gate Bridge", "lat": 37.8, "lon": -122.5,
+     "places": [{"name": "Golden Gate Bridge", "city": "San Francisco",
+                 "state": "California", "lat": 37.8, "lon": -122.5,
                  "country": "United States"}]},
     {"name": "Beaches", "description": "Famous beaches.",
      "places": [{"name": "Bondi Beach", "lat": -33.9, "lon": 151.3, "country": "Australia"}]},
@@ -104,8 +105,8 @@ class LocationBrowserUITests(unittest.TestCase):
         d.on_add_cities(None)
         self.assertEqual(d.get_selected_cities(),
                          [("Algoma, Wisconsin, United States", 1.0, 2.0)])
-        self.assertEqual(d.get_selected_weather(),
-                         {"Algoma, Wisconsin, United States": data})
+        self.assertEqual(d.get_handoff(),
+                         {"Algoma, Wisconsin, United States": {"data": data, "badge": None}})
 
     def test_no_weather_yet_hands_over_nothing(self):
         d = self.make()
@@ -116,7 +117,20 @@ class LocationBrowserUITests(unittest.TestCase):
         d.EndModal = lambda code: None
         d.on_add_cities(None)
         self.assertEqual(len(d.get_selected_cities()), 1)
-        self.assertEqual(d.get_selected_weather(), {})
+        self.assertEqual(d.get_handoff(), {})
+
+    def test_a_place_is_handed_over_under_its_saved_name(self):
+        d = self.make()
+        d._fetch_weather = lambda kind, cities: None
+        d._load_region("places", "Bridges")
+        data = {"current": {"temperature_2m": 12.0}}
+        d._weather_ready([d.loaded_cities[0]], [data])
+        d.cities_list.Check(0, True)
+        d.EndModal = lambda code: None
+        d.on_add_cities(None)
+        (name, _, _), = d.get_selected_cities()
+        self.assertEqual(list(d.get_handoff()), [name])
+        self.assertEqual(name, "Golden Gate Bridge, San Francisco")  # saved with its town
 
     def test_empty_caches_leave_drop_downs_empty(self):
         d = self.make(us_cities_cache={}, intl_cities_cache={}, favorites=[])

@@ -11,7 +11,7 @@ import sys
 
 import wx
 
-from . import __version__, browse_favorites
+from . import __version__, browse_favorites, browse_handoff
 from .constants import USER_GUIDE_URL
 from .city_data import flatten_cities, load_cached_cities
 from .places import is_named_us
@@ -766,20 +766,23 @@ class MainFrame(wx.Frame):
         self.browse_favs = dlg.get_favorites()
         browse_favorites.save(self.browse_favs)
         if result == wx.ID_OK:
-            # Saved once, and the new cities use the weather Browse already
-            # has; only those without it are fetched. Adding a whole state
-            # used to rewrite city.json once per city and then refetch every
-            # city, which ran into Open-Meteo's per-minute limit (HTTP 429)
-            # right after Browse had fetched the same cities.
+            # Saved once. The new rows start with the weather and alert marker
+            # Browse already has (see browse_handoff), set before the list is
+            # rebuilt so each row is written once; only what's missing is
+            # fetched. Refetching a whole state seconds after Browse had went
+            # over Open-Meteo's per-minute limit.
             added, skipped_count = self.cities.add_many(dlg.get_selected_cities())
             if added:
+                plan = browse_handoff.plan_add(
+                    added, dlg.get_handoff(),
+                    lambda name, data: city_row_text(name, data, self.fmt))
+                self._row_text.update(plan.texts)
+                self._row_badges.update(plan.badges)
                 self.update_city_list(reload=False)
-                have = dlg.get_selected_weather()
-                for name in added:
-                    if name in have:
-                        self.on_weather_ready(name, have[name])
-                    else:
-                        self._fetch_weather(name, *self.cities.coords(name), "basic")
+                for name in plan.fetch_weather:
+                    self._fetch_weather(name, *self.cities.coords(name), "basic")
+                for name in plan.check_alerts:
+                    self._check_alert_badge(name, *self.cities.coords(name))
             summary = add_summary(len(added), skipped_count, dlg.selected_are_places())
             if summary:
                 wx.MessageBox(summary[0], summary[1], wx.OK | wx.ICON_INFORMATION)
@@ -800,7 +803,9 @@ class MainFrame(wx.Frame):
             return
         if wx.MessageBox(f"Remove {city}?", "Confirm", wx.YES_NO) == wx.YES:
             self.cities.remove(city)
-            for d in (self._row_text, self._row_badges, self._row_seq):
+            # _row_seq is kept: if the city is added back, a fetch still in
+            # flight from before must not match the new one's number.
+            for d in (self._row_text, self._row_badges):
                 d.pop(city, None)
             self._row_stale.discard(city)
             self.update_city_list(False)

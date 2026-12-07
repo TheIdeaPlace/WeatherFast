@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import wx
 
-from ... import browse_favorites, places as world_places
+from ... import browse_favorites, browse_handoff, places as world_places
 from ...services import alert_service, weather_service
 from ..accessible_list import name_list
 from ..alert_format import city_row_badge
@@ -206,7 +206,7 @@ class LocationBrowserDialog(wx.Dialog):
         self.favorites = list(favorites or [])
         self.fmt = fmt
         self.selected_cities = []
-        self.selected_weather = {}
+        self.handoff = {}
         self.loaded_cities = []           # list of dicts for the current region
         self.loaded_region = None         # (kind, region_name)
         # alive, and gen (bumped on each load and on close, so stale work stops).
@@ -570,8 +570,9 @@ class LocationBrowserDialog(wx.Dialog):
                 if data:
                     c["temp"] = (data.get("current") or {}).get("temperature_2m")
                     # Kept, so adding the city hands its weather to the main
-                    # list instead of asking Open-Meteo again seconds later.
+                    # list instead of asking Open-Meteo again (browse_handoff).
                     c["data"] = data
+                    c["fetched"] = time.monotonic()
                 c["row"] = row
                 c["failed"] = not row
                 self.cities_list.SetLabelFor(c, self._label(c))
@@ -598,7 +599,8 @@ class LocationBrowserDialog(wx.Dialog):
 
     def on_add_cities(self, event):
         self.selected_cities = []
-        self.selected_weather = {}
+        self.handoff = {}
+        now = time.monotonic()
         for i in range(self.cities_list.GetCount()):
             if self.cities_list.IsChecked(i):
                 c = self.cities_list.GetClientData(i)
@@ -606,8 +608,9 @@ class LocationBrowserDialog(wx.Dialog):
                     # A place is saved as "Golden Gate Bridge, San Francisco"
                     name = c.get("saved") or c["display"]
                     self.selected_cities.append((name, c["lat"], c["lon"]))
-                    if c.get("data"):
-                        self.selected_weather[name] = c["data"]
+                    e = browse_handoff.entry(c, now)
+                    if e:
+                        self.handoff[name] = e
         if not self.selected_cities:
             what = ("place" if self.loaded_region and self.loaded_region[0] == "places"
                     else "city")
@@ -619,10 +622,10 @@ class LocationBrowserDialog(wx.Dialog):
     def get_selected_cities(self):
         return self.selected_cities
 
-    def get_selected_weather(self):
-        """Saved name -> the weather Browse already fetched for it, for the
-        chosen cities that have it."""
-        return self.selected_weather
+    def get_handoff(self):
+        """Saved name -> what Browse already has for that chosen city (its
+        weather, and its alert marker if checked); see browse_handoff."""
+        return self.handoff
 
     def selected_are_places(self):
         """Whether the cities chosen came from a Places of the World list."""
