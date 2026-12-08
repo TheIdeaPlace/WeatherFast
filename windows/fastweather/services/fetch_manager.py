@@ -44,4 +44,7 @@ class FetchManager:
             pass
 
     def shutdown(self):
-        self.executor.shutdown(wait=False)
+        # Drop what's still queued: Python waits for queued work at exit, so
+        # with many cities (or a bad network) the process outlived its window,
+        # holding files the update installer needs.
+        self.executor.shutdown(wait=False, cancel_futures=True)

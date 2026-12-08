@@ -11,7 +11,7 @@ import sys
 
 import wx
 
-from . import __version__, browse_favorites
+from . import __version__, browse_favorites, browse_handoff
 from .constants import USER_GUIDE_URL
 from .city_data import flatten_cities, load_cached_cities
 from .places import is_named_us
@@ -766,18 +766,24 @@ class MainFrame(wx.Frame):
         self.browse_favs = dlg.get_favorites()
         browse_favorites.save(self.browse_favs)
         if result == wx.ID_OK:
-            cities_to_add = dlg.get_selected_cities()
-            added_count = 0
-            skipped_count = 0
-            for city_name, lat, lon in cities_to_add:
-                if self.cities.add(city_name, lat, lon):
-                    added_count += 1
-                else:
-                    skipped_count += 1
-
-            if added_count > 0:
-                self.update_city_list()
-            summary = add_summary(added_count, skipped_count, dlg.selected_are_places())
+            # Saved once. The new rows start with the weather and alert marker
+            # Browse already has (see browse_handoff), set before the list is
+            # rebuilt so each row is written once; only what's missing is
+            # fetched. Refetching a whole state seconds after Browse had went
+            # over Open-Meteo's per-minute limit.
+            added, skipped_count = self.cities.add_many(dlg.get_selected_cities())
+            if added:
+                plan = browse_handoff.plan_add(
+                    added, dlg.get_handoff(),
+                    lambda name, data: city_row_text(name, data, self.fmt))
+                self._row_text.update(plan.texts)
+                self._row_badges.update(plan.badges)
+                self.update_city_list(reload=False)
+                for name in plan.fetch_weather:
+                    self._fetch_weather(name, *self.cities.coords(name), "basic")
+                for name in plan.check_alerts:
+                    self._check_alert_badge(name, *self.cities.coords(name))
+            summary = add_summary(len(added), skipped_count, dlg.selected_are_places())
             if summary:
                 wx.MessageBox(summary[0], summary[1], wx.OK | wx.ICON_INFORMATION)
         dlg.Destroy()
@@ -797,8 +803,12 @@ class MainFrame(wx.Frame):
             return
         if wx.MessageBox(f"Remove {city}?", "Confirm", wx.YES_NO) == wx.YES:
             self.cities.remove(city)
-            for d in (self._row_text, self._row_badges, self._row_seq):
+            for d in (self._row_text, self._row_badges):
                 d.pop(city, None)
+            # Moved on, not dropped: a fetch still in flight from before must
+            # never match, however the city is added back (Browse may add it
+            # with no fetch at all).
+            self._row_seq[city] = self._row_seq.get(city, 0) + 1
             self._row_stale.discard(city)
             self.update_city_list(False)
             # Stay at the same place in the list: the next city, or the new
