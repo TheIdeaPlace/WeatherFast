@@ -98,7 +98,7 @@ Feature-flagged views (`RadarView`, `WeatherAroundMeView`, `HistoricalWeatherVie
 
 **Accessibility (non-negotiable):**
 - Use `.accessibilityElement(children: .ignore)` (not `.combine`) with explicit `.accessibilityLabel()`
-- All buttons need `.accessibilityHint()`
+- Add `.accessibilityHint()` only where the label can't say it; most buttons need none
 - All decorative images need `.accessibilityHidden(true)`
 - Test with VoiceOver before marking UI work complete
 
