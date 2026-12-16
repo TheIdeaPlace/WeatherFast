@@ -55,13 +55,6 @@ number) to TestFlight / the App Store; see `.github/workflows/README-ios-release
 and `iOS/RELEASING.md`. Mark a shipped version with an `ios-v<marketing_version>`
 tag for history. iOS releases are **not** cut by pushing a tag.
 
-**Next App Store version (due before 30 January 2027):** the listing's Privacy Policy
-URL and User Privacy Choices URL still point to `https://fastweather.online/privacy.html`.
-That domain is not being renewed and lapses on 30 January 2027. Apple only allows these
-links to change while a new version is being prepared. When you create the next App Store
-version, set both to `https://weatherfast.online/privacy.html` (App Privacy in App Store
-Connect, or the `appInfoLocalizations` API), then delete this note.
-
 ## Web
 
 Deployed to weatherfast.online per `webapp/DEPLOYMENT.md`. Mark a shipped
