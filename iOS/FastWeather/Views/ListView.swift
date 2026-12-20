@@ -543,7 +543,7 @@ struct ListRowView: View {
                         .lineLimit(2)
                         .truncationMode(.tail)
                 } else {
-                    Text("Loading...")
+                    Text(loadFailureMessage ?? "Loading...")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -799,9 +799,14 @@ struct ListRowView: View {
         return parts.joined(separator: " • ")
     }
     
+    /// Shown in place of "Loading..." once this city's fetch has failed.
+    private var loadFailureMessage: String? {
+        weatherService.loadFailure(for: WeatherCacheKey(cityId: city.id, dateOffset: dateOffset))?.message
+    }
+
     private func buildAccessibilityLabel() -> String {
         guard let weather = weather else {
-            return "\(city.displayName), Loading"
+            return "\(city.displayName), \(loadFailureMessage ?? "Loading")"
         }
         
         // Start with city name, then temperature (always shown)

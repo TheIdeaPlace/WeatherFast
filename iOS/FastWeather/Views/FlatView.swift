@@ -106,17 +106,19 @@ struct FlatView: View {
             let cacheKey = WeatherCacheKey(cityId: city.id, dateOffset: dateOffset)
             if let weather = weatherService.weatherCache[cacheKey] {
                 weatherDetailRows(for: weather)
-            } else if weatherService.failedCacheKeys.contains(cacheKey) {
+            } else if let failure = weatherService.loadFailure(for: cacheKey) {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle")
                         .foregroundColor(.secondary)
-                    Text("Unable to load weather. Pull to refresh.")
+                        .accessibilityHidden(true)
+                    Text(failure.message)
                         .foregroundColor(.secondary)
                         .font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear)
-                .accessibilityLabel("Unable to load weather. Pull to refresh.")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(failure.message)
             } else {
                 ProgressView("Loading...")
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -224,17 +226,19 @@ struct FlatView: View {
             let cacheKey = WeatherCacheKey(cityId: city.id, dateOffset: dateOffset)
             if let weather = weatherService.weatherCache[cacheKey] {
                 weatherDetailRows(for: weather)
-            } else if weatherService.failedCacheKeys.contains(cacheKey) {
+            } else if let failure = weatherService.loadFailure(for: cacheKey) {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle")
                         .foregroundColor(.secondary)
-                    Text("Unable to load weather. Pull to refresh.")
+                        .accessibilityHidden(true)
+                    Text(failure.message)
                         .foregroundColor(.secondary)
                         .font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear)
-                .accessibilityLabel("Unable to load weather. Pull to refresh.")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(failure.message)
             } else {
                 ProgressView("Loading...")
                     .frame(maxWidth: .infinity, alignment: .center)
