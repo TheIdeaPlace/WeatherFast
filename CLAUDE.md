@@ -56,12 +56,12 @@ Test files are in `iOS/FastWeatherTests/`. The module name is `WeatherFast` (use
 ```swift
 // Secrets.swift
 enum Secrets {
-    // Set to nil to use free Open-Meteo tier (rate-limited)
-    static let openMeteoAPIKey: String? = nil
+    // AirNow key for observed US air quality; nil falls back to the modeled estimate
+    static let airNowAPIKey: String? = nil
 }
 ```
 
-When set, the key routes requests to dedicated Open-Meteo servers (`customer-*.open-meteo.com`). Without it, the app falls back to the free tier.
+Open-Meteo needs no key: the app uses the free API (issue #195). The free API refuses requests beyond about five in flight from one address to the same Open-Meteo server ("Too many concurrent requests"; the limit is per server), so **every Open-Meteo request goes through `OpenMeteo.data(for:)`** in `WeatherService.swift`, which holds at most four in flight per server and retries concurrency refusals (not hourly or daily limit refusals). Don't call `URLSession` directly for Open-Meteo. `tools/apibudget/simulate.py` measures the app's request patterns against the free API.
 
 ### Architecture
 

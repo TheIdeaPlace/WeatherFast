@@ -112,10 +112,10 @@ by `sync-secrets.py --apply` in the projects repo. Don't set them on this repo b
 hand: a repo secret with the same name overrides the organization one. After a
 certificate renewal, follow "Renewing an Apple certificate" in `signing/README.md`.
 
-`OPENMETEO_API_KEY` and `AIRNOW_API_KEY` (both optional) are repo secrets that
-are still set by hand, since they aren't signing secrets. Run
-`gh secret set OPENMETEO_API_KEY` (or `AIRNOW_API_KEY`) in the Terminal app and
-paste the key when asked, so it never lands in a transcript.
+`AIRNOW_API_KEY` (optional) is a repo secret that is still set by hand, since
+it isn't a signing secret. Run `gh secret set AIRNOW_API_KEY` in the Terminal app
+and paste the key when asked, so it never lands in a transcript. Open-Meteo needs
+no key: the app uses the free API (issue #195).
 
 ---
 

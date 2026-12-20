@@ -12,6 +12,139 @@ import CoreLocation
 import WeatherKit
 #endif
 
+// MARK: - Open-Meteo client
+
+/// Every Open-Meteo request in the app goes through `OpenMeteo.data(for:)`.
+///
+/// The free API refuses a request with HTTP 429 "Too many concurrent requests" once more
+/// than about five are in flight from one address to the same Open-Meteo server. The limit
+/// is per server: five forecast plus five archive or air-quality requests at once are all
+/// answered (measured with tools/apibudget, #195). So at most `maxInFlight` requests go to
+/// each server at a time, across the whole app. A concurrency refusal, a 5xx or a brief
+/// network failure is retried after a short backoff; a refusal for being over the minute,
+/// hour or day limit is not, since a retry seconds later can't succeed. A gate slot is held
+/// only while a request is on the wire, never while waiting to retry.
+enum OpenMeteo {
+    static let forecastURL = "https://api.open-meteo.com/v1/forecast"
+    static let marineURL = "https://marine-api.open-meteo.com/v1/marine"
+    static let airQualityURL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+    static let archiveURL = "https://archive-api.open-meteo.com/v1/archive"
+    static let userAgent = "FastWeather/1.5 (weatherfast.online)"
+    static let maxInFlight = 4
+
+    private static let gates: [String: AsyncGate] = Dictionary(uniqueKeysWithValues:
+        [forecastURL, marineURL, airQualityURL, archiveURL].map { (URL(string: $0)!.host!, AsyncGate(limit: maxInFlight)) })
+
+    /// The gate for a URL's server; any other host shares the forecast server's gate.
+    static func gate(for url: URL) -> AsyncGate {
+        gates[url.host ?? ""] ?? gates[URL(string: forecastURL)!.host!]!
+    }
+
+    /// Fetches `url` and returns the body of a 200 response.
+    /// Retries rate-limit (429) and server (5xx) responses and transient network errors up to
+    /// `maxRetries` times. Any other status throws: an NSError (domain "OpenMeteo") carrying
+    /// Open-Meteo's `reason` when the body has one, else `URLError(.badServerResponse)`.
+    static func data(for url: URL, timeout: TimeInterval = 15, maxRetries: Int = 2,
+                     session: URLSession = .shared, gate: AsyncGate? = nil) async throws -> Data {
+        let gate = gate ?? self.gate(for: url)
+        var attempt = 0
+        while true {
+            var request = URLRequest(url: url, timeoutInterval: timeout)
+            request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+            await gate.acquire()
+            let outcome: Result<(Data, URLResponse), Error>
+            do {
+                outcome = .success(try await session.data(for: request))
+            } catch {
+                outcome = .failure(error)
+            }
+            await gate.release()
+
+            switch outcome {
+            case .success(let (data, response)):
+                guard let http = response as? HTTPURLResponse, http.statusCode != 200 else { return data }
+                let body = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data)
+                if isRetryable(status: http.statusCode, reason: body?.reason), attempt < maxRetries {
+                    attempt += 1
+                    try await Task.sleep(nanoseconds: backoffNanoseconds(forAttempt: attempt))
+                    continue
+                }
+                if let body, body.error {
+                    throw NSError(domain: "OpenMeteo", code: http.statusCode,
+                                  userInfo: [NSLocalizedDescriptionKey: body.reason ?? "Unknown API error"])
+                }
+                throw URLError(.badServerResponse)
+            case .failure(let error):
+                if isTransientNetworkError(error), attempt < maxRetries {
+                    attempt += 1
+                    try await Task.sleep(nanoseconds: backoffNanoseconds(forAttempt: attempt))
+                    continue
+                }
+                throw error
+            }
+        }
+    }
+
+    /// Worth retrying: a server fault (5xx), or a 429 for too many requests in flight at once.
+    /// A 429 for being over the minute, hour or day limit ("Hourly API request limit
+    /// exceeded" and the like) is not: it won't clear in a second or two. A 429 with no
+    /// reason is retried, since the concurrency refusal is the common one.
+    static func isRetryable(status: Int, reason: String?) -> Bool {
+        if (500...599).contains(status) { return true }
+        guard status == 429 else { return false }
+        guard let reason = reason?.lowercased(), !reason.isEmpty else { return true }
+        return !reason.contains("limit exceeded")
+    }
+
+    /// Transient client-side network failures that a brief retry can clear. Excludes
+    /// `.notConnectedToInternet` (no point retrying offline) and cancellation.
+    static func isTransientNetworkError(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        switch urlError.code {
+        case .timedOut, .networkConnectionLost, .cannotConnectToHost,
+             .cannotFindHost, .dnsLookupFailed:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// About 0.5 s before the first retry and 1.5 s before the second, each stretched by up
+    /// to a quarter at random so requests refused together don't all come back together.
+    static func backoffNanoseconds(forAttempt attempt: Int) -> UInt64 {
+        let seconds = 0.5 * pow(3.0, Double(attempt - 1)) * Double.random(in: 1.0...1.25)
+        return UInt64(seconds * 1_000_000_000)
+    }
+}
+
+/// Lets at most `limit` callers hold a slot at once; the rest wait in arrival order.
+actor AsyncGate {
+    let limit: Int
+    private(set) var inUse = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(limit: Int) {
+        self.limit = max(1, limit)
+    }
+
+    func acquire() async {
+        if inUse < limit {
+            inUse += 1
+            return
+        }
+        // release() hands its slot straight to the next waiter, so inUse is unchanged.
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func release() {
+        if waiters.isEmpty {
+            inUse = max(0, inUse - 1)
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+}
+
 // MARK: - WeatherCacheKey
 /// Cache key for date-aware weather data
 /// Allows caching weather for the same city on different days
@@ -44,113 +177,20 @@ class WeatherService: ObservableObject {
     // Only using in-memory cache for now
     // private let persistentCache = WeatherCache.shared
     
-    private var baseURL: String {
-        Secrets.openMeteoAPIKey != nil
-            ? "https://customer-api.open-meteo.com/v1/forecast"
-            : "https://api.open-meteo.com/v1/forecast"
-    }
-    // Historical API is NOT included in the Standard paid plan — always use free tier.
-    private let historicalURL = "https://archive-api.open-meteo.com/v1/archive"
-    private var marineURL: String {
-        Secrets.openMeteoAPIKey != nil
-            ? "https://customer-marine-api.open-meteo.com/v1/marine"
-            : "https://marine-api.open-meteo.com/v1/marine"
-    }
-    private var airQualityURL: String {
-        Secrets.openMeteoAPIKey != nil
-            ? "https://customer-air-quality-api.open-meteo.com/v1/air-quality"
-            : "https://air-quality-api.open-meteo.com/v1/air-quality"
-    }
+    private let baseURL = OpenMeteo.forecastURL
+    private let historicalURL = OpenMeteo.archiveURL
+    private let marineURL = OpenMeteo.marineURL
+    private let airQualityURL = OpenMeteo.airQualityURL
     private let userDefaultsKey = "SavedCities"
     private var sharedDefaults: UserDefaults {
         UserDefaults(suiteName: AppGroup.suiteName) ?? .standard
     }
-    
-    /// Wraps a URL in a URLRequest with the required User-Agent header.
-    /// Appends the Open-Meteo API key when configured and applies a 15-second timeout
-    /// (suitable for current/forecast data; historical overrides this to 30s).
-    private func apiRequest(for url: URL, timeout: TimeInterval = 15) -> URLRequest {
-        var finalURL = url
-        if let key = Secrets.openMeteoAPIKey, !key.isEmpty {
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            var items = components?.queryItems ?? []
-            items.append(URLQueryItem(name: "apikey", value: key))
-            components?.queryItems = items
-            finalURL = components?.url ?? url
-        }
-        var request = URLRequest(url: finalURL, timeoutInterval: timeout)
-        request.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        return request
-    }
 
-    /// Executes an Open-Meteo API request and returns the raw response data.
-    /// Retries transient failures — request timeouts, dropped connections, and
-    /// HTTP 429/5xx rate-limit or server errors — up to `maxRetries` times with
-    /// exponential backoff before giving up. Without this, a single network blip or
-    /// rate-limit spike drops the caller back to stale/partial (light) cached data,
-    /// which is what produced the "only a few days" / "missing hourly" reports.
-    /// A non-transient non-200 status decodes the Open-Meteo error body
-    /// ({"error":true,"reason":"..."}) and throws a descriptive NSError rather than
-    /// letting the caller receive a generic DecodingError on the response body.
+    /// Fetches from Open-Meteo through the app-wide client (in-flight limit plus retries).
     private func apiData(for url: URL, timeout: TimeInterval = 15, maxRetries: Int = 2) async throws -> Data {
-        var attempt = 0
-        while true {
-            do {
-                let request = apiRequest(for: url, timeout: timeout)
-                let (data, response) = try await URLSession.shared.data(for: request)
-                if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode != 200 {
-                    // Retry rate-limit (429) and server (5xx) errors; surface everything else.
-                    if Self.isRetryableStatus(httpResponse.statusCode), attempt < maxRetries {
-                        attempt += 1
-                        try await Task.sleep(nanoseconds: Self.backoffNanoseconds(forAttempt: attempt))
-                        continue
-                    }
-                    if let errorBody = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data),
-                       errorBody.error {
-                        throw NSError(domain: "OpenMeteo", code: httpResponse.statusCode,
-                                      userInfo: [NSLocalizedDescriptionKey: errorBody.reason ?? "Unknown API error"])
-                    }
-                    throw URLError(.badServerResponse)
-                }
-                return data
-            } catch {
-                // Retry transient network errors (timeout, connection lost, DNS blip).
-                if Self.isTransientNetworkError(error), attempt < maxRetries {
-                    attempt += 1
-                    try? await Task.sleep(nanoseconds: Self.backoffNanoseconds(forAttempt: attempt))
-                    continue
-                }
-                throw error
-            }
-        }
+        try await OpenMeteo.data(for: url, timeout: timeout, maxRetries: maxRetries)
     }
 
-    /// HTTP statuses worth retrying: rate limiting and transient server-side faults.
-    private static func isRetryableStatus(_ status: Int) -> Bool {
-        status == 429 || (500...599).contains(status)
-    }
-
-    /// Transient client-side network failures that a brief retry can clear. Deliberately
-    /// excludes `.notConnectedToInternet` (no point retrying a device that's offline) and
-    /// `.badServerResponse` (already decided not to retry that status above).
-    private static func isTransientNetworkError(_ error: Error) -> Bool {
-        guard let urlError = error as? URLError else { return false }
-        switch urlError.code {
-        case .timedOut, .networkConnectionLost, .cannotConnectToHost,
-             .cannotFindHost, .dnsLookupFailed:
-            return true
-        default:
-            return false
-        }
-    }
-
-    /// Exponential backoff: ~0.5s before the first retry, ~1.5s before the second —
-    /// long enough to clear a blip, short enough not to strand the UI.
-    private static func backoffNanoseconds(forAttempt attempt: Int) -> UInt64 {
-        let seconds = 0.5 * pow(3.0, Double(attempt - 1))
-        return UInt64(seconds * 1_000_000_000)
-    }
-    
     // Cache durations
     // Current weather changes every ~10 min; future days change at most once per hour.
     private let currentWeatherCacheDuration: TimeInterval = 10 * 60       // 10 minutes
@@ -159,8 +199,8 @@ class WeatherService: ObservableObject {
     // Maximum number of in-memory weather and marine cache entries (oldest evicted first).
     private let maxWeatherCacheEntries = 50
     private let maxBrowseCacheEntries  = 100
-    // Paid tier (dedicated servers) has no concurrent limit; free tier is 1-in-flight + 5 queued.
-    private let maxConcurrentRequests = Secrets.openMeteoAPIKey != nil ? 5 : 1
+    // Batch fetches start this many at a time; OpenMeteo's per-server gate is the real limit.
+    private let maxConcurrentRequests = OpenMeteo.maxInFlight
     
     // Cache timestamp tracking
     private var cacheTimestamps: [WeatherCacheKey: Date] = [:]
@@ -1085,7 +1125,6 @@ class WeatherService: ObservableObject {
         }
         
         // Fetch cities concurrently, capped by maxConcurrentRequests.
-        // On the paid tier (dedicated servers) this is 5; on free tier it stays 1.
         await withTaskGroup(of: Void.self) { group in
             var inFlight = 0
             var iterator = savedCities.makeIterator()
@@ -1234,22 +1273,9 @@ class WeatherService: ObservableObject {
         
         debugLog("📊 Fetching historical weather from \(startDate) to \(endDate) for \(city.name)")
         
-        // Historical archive API is always free tier — never send paid API key.
-        var request = URLRequest(url: url, timeoutInterval: 30)
-        request.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        
-        // Surface HTTP-level errors (4xx/5xx) before attempting JSON decode.
-        if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode != 200 {
-            // Try to decode an Open-Meteo error body {"error":true,"reason":"..."}
-            if let errorBody = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data),
-               errorBody.error {
-                throw NSError(domain: "OpenMeteoArchive", code: httpResponse.statusCode,
-                              userInfo: [NSLocalizedDescriptionKey: errorBody.reason ?? "Unknown API error"])
-            }
-            throw URLError(.badServerResponse)
-        }
-        
+        // 30 s: older archive years can be slow to answer.
+        let data = try await OpenMeteo.data(for: url, timeout: 30)
+
         do {
             let weatherResponse = try JSONDecoder().decode(HistoricalWeatherResponse.self, from: data)
             return weatherResponse

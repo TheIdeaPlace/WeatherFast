@@ -268,14 +268,8 @@ class RadarService {
     /// Fetches 15-minute NWP precipitation forecast from Open-Meteo.
     /// Used when WeatherKit is unavailable or for cities outside WK coverage.
     private func fetchOpenMeteoNowcast(for city: City) async throws -> RadarData {
-        // Use the customer endpoint when a paid API key is configured,
-        // identical to the pattern used in WeatherService.apiRequest(for:).
-        let baseURL = Secrets.openMeteoAPIKey != nil
-            ? "https://customer-api.open-meteo.com/v1/forecast"
-            : "https://api.open-meteo.com/v1/forecast"
-
-        var components = URLComponents(string: baseURL)!
-        var queryItems: [URLQueryItem] = [
+        var components = URLComponents(string: OpenMeteo.forecastURL)!
+        components.queryItems = [
             URLQueryItem(name: "latitude", value: String(city.latitude)),
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "minutely_15", value: "precipitation"),
@@ -284,17 +278,11 @@ class RadarService {
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "1")
         ]
-        if let key = Secrets.openMeteoAPIKey, !key.isEmpty {
-            queryItems.append(URLQueryItem(name: "apikey", value: key))
-        }
-        components.queryItems = queryItems
 
-        var radarRequest = URLRequest(url: components.url!)
-        radarRequest.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: radarRequest)
-        
-        guard let httpResponse = response as? HTTPURLResponse,
-              httpResponse.statusCode == 200 else {
+        let data: Data
+        do {
+            data = try await OpenMeteo.data(for: components.url!)
+        } catch {
             throw RadarError.networkError
         }
         
