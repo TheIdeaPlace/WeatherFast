@@ -10,15 +10,14 @@ name: iOS App Store Release
 # Required secrets. The five signing ones are TheIdeaPlace organization
 # secrets, set from the signing kit by sync-secrets.py in
 # kellylford/The-Idea-Place-Projects (see signing/README.md there); don't set
-# them on this repo. OPENMETEO_API_KEY and AIRNOW_API_KEY (both optional) are
-# repo secrets, set by hand.
+# them on this repo. AIRNOW_API_KEY (optional) is a repo secret, set by hand.
+# Open-Meteo needs no key: the app uses the free API (issue #195).
 # See .github/workflows/README-ios-release.md.
 #   ASC_KEY_ID             App Store Connect API key ID
 #   ASC_ISSUER_ID          App Store Connect API issuer ID
 #   ASC_KEY_P8_BASE64      base64 of the AuthKey_XXXXXXXXXX.p8 file
 #   DIST_CERT_P12_BASE64   base64 of the "Apple Distribution" cert + private key (.p12)
 #   DIST_CERT_PASSWORD     password you set when exporting that .p12
-#   OPENMETEO_API_KEY      (optional) paid Open-Meteo key; omit to ship free tier
 
 on:
   workflow_dispatch:
@@ -70,22 +69,18 @@ jobs:
 
       - name: Recreate Secrets.swift
         env:
-          OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
           AIRNOW_API_KEY: ${{ secrets.AIRNOW_API_KEY }}
         run: |
           set -euo pipefail
           mkdir -p iOS/FastWeather/Services
           # Emit a Swift String? literal: quoted value, or nil when the secret is unset.
           swift_opt() { if [ -n "${1:-}" ]; then printf '"%s"' "$1"; else printf 'nil'; fi; }
-          OM=$(swift_opt "${OPENMETEO_API_KEY:-}")
           AN=$(swift_opt "${AIRNOW_API_KEY:-}")
           {
             echo 'enum Secrets {'
-            echo "    static let openMeteoAPIKey: String? = ${OM}"
             echo "    static let airNowAPIKey: String? = ${AN}"
             echo '}'
           } > iOS/FastWeather/Services/Secrets.swift
-          [ "$OM" = nil ] && echo "::warning::OPENMETEO_API_KEY not set - free tier." || echo "Open-Meteo key set."
           [ "$AN" = nil ] && echo "::warning::AIRNOW_API_KEY not set - air quality observed layer disabled." || echo "AirNow key set."
 
       - name: Set version and build number

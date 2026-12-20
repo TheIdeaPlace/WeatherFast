@@ -37,9 +37,16 @@ enum WidgetWeatherFetcher {
         var request = URLRequest(url: components.url!, timeoutInterval: 15)
         request.setValue("FastWeather/1.5.2 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
+        // The free API can refuse a request (429) when the app is busy fetching at the same
+        // moment; retry a refusal or server error twice, like the app's OpenMeteo client.
+        var data = Data()
+        for attempt in 0...2 {
+            let (body, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200 { data = body; break }
+            let retryable = status == 429 || (500...599).contains(status)
+            guard retryable, attempt < 2 else { throw URLError(.badServerResponse) }
+            try await Task.sleep(nanoseconds: attempt == 0 ? 500_000_000 : 1_500_000_000)
         }
 
         let decoded = try JSONDecoder().decode(WidgetAPIResponse.self, from: data)

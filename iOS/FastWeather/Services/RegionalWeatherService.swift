@@ -160,28 +160,16 @@ class RegionalWeatherService {
             "timezone": "auto"
         ]
         
-        let baseHost = Secrets.openMeteoAPIKey != nil
-            ? "https://customer-api.open-meteo.com/v1/forecast"
-            : "https://api.open-meteo.com/v1/forecast"
-        var components = URLComponents(string: baseHost)!
-        var queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
-        if let key = Secrets.openMeteoAPIKey, !key.isEmpty {
-            queryItems.append(URLQueryItem(name: "apikey", value: key))
-        }
-        components.queryItems = queryItems
-        
+        var components = URLComponents(string: OpenMeteo.forecastURL)!
+        components.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
+
         guard let url = components.url else {
             throw URLError(.badURL)
         }
-        
-        var request = URLRequest(url: url)
-        request.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse,
-              httpResponse.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
+
+        // The 9 tiles start together; the shared client keeps them within the free API's
+        // in-flight limit and retries any that are refused.
+        let data = try await OpenMeteo.data(for: url)
         
         // Parse response
         let decoder = JSONDecoder()

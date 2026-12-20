@@ -33,11 +33,9 @@ Scores too.
 
 The guide: https://github.com/kellylford/The-Idea-Place-Projects/blob/main/signing/README.md
 
-The optional OPENMETEO_API_KEY and AIRNOW_API_KEY secrets aren't signing
-secrets, so the kit doesn't manage them. To set one, run this in the Terminal
-app and paste the key when asked:
+The optional AIRNOW_API_KEY secret isn't a signing secret, so the kit doesn't
+manage it. To set it, run this in the Terminal app and paste the key when asked:
 
-  gh secret set OPENMETEO_API_KEY -R TheIdeaPlace/WeatherFast
   gh secret set AIRNOW_API_KEY -R TheIdeaPlace/WeatherFast
 EOF
 exit 1

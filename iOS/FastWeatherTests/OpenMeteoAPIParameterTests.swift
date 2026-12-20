@@ -216,13 +216,13 @@ final class OpenMeteoAPIParameterTests: XCTestCase {
                         "HistoricalWeatherResponse should decode with underscore-separated parameter names")
     }
     
-    // MARK: - Live API Integration Test (requires paid API key)
-    
-    /// Test actual API call with correct parameters (only runs if API key is present)
+    // MARK: - Live API Integration Test (opt-in)
+
+    /// Test an actual API call with correct parameters. Opt-in with FASTWEATHER_LIVE_API_TESTS=1:
+    /// CI runners share addresses, and the free API limits requests per address.
     func testLiveAPICallWithCorrectParameters() async throws {
-        // Only run if we have an API key (paid tier)
-        guard let apiKey = Secrets.openMeteoAPIKey, !apiKey.isEmpty else {
-            throw XCTSkip("Skipping live API test - no API key configured")
+        guard ProcessInfo.processInfo.environment["FASTWEATHER_LIVE_API_TESTS"] == "1" else {
+            throw XCTSkip("Live API test is opt-in: set FASTWEATHER_LIVE_API_TESTS=1")
         }
         
         let service = await MainActor.run { WeatherService() }
@@ -270,7 +270,7 @@ final class OpenMeteoAPIParameterTests: XCTestCase {
         // incorrectly cap at 7 days for free tier.
         
         // The fix should be: includeHourly ? "16" : "3"
-        // NOT: includeHourly ? (Secrets.openMeteoAPIKey != nil ? "16" : "7") : "3"
+        // NOT a shorter forecast on the free tier: the free API serves 16 days too.
         
         // This test verifies the behavior by actually calling the API and checking
         // that we get back appropriate forecast data
@@ -298,6 +298,150 @@ final class OpenMeteoAPIParameterTests: XCTestCase {
                 "Should fetch more than 7 days on free tier (up to 16 days available)")
             XCTAssertLessThanOrEqual(dayCount, 16, 
                 "Should not exceed 16 days forecast")
+        }
+    }
+}
+
+// MARK: - OpenMeteo client (offline, stubbed network)
+
+/// Serves scripted responses to any URLSession built with `StubURLProtocol.session()`.
+final class StubURLProtocol: URLProtocol {
+    struct Reply {
+        let status: Int
+        let body: String
+    }
+
+    private static let lock = NSLock()
+    private static var replies: [Reply] = []
+    private static var seen: [URLRequest] = []
+
+    static func script(_ replies: [Reply]) {
+        lock.lock(); defer { lock.unlock() }
+        self.replies = replies
+        seen = []
+    }
+
+    static var requests: [URLRequest] {
+        lock.lock(); defer { lock.unlock() }
+        return seen
+    }
+
+    static func session() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        return URLSession(configuration: config)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.seen.append(request)
+        let reply = Self.replies.isEmpty ? Reply(status: 500, body: "") : Self.replies.removeFirst()
+        Self.lock.unlock()
+        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+/// Counts how many holders are inside the gate at once.
+private actor PeakCounter {
+    private(set) var now = 0
+    private(set) var peak = 0
+    func enter() { now += 1; peak = max(peak, now) }
+    func leave() { now -= 1 }
+}
+
+final class OpenMeteoClientTests: XCTestCase {
+    private let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=43.07&longitude=-89.38&current=temperature_2m")!
+
+    func testGateNeverLetsMoreThanItsLimitIn() async {
+        let gate = AsyncGate(limit: 4)
+        let counter = PeakCounter()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<20 {
+                group.addTask {
+                    await gate.acquire()
+                    await counter.enter()
+                    try? await Task.sleep(nanoseconds: 20_000_000)
+                    await counter.leave()
+                    await gate.release()
+                }
+            }
+        }
+        let peak = await counter.peak
+        let inUse = await gate.inUse
+        XCTAssertEqual(peak, 4)
+        XCTAssertEqual(inUse, 0, "every slot is given back")
+    }
+
+    func testEachServerHasItsOwnGate() {
+        let forecast = OpenMeteo.gate(for: URL(string: OpenMeteo.forecastURL)!)
+        XCTAssertFalse(forecast === OpenMeteo.gate(for: URL(string: OpenMeteo.archiveURL)!))
+        XCTAssertFalse(forecast === OpenMeteo.gate(for: URL(string: OpenMeteo.marineURL)!))
+        XCTAssertTrue(forecast === OpenMeteo.gate(for: URL(string: "https://example.com/x")!))
+    }
+
+    func testRetriesATooManyConcurrentRequestsRefusal() async throws {
+        StubURLProtocol.script([
+            .init(status: 429, body: #"{"reason":"Too many concurrent requests","error":true}"#),
+            .init(status: 200, body: #"{"ok":true}"#)
+        ])
+        let data = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), #"{"ok":true}"#)
+        XCTAssertEqual(StubURLProtocol.requests.count, 2)
+    }
+
+    func testGivesUpAfterTheLastRetry() async {
+        StubURLProtocol.script(Array(repeating: .init(status: 429, body: #"{"reason":"Too many concurrent requests","error":true}"#), count: 3))
+        do {
+            _ = try await OpenMeteo.data(for: url, maxRetries: 1, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as NSError).code, 429)
+            XCTAssertEqual(error.localizedDescription, "Too many concurrent requests")
+        }
+        XCTAssertEqual(StubURLProtocol.requests.count, 2, "one try plus one retry")
+    }
+
+    func testDoesNotRetryABadRequest() async {
+        StubURLProtocol.script([.init(status: 400, body: #"{"reason":"Cannot initialize WeatherVariable","error":true}"#)])
+        do {
+            _ = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as NSError).domain, "OpenMeteo")
+            XCTAssertEqual(error.localizedDescription, "Cannot initialize WeatherVariable")
+        }
+        XCTAssertEqual(StubURLProtocol.requests.count, 1)
+    }
+
+    func testSendsNoKeyAndTheAppUserAgent() async throws {
+        StubURLProtocol.script([.init(status: 200, body: "{}")])
+        _ = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+        let sent = try XCTUnwrap(StubURLProtocol.requests.first)
+        XCTAssertEqual(sent.url?.host, "api.open-meteo.com")
+        XCTAssertFalse(sent.url?.absoluteString.contains("apikey") ?? true)
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "User-Agent"), OpenMeteo.userAgent)
+    }
+
+    func testEveryEndpointIsTheFreeAPI() {
+        for endpoint in [OpenMeteo.forecastURL, OpenMeteo.marineURL, OpenMeteo.airQualityURL, OpenMeteo.archiveURL] {
+            XCTAssertFalse(endpoint.contains("customer-"), endpoint)
+        }
+    }
+
+    func testBackoffIsShortAndSpread() {
+        for _ in 0..<50 {
+            let first = OpenMeteo.backoffNanoseconds(forAttempt: 1)
+            let second = OpenMeteo.backoffNanoseconds(forAttempt: 2)
+            XCTAssert((500_000_000...625_000_000).contains(first))
+            XCTAssert((1_500_000_000...1_875_000_000).contains(second))
         }
     }
 }

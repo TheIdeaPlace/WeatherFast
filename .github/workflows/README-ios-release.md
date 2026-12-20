@@ -30,12 +30,11 @@ What the workflow reads:
 - `DIST_CERT_P12_BASE64`: the Apple Distribution certificate and its private key,
   base64. From the kit's `apple-distribution.p12`.
 - `DIST_CERT_PASSWORD`: that `.p12`'s password, from the kit.
-- `OPENMETEO_API_KEY` *(optional)*: the paid Open-Meteo key, the value in your
-  local `Secrets.swift`. This one is a repo secret, set by hand, since it isn't a
-  signing secret: run `gh secret set OPENMETEO_API_KEY` in the Terminal app and
-  paste the key when asked. Omit it to ship the free tier.
-- `AIRNOW_API_KEY` *(optional)*: the AirNow air quality key, also a repo secret
-  set by hand the same way (`gh secret set AIRNOW_API_KEY`).
+- `AIRNOW_API_KEY` *(optional)*: the AirNow air quality key. This one is a repo
+  secret, set by hand, since it isn't a signing secret: run
+  `gh secret set AIRNOW_API_KEY` in the Terminal app and paste the key when asked.
+
+Open-Meteo needs no key: the app uses the free API (issue #195).
 
 To check that the signing secrets are set and shared with this repo, run
 `python3 <projects repo>/signing/sync-secrets.py` (it changes nothing).
