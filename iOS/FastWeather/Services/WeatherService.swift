@@ -158,6 +158,33 @@ struct WeatherCacheKey: Hashable {
     }
 }
 
+/// Why a city's weather couldn't be loaded, as shown in its row on the city list.
+enum CityFetchFailure: Equatable {
+    /// Open-Meteo refused for being over a minute, hour or day limit for this network's address.
+    case limitReached
+    /// Any other failure: offline, a timeout, a server error or a bad response.
+    case failed
+
+    var message: String {
+        switch self {
+        case .limitReached: return "Weather service is busy on this network. Pull to refresh later."
+        case .failed: return "Unable to load weather. Pull to refresh."
+        }
+    }
+
+    /// Classifies a fetch error, or returns nil for a cancellation, which isn't a failure to show.
+    static func from(_ error: Error) -> CityFetchFailure? {
+        if error is CancellationError { return nil }
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled { return nil }
+        if nsError.domain == "OpenMeteo", nsError.code == 429,
+           nsError.localizedDescription.lowercased().contains("limit exceeded") {
+            return .limitReached
+        }
+        return .failed
+    }
+}
+
 @MainActor
 class WeatherService: ObservableObject {
     @Published var savedCities: [City] = []
@@ -172,6 +199,15 @@ class WeatherService: ObservableObject {
     /// Cache keys whose last fetch attempt failed (network error, timeout, bad response).
     /// Views use this to show an error state instead of an infinite spinner.
     @Published var failedCacheKeys: Set<WeatherCacheKey> = []
+    /// Why the last fetch for a cache key failed, light or full; cleared when a fetch succeeds.
+    /// City rows show its message in place of "Loading...", so a refusal isn't an endless spinner.
+    @Published var fetchFailures: [WeatherCacheKey: CityFetchFailure] = [:]
+
+    /// The failure to show for a cache key that has no weather: the last fetch's, or a
+    /// generic one when only the full fetch's failure marker is set.
+    func loadFailure(for key: WeatherCacheKey) -> CityFetchFailure? {
+        fetchFailures[key] ?? (failedCacheKeys.contains(key) ? .failed : nil)
+    }
     
     // DISABLED: Persistent cache is too slow (8.9s to load from UserDefaults)
     // Only using in-memory cache for now
@@ -763,6 +799,7 @@ class WeatherService: ObservableObject {
                 // would hide a real full-fetch failure, and a light failure would show the
                 // banner over perfectly good cached full data.
                 if includeHourly { self.failedCacheKeys.remove(cacheKey) }
+                self.fetchFailures[cacheKey] = nil
                 self.trimWeatherCacheIfNeeded()
             }
         } catch {
@@ -770,6 +807,7 @@ class WeatherService: ObservableObject {
             await MainActor.run {
                 self.errorMessage = "Failed to fetch weather: \(error.localizedDescription)"
                 if includeHourly { self.failedCacheKeys.insert(cacheKey) }
+                if let failure = CityFetchFailure.from(error) { self.fetchFailures[cacheKey] = failure }
             }
         }
     }
@@ -894,6 +932,7 @@ class WeatherService: ObservableObject {
                 self.weatherCache[cacheKey] = weatherData
                 self.cacheTimestamps[cacheKey] = Date()
                 self.failedCacheKeys.remove(cacheKey)
+                self.fetchFailures[cacheKey] = nil
                 self.trimWeatherCacheIfNeeded()
             }
         } catch {
@@ -973,11 +1012,13 @@ class WeatherService: ObservableObject {
             await MainActor.run {
                 self.weatherCache[cacheKey] = weatherData
                 self.cacheTimestamps[cacheKey] = Date()
+                self.fetchFailures[cacheKey] = nil
                 self.trimWeatherCacheIfNeeded()
             }
         } catch {
             await MainActor.run {
                 self.errorMessage = "Failed to fetch historical weather: \(error.localizedDescription)"
+                if let failure = CityFetchFailure.from(error) { self.fetchFailures[cacheKey] = failure }
             }
         }
     }

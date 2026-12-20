@@ -467,3 +467,77 @@ final class OpenMeteoClientTests: XCTestCase {
         }
     }
 }
+
+// MARK: - City row failure state
+
+/// A failed fetch must leave a reason for the city row to show, not an endless "Loading...".
+final class CityFetchFailureTests: XCTestCase {
+
+    private func openMeteoError(_ status: Int, _ reason: String) -> NSError {
+        NSError(domain: "OpenMeteo", code: status, userInfo: [NSLocalizedDescriptionKey: reason])
+    }
+
+    func testLimitRefusalsAreLimitReached() {
+        for reason in ["Daily API request limit exceeded. Please try again tomorrow.",
+                       "Hourly API request limit exceeded. Please try again in the next hour.",
+                       "Minutely API request limit exceeded. Please try again in one minute."] {
+            XCTAssertEqual(CityFetchFailure.from(openMeteoError(429, reason)), .limitReached, reason)
+        }
+    }
+
+    func testOtherErrorsAreFailed() {
+        XCTAssertEqual(CityFetchFailure.from(openMeteoError(429, "Too many concurrent requests")), .failed)
+        XCTAssertEqual(CityFetchFailure.from(openMeteoError(400, "Cannot initialize WeatherVariable")), .failed)
+        XCTAssertEqual(CityFetchFailure.from(URLError(.timedOut)), .failed)
+        XCTAssertEqual(CityFetchFailure.from(URLError(.notConnectedToInternet)), .failed)
+        XCTAssertEqual(CityFetchFailure.from(URLError(.badServerResponse)), .failed)
+    }
+
+    func testCancellationIsNotAFailure() {
+        XCTAssertNil(CityFetchFailure.from(CancellationError()))
+        XCTAssertNil(CityFetchFailure.from(URLError(.cancelled)))
+    }
+
+    func testMessages() {
+        XCTAssertEqual(CityFetchFailure.limitReached.message,
+                       "Weather service is busy on this network. Pull to refresh later.")
+        XCTAssertEqual(CityFetchFailure.failed.message, "Unable to load weather. Pull to refresh.")
+    }
+
+    @MainActor
+    func testLoadFailureFallsBackToFullFetchMarker() {
+        let service = WeatherService()
+        let key = WeatherCacheKey(cityId: UUID(), dateOffset: 0)
+        XCTAssertNil(service.loadFailure(for: key))
+        service.failedCacheKeys.insert(key)
+        XCTAssertEqual(service.loadFailure(for: key), .failed)
+        service.fetchFailures[key] = .limitReached
+        XCTAssertEqual(service.loadFailure(for: key), .limitReached)
+    }
+
+    /// The real fetch path: a refused light fetch (the launch refresh) records why.
+    @MainActor
+    func testRefusedLightFetchRecordsTheReason() async {
+        URLProtocol.registerClass(OpenMeteoStubProtocol.self)
+        defer { URLProtocol.unregisterClass(OpenMeteoStubProtocol.self) }
+
+        let cases: [(OpenMeteoStubProtocol.Reply, CityFetchFailure)] = [
+            (.init(status: 429, body: #"{"error":true,"reason":"Daily API request limit exceeded. Please try again tomorrow."}"#), .limitReached),
+            (.init(status: 400, body: #"{"error":true,"reason":"Cannot initialize WeatherVariable"}"#), .failed),
+        ]
+        for (reply, expected) in cases {
+            OpenMeteoStubProtocol.script([reply])
+            let service = WeatherService()
+            let city = City(id: UUID(), name: "Madison", state: "Wisconsin", country: "United States",
+                            latitude: 43.07, longitude: -89.4)
+            let key = WeatherCacheKey(cityId: city.id, dateOffset: 0)
+
+            await service.fetchWeatherForDate(for: city, dateOffset: 0, includeHourly: false)
+
+            XCTAssertNil(service.weatherCache[key])
+            XCTAssertEqual(service.fetchFailures[key], expected)
+            XCTAssertEqual(service.loadFailure(for: key), expected)
+            XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 1, "neither refusal is retried")
+        }
+    }
+}

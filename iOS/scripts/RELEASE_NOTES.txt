@@ -1,4 +1,4 @@
-New in this build: a change to how WeatherFast gets weather
+New in 1.6.3: a change to how WeatherFast gets weather
 
 WeatherFast now gets its forecasts from Open-Meteo's public service instead of a paid one. The forecasts are the same. The app also limits how many requests it sends at once, and tries again after a short wait if the service is busy.
 
@@ -8,6 +8,9 @@ What to test
 - In Browse, open a state with many cities, and a large Places of the World category such as Famous Bridges.
 - Check the Home Screen widget.
 - Please report any city or screen that says weather couldn't be loaded, or that is slower than before.
+
+Fixed in build 2
+- A city whose weather couldn't be loaded kept saying "Loading...". It now says "Unable to load weather. Pull to refresh." If the weather service's limit for your network has been reached, it says "Weather service is busy on this network. Pull to refresh later."
 
 Known
 - Weather Around Me can be slow to show cities on a slow connection.
