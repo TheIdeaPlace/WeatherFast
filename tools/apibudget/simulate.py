@@ -33,6 +33,7 @@ import argparse
 import csv
 import json
 import os
+import random
 import sys
 import threading
 import time
@@ -119,19 +120,31 @@ class Result:
 
 
 class AppClient:
-    """How the app sends requests: an optional in-flight gate and retries of 429 and 5xx."""
+    """How the app sends requests: an optional in-flight gate per Open-Meteo server (as
+    OpenMeteo.gate(for:) in the app) and retries of 429 and 5xx. With `jitter`, each wait is
+    stretched by up to a quarter at random, as OpenMeteo.backoffNanoseconds does."""
 
-    def __init__(self, transport, gate: Optional[int], sleep=time.sleep):
-        self.transport, self.sleep = transport, sleep
-        self.gate = threading.Semaphore(gate) if gate else None
+    def __init__(self, transport, gate: Optional[int], sleep=time.sleep, jitter: bool = False):
+        self.transport, self.sleep, self.jitter = transport, sleep, jitter
+        self.limit = gate
+        self.gates = {}
+        self.gates_lock = threading.Lock()
+
+    def _gate(self, req: Req):
+        if not self.limit:
+            return None
+        host = parse.urlsplit(req.base).hostname
+        with self.gates_lock:
+            return self.gates.setdefault(host, threading.Semaphore(self.limit))
 
     def get(self, req: Req, waits=()) -> Result:
         start = time.monotonic()
         first = None
         total_cost = 0.0
+        gate = self._gate(req)
         for attempt in range(len(waits) + 1):
-            if self.gate:
-                with self.gate:
+            if gate:
+                with gate:
                     res = self.transport.get(req)
             else:
                 res = self.transport.get(req)
@@ -140,7 +153,7 @@ class AppClient:
             retryable = res.status == 429 or 500 <= res.status < 600
             if not retryable or attempt == len(waits):
                 break
-            self.sleep(waits[attempt])
+            self.sleep(waits[attempt] * (random.uniform(1.0, 1.25) if self.jitter else 1.0))
         return Result(res.status, total_cost or res.cost, time.monotonic() - start, res.remaining,
                       attempt + 1, first, res.reason)
 
@@ -354,7 +367,8 @@ def measure(transport, pacer: Optional[Pacer], repo: Path, variants, log=print, 
                 expected = sum(model_cost(r) for s in stages for r in s.reqs)
                 if pacer:
                     pacer.wait_for(expected)
-                client = AppClient(transport, VARIANTS[variant].gate, sleep=sleep)
+                v = VARIANTS[variant]
+                client = AppClient(transport, v.gate, sleep=sleep, jitter=v.gate is not None)
                 per_stage, wall = run_action(client, stages)
                 results = [res for stage in per_stage for res in stage]
                 cost = sum(r.cost for r in results)

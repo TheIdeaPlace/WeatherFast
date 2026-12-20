@@ -207,6 +207,19 @@ class AppClientBehaviour(unittest.TestCase):
         sim.run_stage(client, sim.Stage(reqs, 20))
         self.assertEqual(counting.peak, 4)
 
+    def test_each_server_has_its_own_gate(self):
+        client = sim.AppClient(self.Scripted([]), 4)
+        archive = sim.Req(sim.ARCHIVE, {}, [MADISON])
+        self.assertIsNot(client._gate(self.REQ), client._gate(archive))
+        self.assertIs(client._gate(self.REQ), client._gate(sim.Req(sim.FORECAST, {}, [MADISON])))
+        self.assertIsNone(sim.AppClient(self.Scripted([]), None)._gate(self.REQ))
+
+    def test_jitter_stretches_waits_by_at_most_a_quarter(self):
+        waits = []
+        client = sim.AppClient(self.Scripted([429, 429, 200]), 4, sleep=waits.append, jitter=True)
+        client.get(self.REQ, sim.APP_RETRY_WAITS)
+        self.assertTrue(0.5 <= waits[0] <= 0.625 and 1.5 <= waits[1] <= 1.875, waits)
+
     def test_paths_outside_apidata_retry_only_when_fixed(self):
         data = sim.load_data(REPO, 10)
         for action in ("widget", "around_me", "historical"):
