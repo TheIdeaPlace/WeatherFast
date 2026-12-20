@@ -304,8 +304,8 @@ final class OpenMeteoAPIParameterTests: XCTestCase {
 
 // MARK: - OpenMeteo client (offline, stubbed network)
 
-/// Serves scripted responses to any URLSession built with `StubURLProtocol.session()`.
-final class StubURLProtocol: URLProtocol {
+/// Serves scripted responses to any URLSession built with `OpenMeteoStubProtocol.session()`.
+final class OpenMeteoStubProtocol: URLProtocol {
     struct Reply {
         let status: Int
         let body: String
@@ -328,7 +328,7 @@ final class StubURLProtocol: URLProtocol {
 
     static func session() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [StubURLProtocol.self]
+        config.protocolClasses = [OpenMeteoStubProtocol.self]
         return URLSession(configuration: config)
     }
 
@@ -388,37 +388,37 @@ final class OpenMeteoClientTests: XCTestCase {
     }
 
     func testRetriesATooManyConcurrentRequestsRefusal() async throws {
-        StubURLProtocol.script([
+        OpenMeteoStubProtocol.script([
             .init(status: 429, body: #"{"reason":"Too many concurrent requests","error":true}"#),
             .init(status: 200, body: #"{"ok":true}"#)
         ])
-        let data = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+        let data = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
         XCTAssertEqual(String(decoding: data, as: UTF8.self), #"{"ok":true}"#)
-        XCTAssertEqual(StubURLProtocol.requests.count, 2)
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 2)
     }
 
     func testGivesUpAfterTheLastRetry() async {
-        StubURLProtocol.script(Array(repeating: .init(status: 429, body: #"{"reason":"Too many concurrent requests","error":true}"#), count: 3))
+        OpenMeteoStubProtocol.script(Array(repeating: .init(status: 429, body: #"{"reason":"Too many concurrent requests","error":true}"#), count: 3))
         do {
-            _ = try await OpenMeteo.data(for: url, maxRetries: 1, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+            _ = try await OpenMeteo.data(for: url, maxRetries: 1, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
             XCTFail("should throw")
         } catch {
             XCTAssertEqual((error as NSError).code, 429)
             XCTAssertEqual(error.localizedDescription, "Too many concurrent requests")
         }
-        XCTAssertEqual(StubURLProtocol.requests.count, 2, "one try plus one retry")
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 2, "one try plus one retry")
     }
 
     func testDoesNotRetryAnHourlyLimitRefusal() async {
-        StubURLProtocol.script([.init(status: 429, body: #"{"reason":"Hourly API request limit exceeded. Please try again in the next hour.","error":true}"#)])
+        OpenMeteoStubProtocol.script([.init(status: 429, body: #"{"reason":"Hourly API request limit exceeded. Please try again in the next hour.","error":true}"#)])
         do {
-            _ = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+            _ = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
             XCTFail("should throw")
         } catch {
             XCTAssertEqual((error as NSError).code, 429)
             XCTAssertTrue(error.localizedDescription.hasPrefix("Hourly API request limit exceeded"))
         }
-        XCTAssertEqual(StubURLProtocol.requests.count, 1, "a limit refusal isn't retried")
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 1, "a limit refusal isn't retried")
     }
 
     func testWhichRefusalsAreRetried() {
@@ -432,21 +432,21 @@ final class OpenMeteoClientTests: XCTestCase {
     }
 
     func testDoesNotRetryABadRequest() async {
-        StubURLProtocol.script([.init(status: 400, body: #"{"reason":"Cannot initialize WeatherVariable","error":true}"#)])
+        OpenMeteoStubProtocol.script([.init(status: 400, body: #"{"reason":"Cannot initialize WeatherVariable","error":true}"#)])
         do {
-            _ = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+            _ = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
             XCTFail("should throw")
         } catch {
             XCTAssertEqual((error as NSError).domain, "OpenMeteo")
             XCTAssertEqual(error.localizedDescription, "Cannot initialize WeatherVariable")
         }
-        XCTAssertEqual(StubURLProtocol.requests.count, 1)
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 1)
     }
 
     func testSendsNoKeyAndTheAppUserAgent() async throws {
-        StubURLProtocol.script([.init(status: 200, body: "{}")])
-        _ = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
-        let sent = try XCTUnwrap(StubURLProtocol.requests.first)
+        OpenMeteoStubProtocol.script([.init(status: 200, body: "{}")])
+        _ = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
+        let sent = try XCTUnwrap(OpenMeteoStubProtocol.requests.first)
         XCTAssertEqual(sent.url?.host, "api.open-meteo.com")
         XCTAssertFalse(sent.url?.absoluteString.contains("apikey") ?? true)
         XCTAssertEqual(sent.value(forHTTPHeaderField: "User-Agent"), OpenMeteo.userAgent)
