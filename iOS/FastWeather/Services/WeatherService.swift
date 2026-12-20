@@ -202,11 +202,17 @@ class WeatherService: ObservableObject {
     /// Why the last fetch for a cache key failed, light or full; cleared when a fetch succeeds.
     /// City rows show its message in place of "Loading...", so a refusal isn't an endless spinner.
     @Published var fetchFailures: [WeatherCacheKey: CityFetchFailure] = [:]
+    /// How many `fetchWeatherForDate` calls are under way for each cache key. At launch the
+    /// light refresh and a row's full fetch run together; while one is still going, an
+    /// earlier failure isn't shown, so the row keeps saying "Loading...".
+    @Published var inFlightFetches: [WeatherCacheKey: Int] = [:]
 
     /// The failure to show for a cache key that has no weather: the last fetch's, or a
-    /// generic one when only the full fetch's failure marker is set.
+    /// generic one when only the full fetch's failure marker is set. Nil while a fetch for
+    /// the key is still under way.
     func loadFailure(for key: WeatherCacheKey) -> CityFetchFailure? {
-        fetchFailures[key] ?? (failedCacheKeys.contains(key) ? .failed : nil)
+        guard inFlightFetches[key] == nil else { return nil }
+        return fetchFailures[key] ?? (failedCacheKeys.contains(key) ? .failed : nil)
     }
     
     // DISABLED: Persistent cache is too slow (8.9s to load from UserDefaults)
@@ -579,6 +585,12 @@ class WeatherService: ObservableObject {
                 return
             }
             // Cached data has no hourly — fall through to re-fetch with full params
+        }
+
+        inFlightFetches[cacheKey, default: 0] += 1
+        defer {
+            let remaining = (inFlightFetches[cacheKey] ?? 1) - 1
+            inFlightFetches[cacheKey] = remaining > 0 ? remaining : nil
         }
         
         // Calculate the target date

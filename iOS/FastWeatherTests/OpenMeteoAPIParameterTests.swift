@@ -314,6 +314,9 @@ final class OpenMeteoStubProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var replies: [Reply] = []
     private static var seen: [URLRequest] = []
+    /// When set, only URLs containing it are served. A test that registers the stub for
+    /// URLSession.shared sets it, so the host app's own requests pass through untouched.
+    static var urlFilter: String?
 
     static func script(_ replies: [Reply]) {
         lock.lock(); defer { lock.unlock() }
@@ -332,7 +335,11 @@ final class OpenMeteoStubProtocol: URLProtocol {
         return URLSession(configuration: config)
     }
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canInit(with request: URLRequest) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let filter = urlFilter else { return true }
+        return request.url?.absoluteString.contains(filter) ?? false
+    }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
@@ -518,8 +525,13 @@ final class CityFetchFailureTests: XCTestCase {
     /// The real fetch path: a refused light fetch (the launch refresh) records why.
     @MainActor
     func testRefusedLightFetchRecordsTheReason() async {
+        // Coordinates no real city uses, so only this test's requests reach the stub.
+        OpenMeteoStubProtocol.urlFilter = "latitude=12.3456"
         URLProtocol.registerClass(OpenMeteoStubProtocol.self)
-        defer { URLProtocol.unregisterClass(OpenMeteoStubProtocol.self) }
+        defer {
+            URLProtocol.unregisterClass(OpenMeteoStubProtocol.self)
+            OpenMeteoStubProtocol.urlFilter = nil
+        }
 
         let cases: [(OpenMeteoStubProtocol.Reply, CityFetchFailure)] = [
             (.init(status: 429, body: #"{"error":true,"reason":"Daily API request limit exceeded. Please try again tomorrow."}"#), .limitReached),
@@ -529,7 +541,7 @@ final class CityFetchFailureTests: XCTestCase {
             OpenMeteoStubProtocol.script([reply])
             let service = WeatherService()
             let city = City(id: UUID(), name: "Madison", state: "Wisconsin", country: "United States",
-                            latitude: 43.07, longitude: -89.4)
+                            latitude: 12.3456, longitude: -65.4321)
             let key = WeatherCacheKey(cityId: city.id, dateOffset: 0)
 
             await service.fetchWeatherForDate(for: city, dateOffset: 0, includeHourly: false)
@@ -538,6 +550,18 @@ final class CityFetchFailureTests: XCTestCase {
             XCTAssertEqual(service.fetchFailures[key], expected)
             XCTAssertEqual(service.loadFailure(for: key), expected)
             XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 1, "neither refusal is retried")
+            XCTAssertNil(service.inFlightFetches[key])
         }
+    }
+
+    @MainActor
+    func testNoFailureShownWhileAFetchIsUnderWay() {
+        let service = WeatherService()
+        let key = WeatherCacheKey(cityId: UUID(), dateOffset: 0)
+        service.fetchFailures[key] = .limitReached
+        service.inFlightFetches[key] = 1
+        XCTAssertNil(service.loadFailure(for: key))
+        service.inFlightFetches[key] = nil
+        XCTAssertEqual(service.loadFailure(for: key), .limitReached)
     }
 }

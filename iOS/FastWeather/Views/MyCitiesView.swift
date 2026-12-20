@@ -167,6 +167,11 @@ struct MyCitiesView: View {
             await weatherService.fetchWeatherForDate(for: city, dateOffset: dateOffset)
         }
         await locationRefresh
+        // The My Location row's weather is fetched by the row itself, which doesn't fetch
+        // again when the location hasn't changed, so a failed load is retried here.
+        if showMyLocation, let city = myLocationService.locationCity {
+            await weatherService.fetchWeatherForDate(for: city, dateOffset: dateOffset)
+        }
     }
     
     private func navigateToPreviousDay() {
