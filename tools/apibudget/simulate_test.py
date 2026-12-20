@@ -193,6 +193,15 @@ class AppClientBehaviour(unittest.TestCase):
         client = sim.AppClient(self.Scripted([429]), None, sleep=lambda s: self.fail("slept"))
         self.assertEqual(client.get(self.REQ, ()).status, 429)
 
+    def test_limit_refusals_are_not_retried(self):
+        class OverLimit:
+            calls = 0
+            def get(self, req):
+                OverLimit.calls += 1
+                return sim.Result(429, 0.0, 0.0, reason="Hourly API request limit exceeded. Please try again in the next hour.")
+        res = sim.AppClient(OverLimit(), None, sleep=lambda s: self.fail("slept")).get(self.REQ, sim.APP_RETRY_WAITS)
+        self.assertEqual((res.status, res.attempts, OverLimit.calls), (429, 1, 1))
+
     def test_reason_is_carried_through(self):
         class Refusing:
             def get(self, req):

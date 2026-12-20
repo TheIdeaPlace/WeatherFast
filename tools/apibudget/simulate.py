@@ -150,7 +150,9 @@ class AppClient:
                 res = self.transport.get(req)
             first = res.status if first is None else first
             total_cost += res.cost if res.status == 200 else 0.0
-            retryable = res.status == 429 or 500 <= res.status < 600
+            # As OpenMeteo.isRetryable in the app: a 5xx, or a 429 that isn't a minute, hour or
+            # day limit refusal.
+            retryable = 500 <= res.status < 600 or (res.status == 429 and "limit exceeded" not in res.reason.lower())
             if not retryable or attempt == len(waits):
                 break
             self.sleep(waits[attempt] * (random.uniform(1.0, 1.25) if self.jitter else 1.0))
