@@ -17,11 +17,13 @@ import WeatherKit
 /// Every Open-Meteo request in the app goes through `OpenMeteo.data(for:)`.
 ///
 /// The free API refuses a request with HTTP 429 "Too many concurrent requests" once more
-/// than about five are in flight from one address (measured with tools/apibudget, #195),
-/// so at most `maxInFlight` requests go to each Open-Meteo server at a time, across the
-/// whole app. A refused request, a 5xx or a brief network failure is retried after a short
-/// backoff. A gate slot is held only while a request is on the wire, never while waiting
-/// to retry.
+/// than about five are in flight from one address to the same Open-Meteo server. The limit
+/// is per server: five forecast plus five archive or air-quality requests at once are all
+/// answered (measured with tools/apibudget, #195). So at most `maxInFlight` requests go to
+/// each server at a time, across the whole app. A concurrency refusal, a 5xx or a brief
+/// network failure is retried after a short backoff; a refusal for being over the minute,
+/// hour or day limit is not, since a retry seconds later can't succeed. A gate slot is held
+/// only while a request is on the wire, never while waiting to retry.
 enum OpenMeteo {
     static let forecastURL = "https://api.open-meteo.com/v1/forecast"
     static let marineURL = "https://marine-api.open-meteo.com/v1/marine"
@@ -61,12 +63,13 @@ enum OpenMeteo {
             switch outcome {
             case .success(let (data, response)):
                 guard let http = response as? HTTPURLResponse, http.statusCode != 200 else { return data }
-                if isRetryableStatus(http.statusCode), attempt < maxRetries {
+                let body = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data)
+                if isRetryable(status: http.statusCode, reason: body?.reason), attempt < maxRetries {
                     attempt += 1
                     try await Task.sleep(nanoseconds: backoffNanoseconds(forAttempt: attempt))
                     continue
                 }
-                if let body = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data), body.error {
+                if let body, body.error {
                     throw NSError(domain: "OpenMeteo", code: http.statusCode,
                                   userInfo: [NSLocalizedDescriptionKey: body.reason ?? "Unknown API error"])
                 }
@@ -82,9 +85,15 @@ enum OpenMeteo {
         }
     }
 
-    /// HTTP statuses worth retrying: rate limiting and transient server-side faults.
-    static func isRetryableStatus(_ status: Int) -> Bool {
-        status == 429 || (500...599).contains(status)
+    /// Worth retrying: a server fault (5xx), or a 429 for too many requests in flight at once.
+    /// A 429 for being over the minute, hour or day limit ("Hourly API request limit
+    /// exceeded" and the like) is not: it won't clear in a second or two. A 429 with no
+    /// reason is retried, since the concurrency refusal is the common one.
+    static func isRetryable(status: Int, reason: String?) -> Bool {
+        if (500...599).contains(status) { return true }
+        guard status == 429 else { return false }
+        guard let reason = reason?.lowercased(), !reason.isEmpty else { return true }
+        return !reason.contains("limit exceeded")
     }
 
     /// Transient client-side network failures that a brief retry can clear. Excludes

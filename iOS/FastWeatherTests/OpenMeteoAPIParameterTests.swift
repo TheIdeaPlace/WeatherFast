@@ -409,6 +409,28 @@ final class OpenMeteoClientTests: XCTestCase {
         XCTAssertEqual(StubURLProtocol.requests.count, 2, "one try plus one retry")
     }
 
+    func testDoesNotRetryAnHourlyLimitRefusal() async {
+        StubURLProtocol.script([.init(status: 429, body: #"{"reason":"Hourly API request limit exceeded. Please try again in the next hour.","error":true}"#)])
+        do {
+            _ = try await OpenMeteo.data(for: url, session: StubURLProtocol.session(), gate: AsyncGate(limit: 4))
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as NSError).code, 429)
+            XCTAssertTrue(error.localizedDescription.hasPrefix("Hourly API request limit exceeded"))
+        }
+        XCTAssertEqual(StubURLProtocol.requests.count, 1, "a limit refusal isn't retried")
+    }
+
+    func testWhichRefusalsAreRetried() {
+        XCTAssertTrue(OpenMeteo.isRetryable(status: 429, reason: "Too many concurrent requests"))
+        XCTAssertTrue(OpenMeteo.isRetryable(status: 429, reason: nil))
+        XCTAssertTrue(OpenMeteo.isRetryable(status: 503, reason: nil))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 429, reason: "Minutely API request limit exceeded. Please try again in one minute."))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 429, reason: "Daily API request limit exceeded. Please try again tomorrow."))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 400, reason: "Cannot initialize WeatherVariable"))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 404, reason: nil))
+    }
+
     func testDoesNotRetryABadRequest() async {
         StubURLProtocol.script([.init(status: 400, body: #"{"reason":"Cannot initialize WeatherVariable","error":true}"#)])
         do {

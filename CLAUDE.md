@@ -61,7 +61,7 @@ enum Secrets {
 }
 ```
 
-Open-Meteo needs no key: the app uses the free API (issue #195). The free API refuses requests beyond about five in flight from one address ("Too many concurrent requests"), so **every Open-Meteo request goes through `OpenMeteo.data(for:)`** in `WeatherService.swift`, which holds at most four in flight per Open-Meteo server and retries refusals. Don't call `URLSession` directly for Open-Meteo. `tools/apibudget/simulate.py` measures the app's request patterns against the free API.
+Open-Meteo needs no key: the app uses the free API (issue #195). The free API refuses requests beyond about five in flight from one address to the same Open-Meteo server ("Too many concurrent requests"; the limit is per server), so **every Open-Meteo request goes through `OpenMeteo.data(for:)`** in `WeatherService.swift`, which holds at most four in flight per server and retries concurrency refusals (not hourly or daily limit refusals). Don't call `URLSession` directly for Open-Meteo. `tools/apibudget/simulate.py` measures the app's request patterns against the free API.
 
 ### Architecture
 
