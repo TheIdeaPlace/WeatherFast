@@ -1,0 +1,11 @@
+***New***
+
+Alerts at U.S. bridges and beaches: At 22 places in Places of the World, such as Brooklyn Bridge, the Golden Gate Bridge and South Beach, WeatherFast now checks both the water and a nearby point on land. Land alerts, such as heat, flood and hurricane warnings, appear alongside marine alerts. Places you already saved work too.
+
+Alerts in more countries: Outside the U.S., WeatherFast now asks Apple about alerts for every place, including countries such as Mexico, Poland and Greece. Puerto Rico, Guam and other U.S. territories now get National Weather Service alerts.
+
+***Fixed***
+
+- Weather Alerts says "No active alerts" only when that's known. If no alert service covers a place, it says so. If the check didn't work, it says "Couldn't check for alerts", with a Try Again button.
+- Weather Around Me: "Approaching" and "Moving away" were reversed.
+- Expected Precipitation: the side nearby rain or snow is on, and the direction it's moving, were reversed.

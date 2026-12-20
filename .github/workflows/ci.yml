@@ -57,10 +57,17 @@ jobs:
     name: iOS Tests
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios != 'false') }}
-    runs-on: macos-15
+    # Same image as ios-release.yml, so the tests build with the Xcode and
+    # iOS SDK that App Store builds use.
+    runs-on: xcode-27
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Create Secrets.swift
         run: |

@@ -4,20 +4,16 @@ What's on main and in no build yet, for each app. When you cut a release, move i
 
 Don't bump versions or edit `docs/user-guide.md` ahead of a Windows release: either one publishes the user guide as soon as it's on main. Write the guide change here instead.
 
-## iOS (on the web since 2.4.5, Windows since 3.2.2)
-
-- **Alerts at U.S. bridges and beaches pinned over water** (#169). At 22 places, such as Brooklyn Bridge, the Golden Gate Bridge and South Beach, the app asked the National Weather Service only about the sea. It now asks about the nearest land too, so heat, flood and hurricane alerts show as well as marine ones, and "Couldn't check" no longer appears every time there's no marine alert. Places people already saved work too. Lake Pontchartrain Causeway uses the south shore, so alerts only for the north shore don't show.
-
 ## Windows
 
 Last released: 3.2.2.
 
 ## Web
 
-Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change above; it is still to come in iOS.
+Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
 
 ## iOS
 
-Last in TestFlight: 1.6.2 (2).
+Last in internal TestFlight: 1.6.2 (3), 2026-12-10, with the bridges and beaches alert change (#169). See `iOS/ReleaseNotes/TestFlight-1.6.2-build3-internal-ReleaseNotes.txt`.
 
-- TestFlight notes: delete the "Known" line about bridges and beaches.
+Last recorded external TestFlight: 1.6.2 (2). The bridges and beaches fix still needs external distribution and an App Store release.
