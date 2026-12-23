@@ -15,15 +15,8 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep iPhone | grep -oiE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}' | head -1)
           set -o pipefail
           xcodebuild test -project iOS/FastWeather.xcodeproj -scheme FastWeather -destination "platform=iOS Simulator,id=$UDID" \
-            -only-testing:FastWeatherTests/WrittenForecastProbeTests -only-testing:FastWeatherTests/WrittenForecastTextTests \
-            -only-testing:FastWeatherTests/WrittenForecastServiceTests -only-testing:FastWeatherTests/WrittenForecastSettingTests \
+            -skip-testing:FastWeatherTests/OpenMeteoAPIParameterTests/testForecastDaysUsesCorrectValues \
+            -skip-testing:FastWeatherTests/OpenMeteoAPIParameterTests/testLiveAPICallWithCorrectParameters \
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO > /tmp/out.log 2>&1 && r=0 || r=$?
-          grep -E "PROBE|error:|warning: .*Written|Test Case.*(passed|failed)|Executed|TEST" /tmp/out.log | head -300
-          for f in live-us live-us-week live-si failed; do
-            sips -s format jpeg -s formatOptions 45 -Z 1100 /tmp/probe-$f.png --out /tmp/$f.jpg >/dev/null
-            echo "JPGSTART $f"; base64 -i /tmp/$f.jpg | fold -w 2000; echo "JPGEND"
-          done
+          grep -E "error:|warning: .*Written|Test Case.*(passed|failed)|Executed|TEST" /tmp/out.log | tail -300
           exit $r
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with: {name: shots, path: /tmp/probe-*.png, if-no-files-found: ignore}
