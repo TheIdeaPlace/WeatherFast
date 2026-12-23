@@ -27,7 +27,7 @@ on:
         required: true
         type: string
       marketing_version:
-        description: "Marketing version override (leave blank to keep the value in the project, currently 1.5.8)."
+        description: "Marketing version override (leave blank to keep the value in the project)."
         required: false
         type: string
       internal_notes_file:
@@ -166,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography==51.0.1
           "$RUNNER_TEMP/venv/bin/python" iOS/scripts/asc.py certificates --save "$RUNNER_TEMP/certificates.json"
 
       # Signing is off here on purpose, and the API key isn't passed. With
@@ -233,7 +233,7 @@ jobs:
           xcrun altool --validate-app -t ios -f "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
           if [ "$UPLOAD" != true ]; then
-            echo "Trial run: not uploading."
+            echo "::notice::Trial run: the build was signed and validated, and nothing was uploaded."
             exit 0
           fi
           echo "Uploading $IPA"
@@ -266,7 +266,7 @@ jobs:
       - name: Install what asc.py needs to sign in
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography==51.0.1
 
       - name: Set What to Test and add the build to Internal test
         env:

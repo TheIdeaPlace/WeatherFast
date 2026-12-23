@@ -36,6 +36,7 @@ that aborts if its runner is somehow on a beta OS.
    ```bash
    gh workflow run ios-release.yml -f build_number=<N>
    # optional: -f marketing_version=1.5.9   (leave off to keep the project's value)
+   # trial run: -f upload=false   (builds, signs and validates; uploads nothing)
    gh run watch $(gh run list --workflow=ios-release.yml -L1 --json databaseId --jq '.[0].databaseId')
    ```
 3. **Wait for the run to succeed.** It archives, exports, and uploads to App

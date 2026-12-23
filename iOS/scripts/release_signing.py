@@ -12,8 +12,8 @@ and these two steps cover what that leaves out:
                     entitlements from this signature, then replaces it with the
                     Apple Distribution one.
   verify IPA        check the exported app and widget really are signed for
-                    distribution and kept every entitlement. Losing one doesn't
-                    fail the build: WeatherKit, iCloud sync or the widget's
+                    distribution and kept exactly their entitlements. Losing one
+                    doesn't fail the build: WeatherKit, iCloud sync or the widget's
                     shared data would just stop working for users.
 
 macOS only (uses codesign). Nothing here talks to Apple or changes the account.
@@ -36,8 +36,20 @@ ENTITLEMENTS = {
 }
 
 
+# The export adds these itself: TestFlight's marker, and the debugger switch, turned off.
+ADDED_BY_EXPORT = {"beta-reports-active", "get-task-allow"}
+
+
 def fail(message):
     sys.exit(f"::error::{message}")
+
+
+def codesign(*args):
+    """Run codesign and return its result, showing what it said if it fails."""
+    result = subprocess.run(["codesign", *args], capture_output=True)
+    if result.returncode:
+        fail(f"codesign {args[0]} failed: {result.stderr.decode(errors='replace').strip()}")
+    return result
 
 
 def bundle_id(bundle):
@@ -101,22 +113,23 @@ def prepare(archive):
     items = code_items(the_app(os.path.join(archive, "Products", "Applications")))
     check_all_present(items)
     for item in items:
-        command = ["codesign", "--force", "--sign", "-", "--timestamp=none"]
+        command = ["--force", "--sign", "-", "--timestamp=none"]
         with tempfile.TemporaryDirectory() as tmp:
             if is_app(item):
                 path = os.path.join(tmp, "entitlements.plist")
                 with open(path, "wb") as f:
                     plistlib.dump(wanted_entitlements(bundle_id(item)), f)
                 command += ["--entitlements", path, "--generate-entitlement-der"]
-            subprocess.run(command + [item], check=True)
+            codesign(*command, item)
         print(f"Signed ad hoc: {os.path.basename(item)}")
 
 
 def entitlement_problems(wanted, got):
-    """What the exported entitlements lack. An empty list grants nothing, so Apple may drop it."""
+    """How the exported entitlements differ. An empty list grants nothing, so Apple may drop it."""
     problems = [f"{key} should be {value!r} but is {got.get(key)!r}"
                 for key, value in wanted.items()
                 if got.get(key) != value and not (value == [] and key not in got)]
+    problems += [f"{key} isn't in the entitlements file" for key in sorted(set(got) - set(wanted) - ADDED_BY_EXPORT)]
     if got.get("get-task-allow"):
         problems.append("get-task-allow is on, which is only for development builds")
     return problems
@@ -133,15 +146,14 @@ def verify(ipa):
         for item in filter(is_app, items):
             identifier = bundle_id(item)
             # codesign describes the signature on stderr.
-            about = subprocess.run(["codesign", "-dvv", item], check=True, capture_output=True, text=True).stderr
+            about = codesign("-dvv", item).stderr.decode(errors="replace")
             if "Authority=Apple Distribution:" not in about:
                 problems.append(f"{identifier} isn't signed with Apple Distribution")
             if f"TeamIdentifier={TEAM_ID}" not in about:
                 problems.append(f"{identifier} isn't signed by team {TEAM_ID}")
             if not os.path.isfile(os.path.join(item, "embedded.mobileprovision")):
                 problems.append(f"{identifier} has no provisioning profile")
-            xml = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", item],
-                                 check=True, capture_output=True).stdout
+            xml = codesign("-d", "--entitlements", "-", "--xml", item).stdout
             got = plistlib.loads(xml) if xml else {}
             problems += [f"{identifier}: {p}" for p in entitlement_problems(wanted_entitlements(identifier), got)]
             print(f"{identifier}: entitlements in the signature: {', '.join(sorted(got))}")
@@ -149,7 +161,7 @@ def verify(ipa):
             for p in problems:
                 print(f"::error::{p}")
             sys.exit(1)
-        print("The app and widget are signed for distribution, with every entitlement.")
+        print("The app and widget are signed for distribution, with exactly their entitlements.")
 
 
 def main():

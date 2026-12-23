@@ -42,9 +42,9 @@ To check that the signing secrets are set and shared with this repo, run
 ## Running it
 
 1. **Actions** tab → **iOS App Store Release** → **Run workflow**.
-2. **Build number**: the next unused build for version 1.5.8. Build 4 is already
-   consumed (it was uploaded before Apple rejected it), so use **5** or higher.
-3. **Marketing version**: leave blank to keep `1.5.8`.
+2. **Build number**: the next unused build for this version. An uploaded build's number is
+   used up, even if Apple rejects it.
+3. **Marketing version**: leave blank to keep the project's version.
 4. **Internal notes file**: leave blank to only upload. Give a What to Test file, such as
    `iOS/ReleaseNotes/TestFlight-1.6.3-build3-ReleaseNotes.txt`, to also send the build to
    TestFlight's "Internal test" group once Apple has processed it. It never goes to external
