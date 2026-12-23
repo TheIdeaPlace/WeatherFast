@@ -67,6 +67,19 @@ Weather in Time is aimed at answering the question about tomorrow's weather with
 
 ---
 
+## Written Forecast
+
+For places in the United States, read the National Weather Service's own forecast in sentences: one paragraph for each day and each night, about a week ahead.
+
+- Open a city and go to the **Written Forecast** section, after Today's Forecast
+- It starts with the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated
+- **VoiceOver users:** Each day or night is one stop, and Written Forecast is a heading
+- Activate **Show Whole Week** for the rest of the week
+- It follows your temperature unit setting, and its numbers can differ a little from the rest of the page, which comes from Open-Meteo
+- Move it or turn it off in Settings, under Current Weather Detail View
+
+---
+
 ## Marine Forecast
 
 View tidal and marine conditions for coastal cities over the next 24 hours. This feature is useful for planning beach trips, boating, surfing, or understanding coastal weather patterns.

@@ -54,7 +54,7 @@ Key sections:
 - **Units** — °F/°C, mph/km/h, in/mm, inHg/hPa, mi/km
 - **Display Options** — View mode (List/Table/Flat), List Content Display
 - **City List View** — Toggle and reorder weather fields; Glance Ahead time (1–8 hours)
-- **Current Weather Detail View** — Toggle and reorder detail sections (Today's Forecast, Current Conditions, 24-Hour Forecast, 16-Day Forecast, Marine Forecast, Weather Alerts, Location, Astronomy)
+- **Current Weather Detail View** — Toggle and reorder detail sections (Today's Forecast, Written Forecast, Current Conditions, 24-Hour Forecast, 16-Day Forecast, Marine Forecast, Weather Alerts, Location, Astronomy)
 - **Features** — Toggle Expected Precipitation, Weather Around Me, International Weather Alerts
 - **Weather Around Me** — Distance, exploration mode, arc/corridor width, display toggles
 - **Data Management** — Clear All Cities, Reset Settings to Default
@@ -67,6 +67,9 @@ Tap any city to see its full weather report. Sections are collapsible and can be
 
 ### Today's Forecast
 Conditions icon, temperature range, precipitation alert (if >20% chance), UV warning (if ≥6), wind alert, sunrise/sunset times, daylight and sunshine duration.
+
+### Written Forecast
+U.S. places only: the National Weather Service's forecast in sentences, one paragraph for each day and night. Tap **Show Whole Week** for the rest of the week.
 
 ### Current Conditions
 Temperature, Feels Like, Humidity, Wind (speed, direction, gusts), UV Index (daytime only), Dew Point, Pressure, Visibility, Cloud Cover, current precipitation rate (if active).

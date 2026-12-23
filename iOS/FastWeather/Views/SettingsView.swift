@@ -721,6 +721,8 @@ struct SettingsView: View {
             return "Temperature, wind, humidity, and atmospheric conditions"
         case .todaysForecast:
             return "Daily summary with high/low temperatures, sunrise/sunset, and precipitation alerts"
+        case .writtenForecast:
+            return "The National Weather Service forecast in sentences, for U.S. places"
         case .hourlyForecast:
             return "24-hour detailed forecast with customizable data fields"
         case .dailyForecast:
@@ -753,6 +755,11 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Text("• Pollutant breakdown and health guidance")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+            case .writtenForecast:
+                Text("• A paragraph for each day and night, for a week")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
