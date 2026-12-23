@@ -41,8 +41,10 @@ enum WeatherCode: Int, Codable {
     case thunderstormWithSlightHail = 96
     case thunderstormWithHeavyHail = 99
 
-    // Not WMO codes. Apple Weather names these conditions without a strength, and the nearest WMO
-    // code adds one it didn't give: its "Rain" was read out as "Moderate rain".
+    // Not WMO codes: Apple Weather's conditions, in its own words. The nearest WMO code often adds
+    // a strength Apple didn't give, so its "Rain" was read out as "Moderate rain".
+    case clear = 1000
+    case mostlyClear = 1001
     case mostlyCloudy = 1003
     case cloudy = 1004
     case drizzle = 1051
@@ -54,8 +56,13 @@ enum WeatherCode: Int, Codable {
     case snow = 1071
     case blowingSnow = 1072
     case blizzard = 1075
+    case heavySnow = 1076
     case flurries = 1077
     case sunShowers = 1080
+    case thunderstorms = 1095
+    case isolatedThunderstorms = 1096
+    case scatteredThunderstorms = 1097
+    case strongStorms = 1098
 
     var description: String {
         switch self {
@@ -87,6 +94,8 @@ enum WeatherCode: Int, Codable {
         case .thunderstorm: return "Thunderstorm"
         case .thunderstormWithSlightHail: return "Thunderstorm with slight hail"
         case .thunderstormWithHeavyHail: return "Thunderstorm with heavy hail"
+        case .clear: return "Clear"
+        case .mostlyClear: return "Mostly clear"
         case .mostlyCloudy: return "Mostly cloudy"
         case .cloudy: return "Cloudy"
         case .drizzle: return "Drizzle"
@@ -98,8 +107,13 @@ enum WeatherCode: Int, Codable {
         case .snow: return "Snow"
         case .blowingSnow: return "Blowing snow"
         case .blizzard: return "Blizzard"
+        case .heavySnow: return "Heavy snow"
         case .flurries: return "Snow flurries"
         case .sunShowers: return "Sun showers"
+        case .thunderstorms: return "Thunderstorms"
+        case .isolatedThunderstorms: return "Isolated thunderstorms"
+        case .scatteredThunderstorms: return "Scattered thunderstorms"
+        case .strongStorms: return "Strong storms"
         }
     }
 
@@ -109,7 +123,7 @@ enum WeatherCode: Int, Codable {
     var involvesPrecipitation: Bool {
         switch self {
         case .clearSky, .mainlyClear, .partlyCloudy, .overcast, .fog, .depositingRimeFog,
-             .mostlyCloudy, .cloudy:
+             .clear, .mostlyClear, .mostlyCloudy, .cloudy:
             return false
         default:
             return true
@@ -132,7 +146,7 @@ enum WeatherCode: Int, Codable {
 
     func systemImageName(isDay: Bool) -> String {
         switch self {
-        case .clearSky, .mainlyClear:
+        case .clearSky, .mainlyClear, .clear, .mostlyClear:
             return isDay ? "sun.max.fill" : "moon.stars.fill"
         case .partlyCloudy:
             return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
@@ -149,13 +163,14 @@ enum WeatherCode: Int, Codable {
         case .lightFreezingRain, .heavyFreezingRain, .freezingRain:
             return "cloud.sleet.fill"
         case .slightSnowFall, .moderateSnowFall, .heavySnowFall, .snowGrains,
-             .snow, .blowingSnow, .blizzard, .flurries:
+             .snow, .heavySnow, .blowingSnow, .blizzard, .flurries:
             return "cloud.snow.fill"
         case .slightRainShowers, .moderateRainShowers, .violentRainShowers, .sunShowers:
             return "cloud.heavyrain.fill"
         case .slightSnowShowers, .heavySnowShowers:
             return "cloud.snow.fill"
-        case .thunderstorm, .thunderstormWithSlightHail, .thunderstormWithHeavyHail:
+        case .thunderstorm, .thunderstormWithSlightHail, .thunderstormWithHeavyHail,
+             .thunderstorms, .isolatedThunderstorms, .scatteredThunderstorms, .strongStorms:
             return "cloud.bolt.rain.fill"
         }
     }
@@ -175,8 +190,8 @@ extension WeatherCode {
     @available(iOS 16.0, *)
     init?(weatherKitCondition condition: WeatherCondition) {
         switch condition {
-        case .clear:                         self = .clearSky
-        case .mostlyClear:                   self = .mainlyClear
+        case .clear:                         self = .clear
+        case .mostlyClear:                   self = .mostlyClear
         case .partlyCloudy:                  self = .partlyCloudy
         case .mostlyCloudy:                  self = .mostlyCloudy
         case .cloudy:                        self = .cloudy
@@ -192,11 +207,12 @@ extension WeatherCode {
         case .flurries, .sunFlurries:        self = .flurries
         case .snow:                          self = .snow
         case .blowingSnow:                   self = .blowingSnow
-        case .heavySnow:                     self = .heavySnowFall
+        case .heavySnow:                     self = .heavySnow
         case .blizzard:                      self = .blizzard
-        case .thunderstorms, .isolatedThunderstorms,
-             .scatteredThunderstorms, .strongStorms:
-                                             self = .thunderstorm
+        case .thunderstorms:                 self = .thunderstorms
+        case .isolatedThunderstorms:         self = .isolatedThunderstorms
+        case .scatteredThunderstorms:        self = .scatteredThunderstorms
+        case .strongStorms:                  self = .strongStorms
         default:
             // .hot, .frigid, .breezy, .windy, .haze, .smoky, .blowingDust, .hail,
             // .tropicalStorm, .hurricane, and any future cases → no WMO equivalent.
@@ -407,7 +423,8 @@ struct WeatherData: Codable {
         let sunset: [String?]?   // Optional for basic mode (not requested)
         let weatherCode: [Int?]? // Optional for basic mode (not requested)
         let precipitationSum: [Double?]? // Optional for basic mode (not requested)
-        let rainSum: [Double?]? // Amount that fell as rain (mm)
+        let rainSum: [Double?]? // Amount that fell as steady rain (mm), without showers
+        var showersSum: [Double?]? = nil // Amount that fell as showers (mm). Not in archive data.
         let snowfallSum: [Double?]? // Amount that fell as snow (cm)
         let precipitationProbabilityMax: [Int?]?
         let uvIndexMax: [Double?]?
@@ -426,6 +443,7 @@ struct WeatherData: Codable {
             case weatherCode = "weather_code"
             case precipitationSum = "precipitation_sum"
             case rainSum = "rain_sum"
+            case showersSum = "showers_sum"
             case snowfallSum = "snowfall_sum"
             case precipitationProbabilityMax = "precipitation_probability_max"
             case uvIndexMax = "uv_index_max"
@@ -443,7 +461,7 @@ struct WeatherData: Codable {
             WeatherData.DailyWeather(
                 temperature2mMax: temperature2mMax, temperature2mMin: temperature2mMin,
                 sunrise: sunrise, sunset: sunset, weatherCode: newCodes,
-                precipitationSum: precipitationSum, rainSum: rainSum, snowfallSum: snowfallSum,
+                precipitationSum: precipitationSum, rainSum: rainSum, showersSum: showersSum, snowfallSum: snowfallSum,
                 precipitationProbabilityMax: precipitationProbabilityMax, uvIndexMax: uvIndexMax,
                 daylightDuration: daylightDuration, sunshineDuration: sunshineDuration,
                 windSpeed10mMax: windSpeed10mMax, windDirectionDominant: windDirectionDominant,
@@ -455,7 +473,7 @@ struct WeatherData: Codable {
             WeatherData.DailyWeather(
                 temperature2mMax: temperature2mMax, temperature2mMin: newLows,
                 sunrise: sunrise, sunset: sunset, weatherCode: weatherCode,
-                precipitationSum: precipitationSum, rainSum: rainSum, snowfallSum: snowfallSum,
+                precipitationSum: precipitationSum, rainSum: rainSum, showersSum: showersSum, snowfallSum: snowfallSum,
                 precipitationProbabilityMax: precipitationProbabilityMax, uvIndexMax: uvIndexMax,
                 daylightDuration: daylightDuration, sunshineDuration: sunshineDuration,
                 windSpeed10mMax: windSpeed10mMax, windDirectionDominant: windDirectionDominant,

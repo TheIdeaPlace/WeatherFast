@@ -625,8 +625,8 @@ class WeatherService: ObservableObject {
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "current", value: currentParams),
             URLQueryItem(name: "daily", value: includeHourly
-                ? "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"
-                : "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum"),
+                ? "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"
+                : "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum"),
             URLQueryItem(name: "forecast_days", value: includeHourly ? "16" : "3"),
             URLQueryItem(name: "timezone", value: "auto")
         ]
@@ -710,6 +710,7 @@ class WeatherService: ObservableObject {
                     weatherCode: daily.weatherCode.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     precipitationSum: daily.precipitationSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     rainSum: daily.rainSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
+                    showersSum: daily.showersSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     snowfallSum: daily.snowfallSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     precipitationProbabilityMax: daily.precipitationProbabilityMax.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     uvIndexMax: daily.uvIndexMax.map { [$0.value(at: dateOffset)].compactMap { $0 } },
@@ -842,7 +843,7 @@ class WeatherService: ObservableObject {
             URLQueryItem(name: "latitude", value: String(city.latitude)),
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "current", value: currentParams),
-            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"),
+            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"),
             URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover"),
             URLQueryItem(name: "past_days", value: String(pastDays)),
             URLQueryItem(name: "forecast_days", value: "1"),
@@ -904,6 +905,7 @@ class WeatherService: ObservableObject {
                 weatherCode: daily.weatherCode.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 precipitationSum: daily.precipitationSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 rainSum: daily.rainSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
+                showersSum: daily.showersSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 snowfallSum: daily.snowfallSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 precipitationProbabilityMax: daily.precipitationProbabilityMax.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 uvIndexMax: daily.uvIndexMax.map { [$0.value(at: targetIndex)].compactMap { $0 } },
@@ -1107,7 +1109,7 @@ class WeatherService: ObservableObject {
             "longitude": String(longitude),
             "current": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,visibility,wind_gusts_10m,uv_index,dew_point_2m",
             "hourly": "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover",
-            "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant",
+            "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant",
             "forecast_days": "16",
             "timezone": "auto"
         ]
@@ -1487,9 +1489,9 @@ class WeatherService: ObservableObject {
     @available(iOS 16.0, *)
     private func applyWeatherKitOverlay(for city: City, dateOffset: Int, into weatherData: WeatherData) async -> WeatherData {
         let conditionsWanted = FeatureFlags.shared.weatherKitConditionsEnabled && dateOffset == 0
-        // Forecast overlay only applies to the today-anchored full fetch, which is the only path
-        // carrying the multi-day hourly/daily arrays the 24-hour and 16-day views render.
-        let forecastWanted = FeatureFlags.shared.weatherKitForecastConditionsEnabled && dateOffset == 0
+        // Matched by date and hour, so it serves a single later day as well as today's 16-day data.
+        // The light fetch has no hourly data to match by and keeps Open-Meteo's daily codes.
+        let forecastWanted = FeatureFlags.shared.weatherKitForecastConditionsEnabled && dateOffset < 10
         let snowWanted = FeatureFlags.shared.weatherKitSnowEnabled && dateOffset < 10 && weatherData.daily != nil
         guard conditionsWanted || forecastWanted || snowWanted else { return weatherData }
 
@@ -1571,6 +1573,10 @@ class WeatherService: ObservableObject {
                         result = result.withDaily(daily.withWeatherCodes(dcodes))
                         debugLog("🌤 WK daily overlay for \(city.name): \(changed) days updated")
                     }
+                    // A later day has no current condition: its stand-in is the day's own.
+                    if dateOffset > 0, let code = dcodes.first ?? nil {
+                        result = result.withCurrentWeatherCode(code)
+                    }
                 }
             }
 
@@ -1598,6 +1604,7 @@ class WeatherService: ObservableObject {
                     weatherCode: daily.weatherCode,
                     precipitationSum: daily.precipitationSum,
                     rainSum: daily.rainSum,
+                    showersSum: daily.showersSum,
                     snowfallSum: newSnowfallSum,
                     precipitationProbabilityMax: daily.precipitationProbabilityMax,
                     uvIndexMax: daily.uvIndexMax,

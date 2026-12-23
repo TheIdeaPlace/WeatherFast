@@ -182,7 +182,7 @@ Icons change between day and night for the two clearest conditions:
 
 | Condition | Day | Night |
 | :--- | :--- | :--- |
-| Clear sky / Mainly clear | ☀️ Sun | 🌙 Moon with stars |
+| Clear / Mostly clear / Clear sky / Mainly clear | ☀️ Sun | 🌙 Moon with stars |
 | Partly cloudy | 🌤 Cloud with sun | ☁️🌙 Cloud with moon |
 | Mostly cloudy / Cloudy / Overcast | ☁️ Cloud | ☁️ Cloud |
 | Fog / Depositing rime fog | Fog cloud | Fog cloud |

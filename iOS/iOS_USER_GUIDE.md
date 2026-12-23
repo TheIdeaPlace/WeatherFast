@@ -76,7 +76,7 @@ For places in the United States, read the National Weather Service's own forecas
 - **VoiceOver users:** Each day or night is one stop, and Written Forecast is a heading
 - Activate **Show Whole Week** for the rest of the week
 - It follows your temperature unit setting, and its numbers can differ a little from the rest of the page, which comes from Open-Meteo
-- Everywhere in the app, a day's low is for the night that follows it, as in the written forecast
+- In the app's other forecasts too, a day's low is for the night that follows it, as in the written forecast
 - Move it or turn it off in Settings, under Current Weather Detail View
 
 ---

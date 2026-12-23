@@ -239,8 +239,8 @@ struct DayDetailView: View {
     private var precipitationSection: some View {
         let prob = daily?.precipitationProbabilityMax?.value(at: dayIndex)
         let precipSum = daily?.precipitationSum?.value(at: dayIndex)
-        let rainSum = daily?.rainSum?.value(at: dayIndex)
-        let snowSum = daily?.snowfallSum?.value(at: dayIndex)
+        let rainSum = daily?.rain(at: dayIndex)
+        let snowSum = daily?.measurableSnow(at: dayIndex)
 
         let hasAny = (prob ?? 0) > 0 || (precipSum ?? 0) > 0 || (rainSum ?? 0) > 0 || (snowSum ?? 0) > 0
 

@@ -127,6 +127,11 @@ final class PrecipitationWordingTests: XCTestCase {
         XCTAssertNil(timing([]))
     }
 
+    func testRainAndSnowInSeparateSpells() {
+        XCTAssertEqual(timing([(1, rain, 0), (2, rain, 0), (3, rain, 0), (20, snow, 0.3), (21, snow, 0.3)]),
+                       "Rain most likely 1 AM–3 AM, then snow 8 PM–9 PM")
+    }
+
     func testTwoSpellsAndLater() {
         XCTAssertEqual(timing([(3, rain, 0), (9, rain, 0), (17, rain, 0)]),
                        "Rain most likely around 3 AM and around 9 AM and later")
@@ -135,6 +140,16 @@ final class PrecipitationWordingTests: XCTestCase {
     func testAmountsDecideWhenTheConditionIsDry() {
         XCTAssertEqual(timing([(13, 3, 0.3)]), "Snow most likely around 1 PM")
         XCTAssertEqual(timing([(13, 3, 0)]), "Rain most likely around 1 PM")
+    }
+
+    func testAnHourGivesRainAndSnowWhenThereIsEnoughOfBoth() {
+        // 0.7 cm of snow is 1 mm of the total
+        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.7).snow, 0.7)
+        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.7).rain ?? 0, 2, accuracy: 0.001)
+        XCTAssertNil(HourAmounts(precipitation: 1.2, snowfall: 0.7).rain)
+        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.07), HourAmounts(precipitation: 3, snowfall: nil))
+        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.07).rain, 3)
+        XCTAssertNil(HourAmounts(precipitation: 0, snowfall: nil).rain)
     }
 
     private func daily(rain: Double?, snow: Double?) -> WeatherData.DailyWeather {
@@ -157,6 +172,76 @@ final class PrecipitationWordingTests: XCTestCase {
         XCTAssertNil(daily(rain: 0.2, snow: 3).rainBesideSnow(at: 0))
         XCTAssertNil(both.measurableSnow(at: 1))
     }
+
+    func testShowersCountAsRain() {
+        var day = daily(rain: 1, snow: 2)
+        XCTAssertNil(day.rainBesideSnow(at: 0))
+        day.showersSum = [4]
+        XCTAssertEqual(day.rainBesideSnow(at: 0), 5)
+        XCTAssertNil(daily(rain: 0, snow: 0).rain(at: 0))
+    }
+}
+
+// MARK: - The city list's own fetch
+
+final class LightFetchTests: XCTestCase {
+    /// The quick fetch asks for hourly temperatures to work out the low, then drops them, because
+    /// an entry with hourly data counts as a full fetch.
+    @MainActor
+    func testKeepsTheNightLowAndBothAmountsButNoHourlyData() async throws {
+        let flags = FeatureFlags.shared
+        let saved = (flags.weatherKitConditionsEnabled, flags.weatherKitForecastConditionsEnabled, flags.weatherKitSnowEnabled)
+        flags.weatherKitConditionsEnabled = false
+        flags.weatherKitForecastConditionsEnabled = false
+        flags.weatherKitSnowEnabled = false
+        // Coordinates no real city uses, so only this test's request reaches the stub.
+        OpenMeteoStubProtocol.urlFilter = "latitude=12.6543"
+        URLProtocol.registerClass(OpenMeteoStubProtocol.self)
+        defer {
+            URLProtocol.unregisterClass(OpenMeteoStubProtocol.self)
+            OpenMeteoStubProtocol.urlFilter = nil
+            (flags.weatherKitConditionsEnabled, flags.weatherKitForecastConditionsEnabled, flags.weatherKitSnowEnabled) = saved
+        }
+
+        let times = ["2026-12-23", "2026-12-24"].flatMap { day in (0...23).map { day + String(format: "T%02d:00", $0) } }
+        let json: [String: Any] = [
+            "utc_offset_seconds": -21600,
+            "current": ["temperature_2m": 3.0, "weather_code": 63, "cloud_cover": 90],
+            "daily": ["temperature_2m_max": [12.0, 4.0], "temperature_2m_min": [8.0, -6.0],
+                      "precipitation_sum": [10.0, 0.0], "rain_sum": [6.0, 0.0], "showers_sum": [2.0, 0.0],
+                      "snowfall_sum": [1.4, 0.0]],
+            "hourly": ["time": times, "temperature_2m": times.map { $0 == "2026-12-24T04:00" ? -5.0 : 9.0 }]
+        ]
+        let body = String(decoding: try JSONSerialization.data(withJSONObject: json), as: UTF8.self)
+        OpenMeteoStubProtocol.script([.init(status: 200, body: body)])
+
+        let service = WeatherService()
+        let city = City(id: UUID(), name: "Madison", state: "Wisconsin", country: "United States",
+                        latitude: 12.6543, longitude: -65.4321)
+        await service.fetchWeatherForDate(for: city, dateOffset: 0, includeHourly: false)
+
+        let weather = try XCTUnwrap(service.weatherCache[WeatherCacheKey(cityId: city.id, dateOffset: 0)])
+        XCTAssertEqual(weather.daily?.temperature2mMin, [-5, -6])
+        XCTAssertNil(weather.hourly)
+        XCTAssertEqual(weather.listSnowfall, 1.4)
+        XCTAssertEqual(weather.daily?.rainBesideSnow(at: 0), 8)
+    }
+}
+
+// MARK: - The low's name
+
+final class LowNameTests: XCTestCase {
+    func testTheComingNightIsNamedWhileTheLastOneIsStillGoing() throws {
+        let json = #"{"current": {"temperature_2m": 3, "weather_code": 3, "cloud_cover": 90}, "utc_offset_seconds": -21600}"#
+        let reply = try JSONDecoder().decode(WeatherResponse.self, from: Data(json.utf8))
+        let weather = WeatherData(current: reply.current, daily: nil, hourly: nil, utcOffsetSeconds: reply.utcOffsetSeconds)
+        func name(at time: String) throws -> String {
+            weather.todaysLowName(at: try XCTUnwrap(ISO8601DateFormatter().date(from: time)))
+        }
+        XCTAssertEqual(try name(at: "2026-12-22T23:50:00-06:00"), "Low tonight")
+        XCTAssertEqual(try name(at: "2026-12-23T01:00:00-06:00"), "Low Wednesday night")
+        XCTAssertEqual(try name(at: "2026-12-23T06:00:00-06:00"), "Low tonight")
+    }
 }
 
 // MARK: - Apple Weather's words
@@ -166,7 +251,8 @@ final class AppleConditionWordsTests: XCTestCase {
     func testNoStrengthIsAdded() {
         let words: [(WeatherCondition, String)] = [
             (.rain, "Rain"), (.heavyRain, "Heavy rain"), (.mostlyCloudy, "Mostly cloudy"), (.cloudy, "Cloudy"),
-            (.snow, "Snow"), (.heavySnow, "Heavy snow fall"), (.flurries, "Snow flurries"), (.drizzle, "Drizzle"),
+            (.clear, "Clear"), (.mostlyClear, "Mostly clear"), (.scatteredThunderstorms, "Scattered thunderstorms"),
+            (.snow, "Snow"), (.heavySnow, "Heavy snow"), (.flurries, "Snow flurries"), (.drizzle, "Drizzle"),
             (.sleet, "Sleet"), (.wintryMix, "Wintry mix"), (.freezingRain, "Freezing rain")
         ]
         for (condition, text) in words {

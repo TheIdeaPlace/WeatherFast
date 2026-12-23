@@ -19,7 +19,7 @@ extension WeatherCode {
     var precipitationKind: PrecipitationKind? {
         switch self {
         case .slightSnowFall, .moderateSnowFall, .heavySnowFall, .snowGrains,
-             .slightSnowShowers, .heavySnowShowers, .snow, .blowingSnow, .flurries, .blizzard:
+             .slightSnowShowers, .heavySnowShowers, .snow, .heavySnow, .blowingSnow, .flurries, .blizzard:
             return .snow
         case .lightFreezingDrizzle, .denseFreezingDrizzle, .lightFreezingRain, .heavyFreezingRain,
              .freezingDrizzle, .freezingRain, .sleet:
@@ -55,7 +55,7 @@ enum PrecipitationTiming {
         for item in kinds where !order.contains(item.kind) { order.append(item.kind) }
 
         let name: String
-        var change = ""
+        var turn: (hour: Int, kind: WeatherCode.PrecipitationKind)?
         switch order.count {
         case 0:
             name = "Precipitation"
@@ -67,11 +67,13 @@ enum PrecipitationTiming {
                 name = "\(order[0].rawValue) and \(order[1].rawValue.lowercased())"
             } else {
                 name = order[0].rawValue
-                change = ", changing to \(order[1].rawValue.lowercased()) around \(timeLabel(starts))"
+                turn = (starts, order[1])
             }
         default:
             name = "Wintry mix"
         }
+
+        let change = turn.map { ", changing to \($0.kind.rawValue.lowercased()) around \(timeLabel($0.hour))" } ?? ""
 
         if wet.count >= 8 { return "\(name) expected throughout the day\(change)" }
 
@@ -84,13 +86,21 @@ enum PrecipitationTiming {
                 windows.append((hour, hour))
             }
         }
-        let parts = windows.prefix(2).map { window in
-            window.start == window.end
-                ? "around \(timeLabel(window.start))"
-                : "\(timeLabel(window.start))–\(timeLabel(window.end))"
+        func spans(_ windows: [(start: Int, end: Int)]) -> String {
+            let parts = windows.prefix(2).map { window in
+                window.start == window.end
+                    ? "around \(timeLabel(window.start))"
+                    : "\(timeLabel(window.start))–\(timeLabel(window.end))"
+            }
+            return parts.joined(separator: " and ") + (windows.count > 2 ? " and later" : "")
         }
-        let later = windows.count > 2 ? " and later" : ""
-        return "\(name) most likely " + parts.joined(separator: " and ") + later + change
+
+        // Rain in one spell and snow in a later one are two things to say, not one that changes.
+        if let turn, let split = windows.firstIndex(where: { $0.start == turn.hour }), split > 0 {
+            return "\(name) most likely \(spans(Array(windows[..<split]))), "
+                + "then \(turn.kind.rawValue.lowercased()) \(spans(Array(windows[split...])))"
+        }
+        return "\(name) most likely \(spans(windows))\(change)"
     }
 
     /// The hour's condition says what falls. An hour that's only likely to be wet can have a dry
@@ -105,25 +115,75 @@ enum PrecipitationTiming {
     }
 }
 
+/// The least snow (cm) that reads as 0.1 inch. Less is a trace, which isn't worth a "0.0 in of
+/// snow", and used to hide the rain that came with it.
+private let leastSnow = 0.127
+
 extension WeatherData.DailyWeather {
-    /// The day's snow (cm), or nil when it's too little to read as 0.1 inch. A trace isn't a
-    /// snow day, and used to hide the day's rain.
+    /// The day's snow (cm), or nil for none or a trace.
     func measurableSnow(at day: Int) -> Double? {
-        guard let snow = snowfallSum?.value(at: day), snow >= 0.127 else { return nil }
+        guard let snow = snowfallSum?.value(at: day), snow >= leastSnow else { return nil }
         return snow
+    }
+
+    /// The day's rain (mm), showers included, which Open-Meteo counts apart. Nil for none.
+    func rain(at day: Int) -> Double? {
+        let total = (rainSum?.value(at: day) ?? 0) + (showersSum?.value(at: day) ?? 0)
+        return total > 0 ? total : nil
     }
 
     /// The rain (mm) to give along with the snow, on a day with both. Nil under 0.05 inch.
     func rainBesideSnow(at day: Int) -> Double? {
-        guard measurableSnow(at: day) != nil, let rain = rainSum?.value(at: day), rain >= 1.27 else { return nil }
+        guard measurableSnow(at: day) != nil, let rain = rain(at: day), rain >= 1.27 else { return nil }
         return rain
+    }
+}
+
+/// An hour's rain (mm) and snow (cm), each nil when there's none worth saying.
+struct HourAmounts: Equatable {
+    let rain: Double?
+    let snow: Double?
+
+    /// `precipitation` is Open-Meteo's total in mm, which counts snow as the water in it: 0.7 cm
+    /// of snow is 1 mm.
+    init(precipitation: Double?, snowfall: Double?) {
+        let total = precipitation ?? 0
+        if let snowfall, snowfall >= leastSnow {
+            let rest = total - snowfall / 0.7
+            snow = snowfall
+            rain = rest >= 0.5 ? rest : nil
+        } else {
+            snow = nil
+            rain = total > 0 ? total : nil
+        }
+    }
+}
+
+extension WeatherData.HourlyWeather {
+    func amounts(at hour: Int) -> HourAmounts {
+        HourAmounts(precipitation: precipitation?.value(at: hour), snowfall: snowfall?.value(at: hour))
     }
 }
 
 extension WeatherData {
     /// Today's snow (cm) for the city lists, or what's falling now when there's no daily figure.
+    /// Zero for a trace.
     var listSnowfall: Double {
-        guard let daily, daily.snowfallSum?.value(at: 0) != nil else { return current.snowfall ?? 0 }
-        return daily.measurableSnow(at: 0) ?? 0
+        if let daily, daily.snowfallSum?.value(at: 0) != nil { return daily.measurableSnow(at: 0) ?? 0 }
+        guard let now = current.snowfall, now >= leastSnow else { return 0 }
+        return now
+    }
+
+    /// What to call today's low, which is the night after today. Before 6 AM "tonight" could mean
+    /// the night still going, as it does in the written forecast, so the coming one gets its day.
+    func todaysLowName(at now: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        guard calendar.component(.hour, from: now) < 6 else { return "Low tonight" }
+        let weekday = DateFormatter()
+        weekday.locale = Locale(identifier: "en_US")
+        weekday.timeZone = timeZone
+        weekday.dateFormat = "EEEE"
+        return "Low \(weekday.string(from: now)) night"
     }
 }
