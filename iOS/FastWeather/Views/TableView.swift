@@ -328,7 +328,7 @@ struct TableView: View {
                 return (showLabel ? "Snow" : "", formatSnowfall(snowfall))
             }
             guard precip > 0 else { return nil }
-            return (showLabel ? "Rain" : "", formatPrecipitation(precip))
+            return (showLabel ? weather.listPrecipitationName : "", formatPrecipitation(precip))
 
         case .precipitationProbability:
             guard let hourly = weather.hourly,

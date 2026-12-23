@@ -368,7 +368,8 @@ struct CityDetailView: View {
                     
                     // Current precipitation rate (if enabled and > 0)
                     if settingsManager.settings.showCurrentPrecipitationInCurrentConditions {
-                        let now = HourAmounts(precipitation: weather.current.precipitation, snowfall: weather.current.snowfall)
+                        let now = HourAmounts(precipitation: weather.current.precipitation, snowfall: weather.current.snowfall,
+                                              unit: settingsManager.settings.precipitationUnit)
                         if let snow = now.snow {
                             DetailRow(label: "Snowfall", value: formatSnowfall(snow))
                             Divider()
@@ -1376,7 +1377,7 @@ struct HourlyForecastCard: View {
             }
             
         case .precipitation:
-            let amounts = hourly.amounts(at: index)
+            let amounts = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit)
             if amounts.rain != nil || amounts.snow != nil {
                 return AnyView(VStack(spacing: 2) {
                     if let rain = amounts.rain { amountLabel("drop.fill", formatPrecipitation(rain)) }
@@ -1385,7 +1386,7 @@ struct HourlyForecastCard: View {
             }
             
         case .snowfall:
-            if let snow = hourly.amounts(at: index).snow {
+            if let snow = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit).snow {
                 return AnyView(HStack(spacing: 2) {
                     Image(systemName: "snowflake")
                         .font(.caption2)
@@ -1506,7 +1507,7 @@ struct HourlyForecastCard: View {
             }
             
         case .precipitation:
-            let amounts = hourly.amounts(at: index)
+            let amounts = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit)
             switch (amounts.rain, amounts.snow) {
             case let (rain?, snow?): return "\(formatPrecipitation(rain)) of rain and \(formatSnowfall(snow)) of snow"
             case let (nil, snow?): return "snowfall \(formatSnowfall(snow))"
@@ -1515,7 +1516,7 @@ struct HourlyForecastCard: View {
             }
             
         case .snowfall:
-            if let snow = hourly.amounts(at: index).snow {
+            if let snow = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit).snow {
                 return "snowfall \(formatSnowfall(snow))"
             }
             
@@ -1625,7 +1626,7 @@ struct HourlyHeadingRow: View {
                 return ("Precipitation Probability", "\(prob)%")
             }
         case .precipitation:
-            let amounts = hourly.amounts(at: index)
+            let amounts = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit)
             switch (amounts.rain, amounts.snow) {
             case let (rain?, snow?): return ("Precipitation", "\(formatPrecipitation(rain)) of rain and \(formatSnowfall(snow)) of snow")
             case let (nil, snow?): return ("Snowfall", formatSnowfall(snow))
@@ -1633,7 +1634,7 @@ struct HourlyHeadingRow: View {
             case (nil, nil): return nil
             }
         case .snowfall:
-            if let snow = hourly.amounts(at: index).snow {
+            if let snow = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit).snow {
                 return ("Snowfall", formatSnowfall(snow))
             }
         case .uvIndex:

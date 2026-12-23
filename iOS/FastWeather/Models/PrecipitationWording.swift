@@ -73,10 +73,6 @@ enum PrecipitationTiming {
             name = "Wintry mix"
         }
 
-        let change = turn.map { ", changing to \($0.kind.rawValue.lowercased()) around \(timeLabel($0.hour))" } ?? ""
-
-        if wet.count >= 8 { return "\(name) expected throughout the day\(change)" }
-
         // Contiguous windows, with a one-hour gap allowed to merge nearby showers
         var windows: [(start: Int, end: Int)] = [(first, first)]
         for hour in wet.dropFirst() {
@@ -100,6 +96,8 @@ enum PrecipitationTiming {
             return "\(name) most likely \(spans(Array(windows[..<split]))), "
                 + "then \(turn.kind.rawValue.lowercased()) \(spans(Array(windows[split...])))"
         }
+        let change = turn.map { ", changing to \($0.kind.rawValue.lowercased()) around \(timeLabel($0.hour))" } ?? ""
+        if wet.count >= 8 { return "\(name) expected throughout the day\(change)" }
         return "\(name) most likely \(spans(windows))\(change)"
     }
 
@@ -145,10 +143,10 @@ struct HourAmounts: Equatable {
     let snow: Double?
 
     /// `precipitation` is Open-Meteo's total in mm, which counts snow as the water in it: 0.7 cm
-    /// of snow is 1 mm.
-    init(precipitation: Double?, snowfall: Double?) {
+    /// of snow is 1 mm. `unit` is the one shown, since light snow can read as 0.1 cm but 0.0 inch.
+    init(precipitation: Double?, snowfall: Double?, unit: PrecipitationUnit) {
         let total = precipitation ?? 0
-        if let snowfall, snowfall >= leastSnow {
+        if let snowfall, snowfall >= (unit == .inches ? leastSnow : 0.05) {
             let rest = total - snowfall / 0.7
             snow = snowfall
             rain = rest >= 0.5 ? rest : nil
@@ -160,8 +158,8 @@ struct HourAmounts: Equatable {
 }
 
 extension WeatherData.HourlyWeather {
-    func amounts(at hour: Int) -> HourAmounts {
-        HourAmounts(precipitation: precipitation?.value(at: hour), snowfall: snowfall?.value(at: hour))
+    func amounts(at hour: Int, unit: PrecipitationUnit) -> HourAmounts {
+        HourAmounts(precipitation: precipitation?.value(at: hour), snowfall: snowfall?.value(at: hour), unit: unit)
     }
 }
 
@@ -174,12 +172,23 @@ extension WeatherData {
         return now
     }
 
+    /// What the lists call today's precipitation when there's no snow to give: "Rain" only if some
+    /// is rain, since Apple Weather can expect no snow where Open-Meteo does.
+    var listPrecipitationName: String {
+        guard let daily, daily.precipitationSum?.value(at: 0) != nil else { return "Rain" }
+        return daily.rain(at: 0) != nil ? "Rain" : "Precipitation"
+    }
+
     /// What to call today's low, which is the night after today. Before 6 AM "tonight" could mean
     /// the night still going, as it does in the written forecast, so the coming one gets its day.
     func todaysLowName(at now: Date = Date()) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         guard calendar.component(.hour, from: now) < 6 else { return "Low tonight" }
+        // Just after midnight the data can still be yesterday's, whose night is this one.
+        let today = calendar.dateComponents([.year, .month, .day], from: now)
+        let date = String(format: "%04d-%02d-%02d", today.year ?? 0, today.month ?? 0, today.day ?? 0)
+        if let sunrise = daily?.sunrise?.value(at: 0), !sunrise.hasPrefix(date) { return "Low tonight" }
         let weekday = DateFormatter()
         weekday.locale = Locale(identifier: "en_US")
         weekday.timeZone = timeZone

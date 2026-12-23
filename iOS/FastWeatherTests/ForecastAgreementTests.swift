@@ -130,6 +130,8 @@ final class PrecipitationWordingTests: XCTestCase {
     func testRainAndSnowInSeparateSpells() {
         XCTAssertEqual(timing([(1, rain, 0), (2, rain, 0), (3, rain, 0), (20, snow, 0.3), (21, snow, 0.3)]),
                        "Rain most likely 1 AM–3 AM, then snow 8 PM–9 PM")
+        XCTAssertEqual(timing(((1...4).map { ($0, rain, 0) }) + ((19...22).map { ($0, snow, 0.3) })),
+                       "Rain most likely 1 AM–4 AM, then snow 7 PM–10 PM")
     }
 
     func testTwoSpellsAndLater() {
@@ -143,13 +145,18 @@ final class PrecipitationWordingTests: XCTestCase {
     }
 
     func testAnHourGivesRainAndSnowWhenThereIsEnoughOfBoth() {
+        func hour(_ precipitation: Double, _ snowfall: Double?, _ unit: PrecipitationUnit = .inches) -> HourAmounts {
+            HourAmounts(precipitation: precipitation, snowfall: snowfall, unit: unit)
+        }
         // 0.7 cm of snow is 1 mm of the total
-        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.7).snow, 0.7)
-        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.7).rain ?? 0, 2, accuracy: 0.001)
-        XCTAssertNil(HourAmounts(precipitation: 1.2, snowfall: 0.7).rain)
-        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.07), HourAmounts(precipitation: 3, snowfall: nil))
-        XCTAssertEqual(HourAmounts(precipitation: 3, snowfall: 0.07).rain, 3)
-        XCTAssertNil(HourAmounts(precipitation: 0, snowfall: nil).rain)
+        XCTAssertEqual(hour(3, 0.7).snow, 0.7)
+        XCTAssertEqual(hour(3, 0.7).rain ?? 0, 2, accuracy: 0.001)
+        XCTAssertNil(hour(1.2, 0.7).rain)
+        // A trace leaves the rain alone, but 0.1 cm isn't a trace to someone who reads centimeters
+        XCTAssertEqual(hour(3, 0.1), hour(3, nil))
+        XCTAssertEqual(hour(3, 0.1).rain, 3)
+        XCTAssertEqual(hour(0.2, 0.1, .millimeters).snow, 0.1)
+        XCTAssertNil(hour(0, nil).rain)
     }
 
     private func daily(rain: Double?, snow: Double?) -> WeatherData.DailyWeather {
@@ -215,7 +222,7 @@ final class LightFetchTests: XCTestCase {
         let body = String(decoding: try JSONSerialization.data(withJSONObject: json), as: UTF8.self)
         OpenMeteoStubProtocol.script([.init(status: 200, body: body)])
 
-        let service = WeatherService()
+        let service = WeatherFast.WeatherService() // WeatherKit has one too
         let city = City(id: UUID(), name: "Madison", state: "Wisconsin", country: "United States",
                         latitude: 12.6543, longitude: -65.4321)
         await service.fetchWeatherForDate(for: city, dateOffset: 0, includeHourly: false)
@@ -241,6 +248,17 @@ final class LowNameTests: XCTestCase {
         XCTAssertEqual(try name(at: "2026-12-22T23:50:00-06:00"), "Low tonight")
         XCTAssertEqual(try name(at: "2026-12-23T01:00:00-06:00"), "Low Wednesday night")
         XCTAssertEqual(try name(at: "2026-12-23T06:00:00-06:00"), "Low tonight")
+    }
+
+    func testDataFromBeforeMidnightIsStillAboutThisNight() throws {
+        let json = #"""
+            {"current": {"temperature_2m": 3, "weather_code": 3, "cloud_cover": 90}, "utc_offset_seconds": -21600,
+             "daily": {"temperature_2m_max": [5], "temperature_2m_min": [1], "sunrise": ["2026-12-22T07:19"]}}
+            """#
+        let reply = try JSONDecoder().decode(WeatherResponse.self, from: Data(json.utf8))
+        let weather = WeatherData(current: reply.current, daily: reply.daily, hourly: nil, utcOffsetSeconds: reply.utcOffsetSeconds)
+        let justAfterMidnight = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-23T00:03:00-06:00"))
+        XCTAssertEqual(weather.todaysLowName(at: justAfterMidnight), "Low tonight")
     }
 }
 

@@ -706,7 +706,7 @@ struct ListRowView: View {
                     }
                 } else if precip > 0 {
                     let value = formatPrecipitation(precip)
-                    parts.append(isDetails ? "Rain: \(value)" : value)
+                    parts.append(isDetails ? "\(weather.listPrecipitationName): \(value)" : value)
                 }
                 
             case .precipitationProbability:
@@ -887,7 +887,7 @@ struct ListRowView: View {
                     }
                 } else if precip > 0 {
                     label += ", "
-                    label += isDetails ? "Rain: \(formatPrecipitation(precip))" : formatPrecipitation(precip)
+                    label += isDetails ? "\(weather.listPrecipitationName): \(formatPrecipitation(precip))" : formatPrecipitation(precip)
                 }
                 
             case .precipitationProbability:
