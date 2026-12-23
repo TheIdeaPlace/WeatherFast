@@ -30,6 +30,10 @@ on:
         description: "Marketing version override (leave blank to keep the value in the project, currently 1.5.8)."
         required: false
         type: string
+      internal_notes_file:
+        description: "Also send the build to TestFlight's internal testers, with this What to Test file, e.g. iOS/ReleaseNotes/TestFlight-1.6.3-build3-ReleaseNotes.txt. Leave blank to only upload."
+        required: false
+        type: string
 
 jobs:
   build-upload:
@@ -195,3 +199,44 @@ jobs:
           name: FastWeather-ipa
           path: ${{ runner.temp }}/export/*.ipa
           if-no-files-found: ignore
+
+  # The same step release-testflight.sh does from a Mac, for the "Internal test"
+  # group only: nothing here can reach external testers or App Review.
+  internal-testers:
+    name: Send to internal testers
+    needs: build-upload
+    if: ${{ inputs.internal_notes_file != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install what asc.py needs to sign in
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+
+      - name: Set What to Test and add the build to Internal test
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          NOTES_FILE: ${{ inputs.internal_notes_file }}
+        run: |
+          set -euo pipefail
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc-api-key.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          (umask 077; printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_PATH")
+          VERSION="$MARKETING_VERSION"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(grep -oE 'MARKETING_VERSION = [0-9.]+' iOS/FastWeather.xcodeproj/project.pbxproj | awk '{print $3}' | sort -u)"
+          fi
+          "$RUNNER_TEMP/venv/bin/python" iOS/scripts/asc.py testflight \
+            --version "$VERSION" --build "$BUILD_NUMBER" --notes-file "$NOTES_FILE" \
+            --groups "Internal test" --no-submit-external

@@ -14,6 +14,11 @@ Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
 
 ## iOS
 
-Last in internal TestFlight: 1.6.2 (3), 2026-12-10, with the bridges and beaches alert change (#169). See `iOS/ReleaseNotes/TestFlight-1.6.2-build3-internal-ReleaseNotes.txt`.
+Last released: 1.6.2.
 
-Last recorded external TestFlight: 1.6.2 (2). The bridges and beaches fix still needs external distribution and an App Store release.
+For internal TestFlight only so far, in 1.6.3:
+- Written Forecast: the National Weather Service's forecast in sentences, for U.S. places (build 3).
+- A city that can't load says why, instead of "Loading..." (build 2).
+- Forecasts come from Open-Meteo's free service, with no paid key (build 1).
+
+See `iOS/ReleaseNotes/TestFlight-1.6.3-build3-ReleaseNotes.txt`.
