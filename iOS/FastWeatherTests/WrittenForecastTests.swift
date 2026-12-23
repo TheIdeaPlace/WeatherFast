@@ -281,3 +281,68 @@ final class WrittenForecastSettingTests: XCTestCase {
         XCTAssertEqual(decoded.detailCategories.filter { $0.category == .writtenForecast }.map(\.isEnabled), [false])
     }
 }
+
+import SwiftUI
+// PROBE ONLY
+@MainActor
+final class WrittenForecastProbeTests: XCTestCase {
+    override func tearDown() { StubURLProtocol.handler = nil }
+
+    private func walk(_ o: NSObject, _ out: inout [String], depth: Int = 0) {
+        if depth > 40 { return }
+        if o.isAccessibilityElement {
+            var t: [String] = []
+            if o.accessibilityTraits.contains(.header) { t.append("HEADER") }
+            if o.accessibilityTraits.contains(.button) { t.append("BUTTON") }
+            out.append("[\(t.joined(separator: ","))] \(o.accessibilityLabel ?? "nil") | hint=\(o.accessibilityHint ?? "")")
+            return
+        }
+        if let e = o.accessibilityElements as? [NSObject], !e.isEmpty { e.forEach { walk($0, &out, depth: depth + 1) }; return }
+        let n = o.accessibilityElementCount()
+        if n != NSNotFound, n > 0 { for i in 0..<n { if let c = o.accessibilityElement(at: i) as? NSObject { walk(c, &out, depth: depth + 1) } }; return }
+        if let v = o as? UIView { v.subviews.forEach { walk($0, &out, depth: depth + 1) } }
+    }
+    private func activate(_ o: NSObject, _ label: String, depth: Int = 0) -> Bool {
+        if depth > 40 { return false }
+        if o.isAccessibilityElement { return o.accessibilityLabel == label ? o.accessibilityActivate() : false }
+        if let e = o.accessibilityElements as? [NSObject], !e.isEmpty { return e.contains { activate($0, label, depth: depth + 1) } }
+        let n = o.accessibilityElementCount()
+        if n != NSNotFound, n > 0 { return (0..<n).contains { (o.accessibilityElement(at: $0) as? NSObject).map { activate($0, label, depth: depth + 1) } ?? false } }
+        return (o as? UIView)?.subviews.contains { activate($0, label, depth: depth + 1) } ?? false
+    }
+
+    private func show(_ service: WrittenForecastService, _ city: City, _ unit: TemperatureUnit, name: String, tap: String? = nil) async {
+        let settings = SettingsManager()
+        settings.settings.temperatureUnit = unit
+        let host = UIHostingController(rootView: ScrollView { WrittenForecastSection(city: city, refreshCount: 0, service: service) }.environmentObject(settings))
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        if let tap { print("PROBE \(name) activate \(tap): \(activate(host.view, tap))"); try? await Task.sleep(nanoseconds: 2_000_000_000) }
+        var out: [String] = []
+        walk(host.view, &out)
+        print("PROBE \(name) stops=\(out.count)")
+        out.forEach { print("PROBE    \($0)") }
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        try? image.pngData()?.write(to: URL(fileURLWithPath: "/tmp/probe-\(name).png"))
+        window.isHidden = true
+    }
+
+    func testShow() async {
+        if let h = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW) ?? dlopen(nil, RTLD_NOW), let f = dlsym(h, "_AXSSetAutomationEnabled") {
+            typealias Fn = @convention(c) (Int32) -> Void
+            unsafeBitCast(f, to: Fn.self)(1); print("PROBE automation on")
+        } else { print("PROBE no automation symbol") }
+        let mke = City(name: "Milwaukee", state: "Wisconsin", country: "United States", latitude: 43.0349931, longitude: -87.922497)
+        await show(.shared, mke, .fahrenheit, name: "live-us")
+        await show(.shared, mke, .fahrenheit, name: "live-us-week", tap: "Show Whole Week")
+        await show(.shared, City(name: "Anchorage", country: "United States", latitude: 61.2181, longitude: -149.9003), .celsius, name: "live-si")
+        await show(.shared, City(name: "Lake", country: "United States", latitude: 43.2, longitude: -87.2), .fahrenheit, name: "live-water")
+        let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [StubURLProtocol.self]
+        StubURLProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        await show(WrittenForecastService(session: URLSession(configuration: c), retryDelay: 0), mke, .fahrenheit, name: "failed")
+        await show(WrittenForecastService(session: URLSession(configuration: c), retryDelay: 0), mke, .fahrenheit, name: "failed-again", tap: "Try Again")
+    }
+}
