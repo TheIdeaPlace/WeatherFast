@@ -5,7 +5,7 @@ For U.S. places, a city's details now have a Written Forecast section after Toda
 What to test
 - Open a U.S. city with VoiceOver. Written Forecast should be a heading, followed by one stop for the source, unit and update time, then one stop for each day or night.
 - Activate Show Whole Week. VoiceOver should move to the first day or night that was hidden.
-- With your city list loaded, turn on Airplane Mode and open a U.S. city you haven't opened yet. The section should say it couldn't load the written forecast. Turn Airplane Mode off and activate Try Again. VoiceOver should move to the forecast.
+- With your city list loaded, turn on Airplane Mode and open a U.S. city you haven't opened yet. The section should say it couldn't load the written forecast. Turn Airplane Mode off and activate Try Again in that section (Weather Alerts has its own). VoiceOver should move to the forecast.
 - Switch to Celsius in Settings and open the city again. The words and numbers should be in Celsius, and a temperature below zero should be spoken with "minus".
 - Open a city outside the United States. The section shouldn't be there.
 

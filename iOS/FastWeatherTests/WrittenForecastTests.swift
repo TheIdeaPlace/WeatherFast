@@ -7,7 +7,6 @@
 //  cut down to a few periods. Nothing here uses the network.
 //
 
-import SwiftUI
 import XCTest
 @testable import WeatherFast
 
@@ -41,9 +40,6 @@ private enum Reply {
          "detailedForecast": "Snow. Mostly cloudy, with a low around -6. North wind 10 to 15 km/h. Chance of precipitation is 80%. New snow accumulation of around 2,5 cm possible."}
         ]}}
         """
-
-    /// The same words, with periods that are always ahead, for the view.
-    static let ahead = us.replacingOccurrences(of: #""endTime": "2026-"#, with: #""endTime": "2096-"#)
 }
 
 private func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
@@ -126,7 +122,7 @@ final class WrittenForecastServiceTests: XCTestCase {
     private func service(_ answers: [(match: String, status: Int, cache: String?, body: String)]) -> WrittenForecastService {
         asked = []
         StubURLProtocol.handler = { [weak self] request in
-            DispatchQueue.main.sync { self?.asked.append(request) }
+            DispatchQueue.main.sync { _ = self?.asked.append(request) }
             let address = request.url!.absoluteString
             guard let answer = answers.first(where: { address.contains($0.match) }) else { throw URLError(.badURL) }
             return (HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: nil,
@@ -140,8 +136,8 @@ final class WrittenForecastServiceTests: XCTestCase {
     private var addresses: [String] { asked.map { $0.url!.absoluteString } }
 
     func testAsksForTheAreaThenItsForecastInTheUnitsWanted() async throws {
-        let service = service([("/points/", 200, nil, Reply.points), ("/forecast", 200, nil, Reply.si)])
-        let forecast = try await service.forecast(for: milwaukee, units: .si)
+        let forecasts = service([("/points/", 200, nil, Reply.points), ("/forecast", 200, nil, Reply.si)])
+        let forecast = try await forecasts.forecast(for: milwaukee, units: .si)
 
         XCTAssertEqual(addresses, ["https://api.weather.gov/points/43.035,-87.9225",
                                    "https://api.weather.gov/gridpoints/MKX/89,61/forecast?units=si"])
@@ -153,20 +149,20 @@ final class WrittenForecastServiceTests: XCTestCase {
     // Opening a city again within the reply's lifetime asks for nothing. Other units ask for the
     // text only, since the area is known.
     func testKeepsTheReplyAsLongAsItSays() async throws {
-        let service = service([("/points/", 200, nil, Reply.points),
+        let forecasts = service([("/points/", 200, nil, Reply.points),
                                ("units=si", 200, "public, max-age=3600", Reply.si),
                                ("/forecast", 200, "public, max-age=3600, s-maxage=3600", Reply.us)])
-        _ = try await service.forecast(for: milwaukee, units: .us)
-        _ = try await service.forecast(for: milwaukee, units: .us)
+        _ = try await forecasts.forecast(for: milwaukee, units: .us)
+        _ = try await forecasts.forecast(for: milwaukee, units: .us)
         XCTAssertEqual(asked.count, 2)
-        _ = try await service.forecast(for: milwaukee, units: .si)
+        _ = try await forecasts.forecast(for: milwaukee, units: .si)
         XCTAssertEqual(asked.count, 3)
     }
 
     func testAsksAgainOnceTheReplyIsOutOfDate() async throws {
-        let service = service([("/points/", 200, nil, Reply.points), ("/forecast", 200, "max-age=0", Reply.us)])
-        _ = try await service.forecast(for: milwaukee, units: .us)
-        _ = try await service.forecast(for: milwaukee, units: .us)
+        let forecasts = service([("/points/", 200, nil, Reply.points), ("/forecast", 200, "max-age=0", Reply.us)])
+        _ = try await forecasts.forecast(for: milwaukee, units: .us)
+        _ = try await forecasts.forecast(for: milwaukee, units: .us)
         XCTAssertEqual(asked.count, 3, "The area once, the forecast twice")
     }
 
@@ -187,9 +183,9 @@ final class WrittenForecastServiceTests: XCTestCase {
         for answers in [[("/points/", 200, nil, Reply.points), ("/forecast", 404, nil, Reply.notFound)],
                         [("/points/", 200, nil, Reply.pointsWithoutForecast)],
                         [("/points/", 404, nil, Reply.notFound)]] as [[(String, Int, String?, String)]] {
-            let service = service(answers.map { (match: $0.0, status: $0.1, cache: $0.2, body: $0.3) })
+            let forecasts = service(answers.map { (match: $0.0, status: $0.1, cache: $0.2, body: $0.3) })
             do {
-                _ = try await service.forecast(for: milwaukee, units: .us)
+                _ = try await forecasts.forecast(for: milwaukee, units: .us)
                 XCTFail("Expected notCovered")
             } catch {
                 XCTAssertEqual(error as? WrittenForecastService.FetchError, .notCovered)
@@ -199,9 +195,9 @@ final class WrittenForecastServiceTests: XCTestCase {
 
     // A server error is a failed load that can be tried again, never "no forecast here".
     func testServerErrorsAreTriedOnceMoreThenFail() async {
-        let service = service([("/points/", 503, nil, "")])
+        let forecasts = service([("/points/", 503, nil, "")])
         do {
-            _ = try await service.forecast(for: milwaukee, units: .us)
+            _ = try await forecasts.forecast(for: milwaukee, units: .us)
             XCTFail("Expected a failure")
         } catch {
             XCTAssertEqual(error as? WrittenForecastService.FetchError, .unavailable)
@@ -228,9 +224,9 @@ final class WrittenForecastServiceTests: XCTestCase {
     // The address of the forecast comes from the reply, so it has to stay on the service's server.
     func testRefusesAForecastAddressElsewhere() async {
         let elsewhere = Reply.points.replacingOccurrences(of: "api.weather.gov", with: "example.com")
-        let service = service([("/points/", 200, nil, elsewhere), ("/forecast", 200, nil, Reply.us)])
+        let forecasts = service([("/points/", 200, nil, elsewhere), ("/forecast", 200, nil, Reply.us)])
         do {
-            _ = try await service.forecast(for: milwaukee, units: .us)
+            _ = try await forecasts.forecast(for: milwaukee, units: .us)
             XCTFail("Expected a failure")
         } catch {
             XCTAssertEqual(asked.count, 1)

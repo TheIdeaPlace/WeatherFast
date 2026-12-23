@@ -11,19 +11,24 @@ import SwiftUI
 
 struct WrittenForecastSection: View {
     let city: City
-    /// Goes up when the person pulls to refresh, so the text is asked for again too.
+    /// Goes up when the person refreshes the page, so the text is asked for again too.
     let refreshCount: Int
     var service: WrittenForecastService = .shared
 
     @EnvironmentObject private var settingsManager: SettingsManager
+    @Environment(\.scenePhase) private var scenePhase
     @State private var phase = Phase.loading
     @State private var showsAll = false
     @State private var isRetrying = false
+    /// Goes up with Try Again, and when the app comes back to the front.
+    @State private var loadCount = 0
     @AccessibilityFocusState private var focus: Focus?
 
     private enum Phase {
         case loading, failed, notCovered
-        case loaded(WrittenForecast)
+        /// The text, the city it's for, and when it was put on screen: what's over and whether
+        /// the update was today are worked out from that.
+        case loaded(WrittenForecast, city: UUID, now: Date)
     }
 
     private enum Focus: Hashable {
@@ -36,6 +41,7 @@ struct WrittenForecastSection: View {
         let city: UUID
         let units: WrittenForecast.Units
         let refreshCount: Int
+        let loadCount: Int
     }
 
     /// Periods shown before "Show Whole Week": today and tonight, or tonight and tomorrow.
@@ -56,8 +62,9 @@ struct WrittenForecastSection: View {
                     Text("The National Weather Service has no written forecast for \(city.name).")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
-                case .loaded(let forecast):
-                    content(forecast)
+                        .accessibilityFocused($focus, equals: .source)
+                case .loaded(let forecast, _, let now):
+                    content(forecast, now: now)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,9 +77,15 @@ struct WrittenForecastSection: View {
         }
         .padding(.horizontal)
         .accessibilityElement(children: .contain)
-        .task(id: Request(city: city.id, units: units, refreshCount: refreshCount)) {
+        .task(id: Request(city: city.id, units: units, refreshCount: refreshCount, loadCount: loadCount)) {
             await load()
         }
+        // The text goes out of date while the app is away. Within the reply's lifetime this asks
+        // for nothing.
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active { loadCount += 1 }
+        }
+        .onDisappear { isRetrying = false }
     }
 
     private var failure: some View {
@@ -80,18 +93,22 @@ struct WrittenForecastSection: View {
             Text("Couldn't load the written forecast")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
+            // The button stays while it tries, so VoiceOver keeps its place.
             Button(isRetrying ? "Trying Again..." : "Try Again") {
-                Task { await retry() }
+                guard !isRetrying else { return }
+                isRetrying = true
+                loadCount += 1
             }
+            .accessibilityHint("Retries loading the written forecast")
         }
         .frame(maxWidth: .infinity, minHeight: 60)
     }
 
     @ViewBuilder
-    private func content(_ forecast: WrittenForecast) -> some View {
-        let periods = forecast.periods(at: Date())
+    private func content(_ forecast: WrittenForecast, now: Date) -> some View {
+        let periods = forecast.periods(at: now)
 
-        Text(forecast.sourceLine())
+        Text(forecast.sourceLine(now: now))
             .font(.caption)
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -122,32 +139,35 @@ struct WrittenForecastSection: View {
     }
 
     private func load() async {
-        // Text already showing in the right units stays put while newer text is fetched, so a
+        // Text already showing for this city and unit stays put while newer text is fetched, so a
         // refresh doesn't take away what someone is reading.
-        var hasText = false
-        if case .loaded(let shown) = phase, shown.units == units { hasText = true }
-        if !hasText && !isRetrying { phase = .loading }
+        var shown: WrittenForecast?
+        if case .loaded(let forecast, city.id, _) = phase, forecast.units == units { shown = forecast }
+        if shown == nil && !isRetrying { phase = .loading }
 
+        let result: Phase
         do {
-            let forecast = try await service.forecast(for: city, units: units)
-            guard !Task.isCancelled else { return }
-            phase = forecast.periods(at: Date()).isEmpty ? .failed : .loaded(forecast)
+            result = showing(try await service.forecast(for: city, units: units))
         } catch WrittenForecastService.FetchError.notCovered {
-            guard !Task.isCancelled else { return }
-            phase = .notCovered
+            result = .notCovered
         } catch {
-            // The older text says when it was updated, so it can stay.
-            guard !Task.isCancelled, !hasText else { return }
-            phase = .failed
+            // Older text says when it was updated, so what's left of it can stay.
+            result = shown.map(showing) ?? .failed
         }
+        // Cancelled means the page has gone or a newer load has started, which shows its own result.
+        guard !Task.isCancelled else { return }
+        phase = result
+        if isRetrying { finishRetry() }
     }
 
-    /// The button stays while it tries, so VoiceOver keeps its place, and the result is spoken:
-    /// the text itself when it arrives, or that it failed again.
-    private func retry() async {
-        guard !isRetrying else { return }
-        isRetrying = true
-        await load()
+    /// A forecast put on screen now, or a failure if every day in it is over.
+    private func showing(_ forecast: WrittenForecast) -> Phase {
+        let now = Date()
+        return forecast.periods(at: now).isEmpty ? .failed : .loaded(forecast, city: city.id, now: now)
+    }
+
+    /// Try Again's result is spoken: the text itself when it arrives, or that it failed again.
+    private func finishRetry() {
         isRetrying = false
         if case .failed = phase {
             UIAccessibility.post(notification: .announcement, argument: "Still couldn't load the written forecast")

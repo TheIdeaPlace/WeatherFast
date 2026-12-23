@@ -108,9 +108,9 @@ final class WrittenForecastService {
             // A remembered area that's gone has been redrawn, so look it up again.
             do { return try await forecast(at: area, units: units) } catch FetchError.notCovered {}
         }
-        let area = try await area(at: point)
-        areas.set(area, for: point)
-        return try await forecast(at: area, units: units)
+        let found = try await area(at: point)
+        areas.set(found, for: point)
+        return try await forecast(at: found, units: units)
     }
 
     /// The point to ask about: land beside a bridge or beach pinned over water, since the

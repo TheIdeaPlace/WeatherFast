@@ -26,7 +26,7 @@ struct CityDetailView: View {
     @State private var showingRemoveConfirmation = false
     @State private var removalCityName = "" // Captured at trigger time to prevent dialog flashing
     @State private var isRefreshing = false
-    /// Pull-to-refresh count, so the Written Forecast section asks again too.
+    /// How many times the page was refreshed, so the Written Forecast section asks again too.
     @State private var refreshCount = 0
     @State private var cacheMetadata: CachedWeather?
     /// Change in daylight (seconds) vs. the previous day, for the "N min more/less than
@@ -78,6 +78,7 @@ struct CityDetailView: View {
     }
     
     private func refreshWeather() async {
+        refreshCount += 1
         isRefreshing = true
         await weatherService.fetchWeatherForDate(for: city, dateOffset: dateOffset)
         isRefreshing = false
@@ -100,6 +101,7 @@ struct CityDetailView: View {
 
     /// Clears the failure marker and re-attempts a full fetch (the "Try Again" button).
     private func retry() async {
+        refreshCount += 1
         isRefreshing = true
         await weatherService.retryFetch(for: city, dateOffset: dateOffset)
         isRefreshing = false
@@ -961,7 +963,6 @@ struct CityDetailView: View {
             daylightChangeSeconds = await weatherService.fetchDaylightChangeVsPreviousDay(for: city, dateOffset: dateOffset)
         }
         .refreshable {
-            refreshCount += 1
             await refreshWeather()
         }
         .sheet(isPresented: $showingHistoricalWeather) {

@@ -14,7 +14,7 @@ Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
 
 ## iOS
 
-Last released: 1.6.2.
+Last released: 1.6.2 (store label 1.6.2.4), 2026-12-16, with the bridges and beaches alert change (#169).
 
 For internal TestFlight only so far, in 1.6.3:
 - Written Forecast: the National Weather Service's forecast in sentences, for U.S. places (build 3).
