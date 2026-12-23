@@ -66,7 +66,7 @@ Key sections:
 Tap any city to see its full weather report. Sections are collapsible and can be reordered in Settings.
 
 ### Today's Forecast
-Conditions icon, temperature range, precipitation alert (if >20% chance), UV warning (if ≥6), wind alert, sunrise/sunset times, daylight and sunshine duration.
+Conditions icon, the day's high and the coming night's low, precipitation alert (if >20% chance), UV warning (if ≥6), wind alert, sunrise/sunset times, daylight and sunshine duration.
 
 ### Written Forecast
 U.S. places only: the National Weather Service's forecast in sentences, one paragraph for each day and night. Tap **Show Whole Week** for the rest of the week.
@@ -182,14 +182,14 @@ Icons change between day and night for the two clearest conditions:
 
 | Condition | Day | Night |
 | :--- | :--- | :--- |
-| Clear sky / Mainly clear | ☀️ Sun | 🌙 Moon with stars |
+| Clear / Mostly clear / Clear sky / Mainly clear | ☀️ Sun | 🌙 Moon with stars |
 | Partly cloudy | 🌤 Cloud with sun | ☁️🌙 Cloud with moon |
-| Overcast | ☁️ Cloud | ☁️ Cloud |
+| Mostly cloudy / Cloudy / Overcast | ☁️ Cloud | ☁️ Cloud |
 | Fog / Depositing rime fog | Fog cloud | Fog cloud |
 | Drizzle (light/moderate/dense) | Drizzle cloud | Drizzle cloud |
-| Freezing drizzle / Freezing rain | Sleet cloud | Sleet cloud |
-| Slight / Moderate / Heavy rain | Rain cloud | Rain cloud |
-| Snow fall / Snow grains / Snow showers | Snow cloud | Snow cloud |
+| Freezing drizzle / Freezing rain / Sleet / Wintry mix | Sleet cloud | Sleet cloud |
+| Rain / Slight / Moderate / Heavy rain | Rain cloud | Rain cloud |
+| Snow / Snow flurries / Snow grains / Snow showers | Snow cloud | Snow cloud |
 | Rain showers (slight/moderate/violent) | Heavy rain cloud | Heavy rain cloud |
 | Thunderstorm / with hail | Lightning cloud | Lightning cloud |
 

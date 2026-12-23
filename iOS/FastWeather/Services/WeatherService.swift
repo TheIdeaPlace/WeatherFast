@@ -569,7 +569,7 @@ class WeatherService: ObservableObject {
     }
     
     // Fetch weather data for a specific date offset.
-    // includeHourly: false → skip hourly, forecast_days=3 (fast; used by list/background refresh)
+    // includeHourly: false → no hourly data kept, forecast_days=3 (fast; used by list/background refresh)
     // includeHourly: true  → full hourly + 16-day forecast on paid key, 7-day on free tier
     func fetchWeatherForDate(for city: City, dateOffset: Int, includeHourly: Bool = true) async {
         let cacheKey = WeatherCacheKey(cityId: city.id, dateOffset: dateOffset)
@@ -625,13 +625,16 @@ class WeatherService: ObservableObject {
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "current", value: currentParams),
             URLQueryItem(name: "daily", value: includeHourly
-                ? "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"
-                : "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum"),
+                ? "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"
+                : "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum"),
             URLQueryItem(name: "forecast_days", value: includeHourly ? "16" : "3"),
             URLQueryItem(name: "timezone", value: "auto")
         ]
         if includeHourly {
             queryItems.append(URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover"))
+        } else {
+            // Only to work out each night's low; it isn't kept (see below).
+            queryItems.append(URLQueryItem(name: "hourly", value: "temperature_2m"))
         }
         
         var components = URLComponents(string: baseURL)!
@@ -651,13 +654,15 @@ class WeatherService: ObservableObject {
             let data = try await apiData(for: url, timeout: includeHourly ? 30 : 15)
 
             let decoder = JSONDecoder()
-            let response = try decoder.decode(WeatherResponse.self, from: data)
+            let response = try decoder.decode(WeatherResponse.self, from: data).withNightLows()
+            // A cache entry with hourly data counts as a full fetch, so the light one keeps none.
+            let responseHourly = includeHourly ? response.hourly : nil
 
             // For dateOffset = 0 (today), use the current weather directly
             // For dateOffset > 0 (future), extract that day's data from daily/hourly arrays
             let weatherData: WeatherData
             if dateOffset == 0 {
-                weatherData = WeatherData(current: response.current, daily: response.daily, hourly: response.hourly, utcOffsetSeconds: response.utcOffsetSeconds)
+                weatherData = WeatherData(current: response.current, daily: response.daily, hourly: responseHourly, utcOffsetSeconds: response.utcOffsetSeconds)
             } else {
                 // Extract the specific day's data from the arrays
                 guard let daily = response.daily,
@@ -705,6 +710,7 @@ class WeatherService: ObservableObject {
                     weatherCode: daily.weatherCode.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     precipitationSum: daily.precipitationSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     rainSum: daily.rainSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
+                    showersSum: daily.showersSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     snowfallSum: daily.snowfallSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     precipitationProbabilityMax: daily.precipitationProbabilityMax.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     uvIndexMax: daily.uvIndexMax.map { [$0.value(at: dateOffset)].compactMap { $0 } },
@@ -719,7 +725,7 @@ class WeatherService: ObservableObject {
                 // Extract hourly data for that specific day (24 hours starting at midnight of target date)
                 // Each day has 24 hourly entries, so day N starts at index N*24
                 var hourlyForDay: WeatherData.HourlyWeather? = nil
-                if let hourly = response.hourly,
+                if let hourly = responseHourly,
                    let hourlyTemp = hourly.temperature2m,
                    let hourlyTime = hourly.time {
                     let hourlyStartIdx = dateOffset * 24
@@ -837,7 +843,7 @@ class WeatherService: ObservableObject {
             URLQueryItem(name: "latitude", value: String(city.latitude)),
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "current", value: currentParams),
-            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"),
+            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"),
             URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover"),
             URLQueryItem(name: "past_days", value: String(pastDays)),
             URLQueryItem(name: "forecast_days", value: "1"),
@@ -899,6 +905,7 @@ class WeatherService: ObservableObject {
                 weatherCode: daily.weatherCode.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 precipitationSum: daily.precipitationSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 rainSum: daily.rainSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
+                showersSum: daily.showersSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 snowfallSum: daily.snowfallSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 precipitationProbabilityMax: daily.precipitationProbabilityMax.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 uvIndexMax: daily.uvIndexMax.map { [$0.value(at: targetIndex)].compactMap { $0 } },
@@ -1102,7 +1109,7 @@ class WeatherService: ObservableObject {
             "longitude": String(longitude),
             "current": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,visibility,wind_gusts_10m,uv_index,dew_point_2m",
             "hourly": "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover",
-            "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant",
+            "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant",
             "forecast_days": "16",
             "timezone": "auto"
         ]
@@ -1115,7 +1122,7 @@ class WeatherService: ObservableObject {
         }
 
         let data = try await apiData(for: url)
-        let response = try JSONDecoder().decode(WeatherResponse.self, from: data)
+        let response = try JSONDecoder().decode(WeatherResponse.self, from: data).withNightLows()
         let weatherData = WeatherData(current: response.current, daily: response.daily, hourly: response.hourly, utcOffsetSeconds: response.utcOffsetSeconds)
 
         await MainActor.run {
@@ -1482,9 +1489,9 @@ class WeatherService: ObservableObject {
     @available(iOS 16.0, *)
     private func applyWeatherKitOverlay(for city: City, dateOffset: Int, into weatherData: WeatherData) async -> WeatherData {
         let conditionsWanted = FeatureFlags.shared.weatherKitConditionsEnabled && dateOffset == 0
-        // Forecast overlay only applies to the today-anchored full fetch, which is the only path
-        // carrying the multi-day hourly/daily arrays the 24-hour and 16-day views render.
-        let forecastWanted = FeatureFlags.shared.weatherKitForecastConditionsEnabled && dateOffset == 0
+        // Matched by date and hour, so it serves a single later day as well as today's 16-day data.
+        // The light fetch has no hourly data to match by and keeps Open-Meteo's daily codes.
+        let forecastWanted = FeatureFlags.shared.weatherKitForecastConditionsEnabled && dateOffset < 10
         let snowWanted = FeatureFlags.shared.weatherKitSnowEnabled && dateOffset < 10 && weatherData.daily != nil
         guard conditionsWanted || forecastWanted || snowWanted else { return weatherData }
 
@@ -1566,6 +1573,10 @@ class WeatherService: ObservableObject {
                         result = result.withDaily(daily.withWeatherCodes(dcodes))
                         debugLog("🌤 WK daily overlay for \(city.name): \(changed) days updated")
                     }
+                    // A later day has no current condition: its stand-in is the day's own.
+                    if dateOffset > 0, let code = dcodes.first ?? nil {
+                        result = result.withCurrentWeatherCode(code)
+                    }
                 }
             }
 
@@ -1593,6 +1604,7 @@ class WeatherService: ObservableObject {
                     weatherCode: daily.weatherCode,
                     precipitationSum: daily.precipitationSum,
                     rainSum: daily.rainSum,
+                    showersSum: daily.showersSum,
                     snowfallSum: newSnowfallSum,
                     precipitationProbabilityMax: daily.precipitationProbabilityMax,
                     uvIndexMax: daily.uvIndexMax,

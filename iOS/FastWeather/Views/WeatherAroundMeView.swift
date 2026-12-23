@@ -754,7 +754,11 @@ struct WeatherAroundMeView: View {
         }
         
         // Precipitation patterns
-        let precipDirs = regional.directions.filter { $0.condition?.lowercased().contains("rain") == true || $0.condition?.lowercased().contains("snow") == true }
+        let precipWords = ["rain", "snow", "sleet", "wintry", "blizzard", "sun showers"]
+        let precipDirs = regional.directions.filter { direction in
+            guard let condition = direction.condition?.lowercased() else { return false }
+            return precipWords.contains { condition.contains($0) }
+        }
         if !precipDirs.isEmpty {
             let dirs = precipDirs.map { $0.direction.lowercased() }.joined(separator: ", ")
             summary.append("Precipitation to the \(dirs)")

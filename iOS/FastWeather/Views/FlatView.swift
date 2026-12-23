@@ -390,13 +390,16 @@ struct FlatView: View {
             return (showLabel ? "Wind Gusts" : "", formatWindSpeed(windGusts))
             
         case .precipitation:
-            let snowfall = weather.daily?.snowfallSum?.first.flatMap { $0 } ?? weather.current.snowfall ?? 0
+            let snowfall = weather.listSnowfall
             let precip = weather.daily?.precipitationSum?.first.flatMap { $0 } ?? weather.current.precipitation ?? 0
             if snowfall > 0 {
+                if let rain = weather.daily?.rainBesideSnow(at: 0) {
+                    return (showLabel ? "Precipitation" : "", "\(formatPrecipitation(rain)) of rain and \(formatSnowfall(snowfall)) of snow")
+                }
                 return (showLabel ? "Snow" : "", formatSnowfall(snowfall))
             }
             guard precip > 0 else { return nil }
-            return (showLabel ? "Rain" : "", formatPrecipitation(precip))
+            return (showLabel ? weather.listPrecipitationName : "", formatPrecipitation(precip))
             
         case .precipitationProbability:
             guard let hourly = weather.hourly,
@@ -421,7 +424,7 @@ struct FlatView: View {
             return (showLabel ? "Showers" : "", formatPrecipitation(showers))
             
         case .snowfall:
-            let snow = weather.daily?.snowfallSum?.first.flatMap { $0 } ?? weather.current.snowfall ?? 0
+            let snow = weather.listSnowfall
             guard snow > 0 else { return nil }
             return (showLabel ? "Snow" : "", formatSnowfall(snow))
             

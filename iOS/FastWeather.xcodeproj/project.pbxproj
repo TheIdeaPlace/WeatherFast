@@ -47,6 +47,10 @@
 		A10000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000002 /* ContentView.swift */; };
 		A10000005 /* City.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000004 /* City.swift */; };
 		A10000007 /* Weather.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000006 /* Weather.swift */; };
+		7C1E0A4B9D2F4E6A8B3C5D02 /* NightLow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E0A4B9D2F4E6A8B3C5D01 /* NightLow.swift */; };
+		7C1E0A4B9D2F4E6A8B3C5D05 /* PrecipitationWording.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E0A4B9D2F4E6A8B3C5D04 /* PrecipitationWording.swift */; };
+		7C1E0A4B9D2F4E6A8B3C5D07 /* ForecastAgreementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E0A4B9D2F4E6A8B3C5D06 /* ForecastAgreementTests.swift */; };
+		7C1E0A4B9D2F4E6A8B3C5D03 /* NightLow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E0A4B9D2F4E6A8B3C5D01 /* NightLow.swift */; };
 		A10000009 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000008 /* Settings.swift */; };
 		A1000000B /* WeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000A /* WeatherService.swift */; };
 		A1000000D /* SettingsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000C /* SettingsManager.swift */; };
@@ -177,6 +181,9 @@
 		A10000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A10000004 /* City.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = City.swift; sourceTree = "<group>"; };
 		A10000006 /* Weather.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Weather.swift; sourceTree = "<group>"; };
+		7C1E0A4B9D2F4E6A8B3C5D01 /* NightLow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NightLow.swift; sourceTree = "<group>"; };
+		7C1E0A4B9D2F4E6A8B3C5D04 /* PrecipitationWording.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrecipitationWording.swift; sourceTree = "<group>"; };
+		7C1E0A4B9D2F4E6A8B3C5D06 /* ForecastAgreementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ForecastAgreementTests.swift; path = FastWeatherTests/ForecastAgreementTests.swift; sourceTree = "<group>"; };
 		A10000008 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		A1000000A /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
 		A1000000C /* SettingsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsManager.swift; sourceTree = "<group>"; };
@@ -274,6 +281,7 @@
 				A7B6A9FB3E7C71BD604A655F /* OpenMeteoAPIParameterTests.swift */,
 				47530059C868C460D4E37B5B /* WorldPlaceTests.swift */,
 				B4D1B472DD59D1CC9E0E3E78 /* WrittenForecastTests.swift */,
+				7C1E0A4B9D2F4E6A8B3C5D06 /* ForecastAgreementTests.swift */,
 			);
 			name = FastWeatherTests;
 			sourceTree = SOURCE_ROOT;
@@ -331,6 +339,8 @@
 			children = (
 				A10000004 /* City.swift */,
 				A10000006 /* Weather.swift */,
+				7C1E0A4B9D2F4E6A8B3C5D01 /* NightLow.swift */,
+				7C1E0A4B9D2F4E6A8B3C5D04 /* PrecipitationWording.swift */,
 				A1000ALERT1 /* WeatherAlert.swift */,
 				A1000HIST1 /* HistoricalWeather.swift */,
 				A10000008 /* Settings.swift */,
@@ -586,6 +596,7 @@
 			files = (
 				43C14264008A7B9868879DDA /* FastWeatherWidget.swift in Sources */,
 				B2EF94930A8E3C08A709BF76 /* WidgetWeatherFetcher.swift in Sources */,
+				7C1E0A4B9D2F4E6A8B3C5D03 /* NightLow.swift in Sources */,
 				85468083C7B9028D150DEF80 /* WidgetViews.swift in Sources */,
 				AAE791FC717973BF6D2C064A /* AppGroup.swift in Sources */,
 			);
@@ -604,6 +615,7 @@
 				B1D8458D8AB3552F7551C408 /* OpenMeteoAPIParameterTests.swift in Sources */,
 				1CAB7D1541246B4E509376EE /* WorldPlaceTests.swift in Sources */,
 				58921920DDF518987102F39E /* WrittenForecastTests.swift in Sources */,
+				7C1E0A4B9D2F4E6A8B3C5D07 /* ForecastAgreementTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -617,6 +629,8 @@
 				A1000WARMB1 /* WeatherAroundMeView.swift in Sources */,
 				A1000WARMB2 /* RegionalWeatherService.swift in Sources */,
 				A10000007 /* Weather.swift in Sources */,
+				7C1E0A4B9D2F4E6A8B3C5D02 /* NightLow.swift in Sources */,
+				7C1E0A4B9D2F4E6A8B3C5D05 /* PrecipitationWording.swift in Sources */,
 				A10000009 /* Settings.swift in Sources */,
 				A1000000B /* WeatherService.swift in Sources */,
 				A1000000D /* SettingsManager.swift in Sources */,
@@ -769,7 +783,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEFINES_MODULE = YES;
 				ENABLE_APP_SANDBOX = YES;
@@ -858,7 +872,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEFINES_MODULE = YES;
 				ENABLE_APP_SANDBOX = YES;
@@ -1030,7 +1044,7 @@
 				CODE_SIGN_ENTITLEMENTS = FastWeatherWidget/FastWeatherWidget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = P887QF74N8;
 				ENABLE_APP_SANDBOX = NO;
@@ -1060,7 +1074,7 @@
 				CODE_SIGN_ENTITLEMENTS = FastWeatherWidget/FastWeatherWidget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = P887QF74N8;
 				ENABLE_APP_SANDBOX = NO;

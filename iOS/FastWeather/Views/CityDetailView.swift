@@ -141,24 +141,16 @@ struct CityDetailView: View {
                         // Temperature range
                         if !daily.temperature2mMax.isEmpty, let maxTemp = daily.temperature2mMax.value(at: 0),
                            !daily.temperature2mMin.isEmpty, let minTemp = daily.temperature2mMin.value(at: 0) {
+                            // Not a range: the low is the night's, after the high.
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Temperature Range")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                                    .accessibilityHidden(true)
-                                HStack {
-                                    Text(formatTemperature(minTemp))
-                                        .font(.title3)
-                                    Text("to")
-                                        .foregroundColor(.secondary)
-                                        .accessibilityHidden(true)
-                                    Text(formatTemperature(maxTemp))
-                                        .font(.title3)
-                                        .fontWeight(.semibold)
-                                }
+                                Text("High \(formatTemperature(maxTemp))")
+                                    .font(.title3)
+                                    .fontWeight(.semibold)
+                                Text("\(lowName(for: weather)) \(formatTemperature(minTemp))")
+                                    .font(.title3)
                             }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("Temperature: Low \(formatTemperature(minTemp)), High \(formatTemperature(maxTemp))")
+                            .accessibilityLabel("Temperature: High \(formatTemperature(maxTemp)), \(lowName(for: weather)) \(formatTemperature(minTemp))")
                         }
                         
                         // Precipitation alert (only if significant)
@@ -172,24 +164,12 @@ struct CityDetailView: View {
                                     Text("\(precipProb)% chance of precipitation")
                                         .font(.subheadline)
                                         .fixedSize(horizontal: false, vertical: true)
-                                    // Show snow or rain amount based on which is present (if setting enabled)
-                                    if settingsManager.settings.showPrecipitationAmount {
-                                        if let snowfall = daily.snowfallSum?.value(at: 0), snowfall > 0 {
-                                            Text("\(formatSnowfall(snowfall)) of snow expected")
-                                                .font(.caption)
-                                                .foregroundColor(.secondary)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        } else if let rain = daily.rainSum?.value(at: 0), rain > 0 {
-                                            Text("\(formatPrecipitation(rain)) of rain expected")
-                                                .font(.caption)
-                                                .foregroundColor(.secondary)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        } else if let precipSum = daily.precipitationSum?.value(at: 0), precipSum > 0 {
-                                            Text("\(formatPrecipitation(precipSum)) expected")
-                                                .font(.caption)
-                                                .foregroundColor(.secondary)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        }
+                                    // Rain and snow amounts (if setting enabled)
+                                    if settingsManager.settings.showPrecipitationAmount, let amounts = expectedAmounts(daily) {
+                                        Text("\(amounts) expected")
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
                                     // Precipitation timing derived from hourly data
                                     if let timingText = precipitationTimingText(from: weather) {
@@ -206,14 +186,8 @@ struct CityDetailView: View {
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel({
                                 var label = "\(precipProb) percent chance of precipitation"
-                                if settingsManager.settings.showPrecipitationAmount {
-                                    if let snowfall = daily.snowfallSum?.value(at: 0), snowfall > 0 {
-                                        label += ", \(formatSnowfall(snowfall)) of snow expected"
-                                    } else if let rain = daily.rainSum?.value(at: 0), rain > 0 {
-                                        label += ", \(formatPrecipitation(rain)) of rain expected"
-                                    } else if let precipSum = daily.precipitationSum?.value(at: 0), precipSum > 0 {
-                                        label += ", \(formatPrecipitation(precipSum)) expected"
-                                    }
+                                if settingsManager.settings.showPrecipitationAmount, let amounts = expectedAmounts(daily) {
+                                    label += ", \(amounts) expected"
                                 }
                                 if let timingText = precipitationTimingText(from: weather) {
                                     label += ", \(timingText)"
@@ -372,7 +346,7 @@ struct CityDetailView: View {
                         if settingsManager.settings.showWindGustsInCurrentConditions,
                            let windGusts = weather.current.windGusts10m,
                            let windDir = weather.current.windDirection10m {
-                            DetailRow(label: "Wind", value: formatWind(speed: windSpeed, direction: windDir, gusts: windGusts, unit: settingsManager.settings.windSpeedUnit.rawValue, degreesToCardinal: degreesToCardinal))
+                            DetailRow(label: "Wind", value: formatWind(kmh: windSpeed, gustsKmh: windGusts, direction: windDir, unit: settingsManager.settings.windSpeedUnit))
                         } else {
                             DetailRow(label: "Wind Speed", value: formatWindSpeed(windSpeed))
                         }
@@ -394,14 +368,15 @@ struct CityDetailView: View {
                     
                     // Current precipitation rate (if enabled and > 0)
                     if settingsManager.settings.showCurrentPrecipitationInCurrentConditions {
-                        let currentSnow = weather.current.snowfall ?? 0
-                        let currentPrecip = weather.current.precipitation ?? 0
-                        if currentSnow > 0 {
-                            DetailRow(label: "Snowfall", value: formatSnowfall(currentSnow))
+                        let now = HourAmounts(precipitation: weather.current.precipitation, snowfall: weather.current.snowfall,
+                                              unit: settingsManager.settings.precipitationUnit)
+                        if let snow = now.snow {
+                            DetailRow(label: "Snowfall", value: formatSnowfall(snow))
                             Divider()
-                        } else if currentPrecip > 0 {
-                            let rain = weather.current.rain ?? 0
-                            DetailRow(label: rain > 0 ? "Rainfall" : "Precipitation", value: formatPrecipitation(currentPrecip))
+                        }
+                        if let precipitation = now.rain {
+                            let isRain = now.snow != nil || (weather.current.rain ?? 0) > 0
+                            DetailRow(label: isRain ? "Rainfall" : "Precipitation", value: formatPrecipitation(precipitation))
                             Divider()
                         }
                     }
@@ -1052,6 +1027,22 @@ struct CityDetailView: View {
         return String(format: "%.0f°%@", temp, unit)
     }
 
+    /// Today's low is the coming night's. On other days the day itself says which.
+    private func lowName(for weather: WeatherData) -> String {
+        dateOffset == 0 ? weather.todaysLowName() : "Low"
+    }
+
+    /// "0.32 in of rain", or "0.32 in of rain and 1.5 in of snow", or nil when neither is expected.
+    private func expectedAmounts(_ daily: WeatherData.DailyWeather) -> String? {
+        if let snow = daily.measurableSnow(at: 0) {
+            let snowText = "\(formatSnowfall(snow)) of snow"
+            return daily.rainBesideSnow(at: 0).map { "\(formatPrecipitation($0)) of rain and \(snowText)" } ?? snowText
+        }
+        if let rain = daily.rain(at: 0) { return "\(formatPrecipitation(rain)) of rain" }
+        if let total = daily.precipitationSum?.value(at: 0), total > 0 { return formatPrecipitation(total) }
+        return nil
+    }
+
     /// VoiceOver label for the future/past-day forecast High/Low hero (product review #3).
     private func forecastHighLowLabel(high: Double?, low: Double?) -> String {
         switch (high, low) {
@@ -1241,73 +1232,19 @@ struct CityDetailView: View {
     }
     
     private func precipitationTimingText(from weather: WeatherData) -> String? {
-        guard let hourly = weather.hourly,
-              let timeArray = hourly.time else { return nil }
+        guard let hourly = weather.hourly, let times = hourly.time else { return nil }
 
         let cityTimeZone = weather.timeZone
         var cityCalendar = Calendar.current
         cityCalendar.timeZone = cityTimeZone
 
-        let currentIndex = findCurrentHourIndex(in: timeArray)
-        let probThreshold = 40       // percent
-        let amountThreshold = 1.0    // mm — catches high-amount hours even when PoP is below threshold
-
-        // Collect indices of rainy hours remaining today (in city-local time)
-        var rainyIndices: [Int] = []
-        for i in currentIndex..<min(currentIndex + 24, timeArray.count) {
-            guard let timeStr = timeArray[i],
-                  let hourDate = DateParser.parse(timeStr, in: cityTimeZone) else { continue }
-            guard cityCalendar.isDateInToday(hourDate) else { break }
-            let prob = (hourly.precipitationProbability.flatMap { arr in i < arr.count ? arr[i] : nil } ?? nil) ?? 0
-            let amount = (hourly.precipitation.flatMap { arr in i < arr.count ? arr[i] : nil } ?? nil) ?? 0.0
-            if prob >= probThreshold || amount >= amountThreshold {
-                rainyIndices.append(i)
-            }
+        // The hours remaining today, in the city's own time
+        let currentIndex = findCurrentHourIndex(in: times)
+        let hours = (currentIndex..<min(currentIndex + 24, times.count)).prefix { index in
+            guard let time = times[index].flatMap({ DateParser.parse($0, in: cityTimeZone) }) else { return true }
+            return cityCalendar.isDateInToday(time)
         }
-
-        guard !rainyIndices.isEmpty else { return nil }
-
-        // Determine precipitation type label for natural VoiceOver reading
-        let precipType: String
-        if let snow = weather.daily?.snowfallSum?[0], snow > 0 {
-            precipType = "Snow"
-        } else if let rain = weather.daily?.rainSum?[0], rain > 0 {
-            precipType = "Rain"
-        } else {
-            precipType = "Precipitation"
-        }
-
-        if rainyIndices.count >= 8 {
-            return "\(precipType) expected throughout the day"
-        }
-
-        // Build contiguous windows (allow 1-hour gap to merge nearby showers)
-        var windows: [(start: Int, end: Int)] = []
-        var windowStart = rainyIndices[0]
-        var windowEnd = rainyIndices[0]
-        for i in 1..<rainyIndices.count {
-            if rainyIndices[i] <= rainyIndices[i - 1] + 2 {
-                windowEnd = rainyIndices[i]
-            } else {
-                windows.append((windowStart, windowEnd))
-                windowStart = rainyIndices[i]
-                windowEnd = rainyIndices[i]
-            }
-        }
-        windows.append((windowStart, windowEnd))
-
-        func timeLabel(_ index: Int) -> String {
-            guard index < timeArray.count, let s = timeArray[index] else { return "" }
-            return FormatHelper.formatTimeCompact(s)
-        }
-
-        let parts = windows.prefix(2).map { w -> String in
-            return w.start == w.end
-                ? "around \(timeLabel(w.start))"
-                : "\(timeLabel(w.start))–\(timeLabel(w.end))"
-        }
-        let suffix = windows.count > 2 ? " and later" : ""
-        return "\(precipType) most likely " + parts.joined(separator: " and ") + suffix
+        return PrecipitationTiming.text(for: hourly, hours: Array(hours))
     }
 
     private func findCurrentHourIndex(in times: [String?]) -> Int {
@@ -1440,29 +1377,16 @@ struct HourlyForecastCard: View {
             }
             
         case .precipitation:
-            let snowfallAmt = hourly.snowfall?[index] ?? 0
-            if snowfallAmt > 0 {
-                return AnyView(HStack(spacing: 2) {
-                    Image(systemName: "snowflake")
-                        .font(.caption2)
-                        .foregroundColor(.blue)
-                    Text(formatSnowfall(snowfallAmt))
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                })
-            } else if let precip = hourly.precipitation?[index], precip > 0 {
-                return AnyView(HStack(spacing: 2) {
-                    Image(systemName: "drop.fill")
-                        .font(.caption2)
-                        .foregroundColor(.blue)
-                    Text(formatPrecipitation(precip))
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+            let amounts = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit)
+            if amounts.rain != nil || amounts.snow != nil {
+                return AnyView(VStack(spacing: 2) {
+                    if let rain = amounts.rain { amountLabel("drop.fill", formatPrecipitation(rain)) }
+                    if let snow = amounts.snow { amountLabel("snowflake", formatSnowfall(snow)) }
                 })
             }
             
         case .snowfall:
-            if let snow = hourly.snowfall?[index], snow > 0 {
+            if let snow = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit).snow {
                 return AnyView(HStack(spacing: 2) {
                     Image(systemName: "snowflake")
                         .font(.caption2)
@@ -1528,6 +1452,17 @@ struct HourlyForecastCard: View {
         return nil
     }
     
+    private func amountLabel(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: icon)
+                .font(.caption2)
+                .foregroundColor(.blue)
+            Text(text)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+        }
+    }
+
     private func createAccessibilityLabel() -> String {
         guard let time = time else { return "No data" }
         
@@ -1572,15 +1507,16 @@ struct HourlyForecastCard: View {
             }
             
         case .precipitation:
-            let snowfallAmt = hourly.snowfall?[index] ?? 0
-            if snowfallAmt > 0 {
-                return "snowfall \(formatSnowfall(snowfallAmt))"
-            } else if let precip = hourly.precipitation?[index], precip > 0 {
-                return "precipitation \(formatPrecipitation(precip))"
+            let amounts = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit)
+            switch (amounts.rain, amounts.snow) {
+            case let (rain?, snow?): return "\(formatPrecipitation(rain)) of rain and \(formatSnowfall(snow)) of snow"
+            case let (nil, snow?): return "snowfall \(formatSnowfall(snow))"
+            case let (rain?, nil): return "precipitation \(formatPrecipitation(rain))"
+            case (nil, nil): return nil
             }
             
         case .snowfall:
-            if let snow = hourly.snowfall?[index], snow > 0 {
+            if let snow = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit).snow {
                 return "snowfall \(formatSnowfall(snow))"
             }
             
@@ -1690,13 +1626,15 @@ struct HourlyHeadingRow: View {
                 return ("Precipitation Probability", "\(prob)%")
             }
         case .precipitation:
-            if let snow = hourly.snowfall?[index], snow > 0 {
-                return ("Snowfall", formatSnowfall(snow))
-            } else if let precip = hourly.precipitation?[index], precip > 0 {
-                return ("Precipitation", formatPrecipitation(precip))
+            let amounts = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit)
+            switch (amounts.rain, amounts.snow) {
+            case let (rain?, snow?): return ("Precipitation", "\(formatPrecipitation(rain)) of rain and \(formatSnowfall(snow)) of snow")
+            case let (nil, snow?): return ("Snowfall", formatSnowfall(snow))
+            case let (rain?, nil): return ("Precipitation", formatPrecipitation(rain))
+            case (nil, nil): return nil
             }
         case .snowfall:
-            if let snow = hourly.snowfall?[index], snow > 0 {
+            if let snow = hourly.amounts(at: index, unit: settingsManager.settings.precipitationUnit).snow {
                 return ("Snowfall", formatSnowfall(snow))
             }
         case .uvIndex:
@@ -1781,31 +1719,25 @@ struct DailyForecastSummaryView: View {
         return fmt.string(from: date)
     }
 
-    // Formats a list of day indices as natural English: "March 3", "March 3 and March 5",
-    // "March 3, March 5, and March 7". For 4+ items just returns the count phrase.
-    private func dateList(indices: [Int], noun: String) -> String {
-        guard !indices.isEmpty else { return "" }
+    // "Rain expected today, tomorrow, and Mar 7." Four days or more give the count instead.
+    private func sentence(_ kind: String, on indices: [Int]) -> String? {
+        guard !indices.isEmpty else { return nil }
         let shortFmt = DateFormatter()
         shortFmt.dateFormat = "MMM d"
 
-        func shortDate(_ index: Int) -> String {
-            guard let sunriseStr = daily.sunrise?.value(at: index), let date = DateParser.parse(sunriseStr) else {
-                return "day \(index + 1)"
-            }
+        let days = indices.map { index -> String in
             if index == 0 { return "today" }
             if index == 1 { return "tomorrow" }
-            return shortFmt.string(from: date)
+            guard let sunrise = daily.sunrise?.value(at: index), let date = DateParser.parse(sunrise) else {
+                return "on day \(index + 1)"
+            }
+            return "on \(shortFmt.string(from: date))"
         }
-
-        switch indices.count {
-        case 1:
-            return "\(noun) on \(shortDate(indices[0]))"
-        case 2:
-            return "\(noun) on \(shortDate(indices[0])) and \(shortDate(indices[1]))"
-        case 3:
-            return "\(noun) on \(shortDate(indices[0])), \(shortDate(indices[1])), and \(shortDate(indices[2]))"
-        default:
-            return "\(noun) on \(indices.count) days"
+        switch days.count {
+        case 1: return "\(kind) expected \(days[0])."
+        case 2: return "\(kind) expected \(days[0]) and \(days[1])."
+        case 3: return "\(kind) expected \(days[0]), \(days[1]), and \(days[2])."
+        default: return "\(kind) expected on \(days.count) days."
         }
     }
 
@@ -1855,42 +1787,23 @@ struct DailyForecastSummaryView: View {
         for i in 0..<dayCount {
             let prob = daily.precipitationProbabilityMax?.value(at: i)
             let precip = daily.precipitationSum?.value(at: i)
-            let snow = daily.snowfallSum?.value(at: i)
+            let snow = daily.measurableSnow(at: i)
 
             let isWet: Bool
             if let p = prob {
                 isWet = p >= 40
             } else {
-                isWet = (precip ?? 0) > 0.5 || (snow ?? 0) > 0.1
+                isWet = (precip ?? 0) > 0.5 || snow != nil
             }
+            guard isWet else { continue }
 
-            if isWet {
-                if (snow ?? 0) > 0.1 {
-                    snowIndices.append(i)
-                } else {
-                    rainIndices.append(i)
-                }
-            }
+            // A day with both counts for both.
+            if snow != nil { snowIndices.append(i) }
+            if snow == nil || daily.rainBesideSnow(at: i) != nil { rainIndices.append(i) }
         }
 
-        let wetCount = rainIndices.count + snowIndices.count
-
-        switch (wetCount, snowIndices.count) {
-        case (0, _):
-            return "Dry conditions expected throughout the period."
-        case (_, 0):
-            // Rain only
-            return "\(dateList(indices: rainIndices, noun: "Rain expected").capitalized)."
-        case (let w, let s) where s == w:
-            // Snow only
-            return "\(dateList(indices: snowIndices, noun: "Snow expected").capitalized)."
-        default:
-            // Mix — lead with snow dates, then mention total rain days
-            let snowPart = dateList(indices: snowIndices, noun: "snow")
-            let rainCount = rainIndices.count
-            let rainPart = rainCount == 1 ? "rain on 1 other day" : "rain on \(rainCount) other days"
-            return "Precipitation expected, with \(snowPart) and \(rainPart)."
-        }
+        let sentences = [sentence("Rain", on: rainIndices), sentence("Snow", on: snowIndices)].compactMap { $0 }
+        return sentences.isEmpty ? "Dry conditions expected throughout the period." : sentences.joined(separator: " ")
     }
 
     // Wind alert: only mention if any day exceeds 56 km/h (~35 mph)
@@ -2089,7 +2002,7 @@ struct DailyForecastRow: View {
             }
             
         case .rainSum:
-            if let rain = daily.rainSum?.value(at: index), rain > 0 {
+            if let rain = daily.rain(at: index) {
                 return AnyView(HStack(spacing: 4) {
                     Image(systemName: "drop.fill")
                         .font(.caption)
@@ -2102,7 +2015,7 @@ struct DailyForecastRow: View {
             }
             
         case .snowfallSum:
-            if let snow = daily.snowfallSum?.value(at: index), snow > 0 {
+            if let snow = daily.measurableSnow(at: index) {
                 return AnyView(HStack(spacing: 4) {
                     Image(systemName: "snowflake")
                         .font(.caption)
@@ -2115,25 +2028,24 @@ struct DailyForecastRow: View {
             }
             
         case .precipitationSum:
-            // Prefer snowfall in proper units when snow is expected; fall back to liquid total
-            if let snow = daily.snowfallSum?.value(at: index), snow > 0 {
-                return AnyView(HStack(spacing: 4) {
-                    Image(systemName: "snowflake")
-                        .font(.caption)
-                        .foregroundColor(.blue)
-                    Text(formatSnowfall(snow))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                .frame(minWidth: 50))
-            } else if let precip = daily.precipitationSum?.value(at: index), precip > 0 {
-                return AnyView(HStack(spacing: 4) {
-                    Image(systemName: "drop.fill")
-                        .font(.caption)
-                        .foregroundColor(.blue)
-                    Text(formatPrecipitation(precip))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+            // Snow in its own units, with any rain beside it; otherwise the liquid total
+            let snow = daily.measurableSnow(at: index)
+            let liquid = snow == nil ? daily.precipitationSum?.value(at: index) : daily.rainBesideSnow(at: index)
+            var amounts: [(icon: String, text: String)] = []
+            if let liquid, liquid > 0 { amounts.append(("drop.fill", formatPrecipitation(liquid))) }
+            if let snow { amounts.append(("snowflake", formatSnowfall(snow))) }
+            if !amounts.isEmpty {
+                return AnyView(HStack(spacing: 8) {
+                    ForEach(amounts, id: \.icon) { amount in
+                        HStack(spacing: 4) {
+                            Image(systemName: amount.icon)
+                                .font(.caption)
+                                .foregroundColor(.blue)
+                            Text(amount.text)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
                 }
                 .frame(minWidth: 50))
             }
@@ -2255,18 +2167,19 @@ struct DailyForecastRow: View {
             }
             
         case .rainSum:
-            if let rain = daily.rainSum?.value(at: index), rain > 0 {
+            if let rain = daily.rain(at: index) {
                 return "\(formatPrecipitation(rain)) of rain"
             }
             
         case .snowfallSum:
-            if let snow = daily.snowfallSum?.value(at: index), snow > 0 {
+            if let snow = daily.measurableSnow(at: index) {
                 return "\(formatSnowfall(snow)) of snow"
             }
             
         case .precipitationSum:
-            if let snow = daily.snowfallSum?.value(at: index), snow > 0 {
-                return "\(formatSnowfall(snow)) of snow"
+            if let snow = daily.measurableSnow(at: index) {
+                let snowText = "\(formatSnowfall(snow)) of snow"
+                return daily.rainBesideSnow(at: index).map { "\(formatPrecipitation($0)) of rain and \(snowText)" } ?? snowText
             } else if let precip = daily.precipitationSum?.value(at: index), precip > 0 {
                 return "precipitation \(formatPrecipitation(precip))"
             }
@@ -2425,7 +2338,10 @@ struct DailyHeadingBlock: View {
                 return ("Sunset", FormatHelper.formatTime(s))
             }
         case .precipitationSum:
-            if let snow = daily.snowfallSum?.value(at: index), snow > 0 {
+            if let snow = daily.measurableSnow(at: index) {
+                if let rain = daily.rainBesideSnow(at: index) {
+                    return ("Precipitation", "\(formatPrecipitation(rain)) of rain and \(formatSnowfall(snow)) of snow")
+                }
                 return ("Snowfall", formatSnowfall(snow))
             } else if let precip = daily.precipitationSum?.value(at: index), precip > 0 {
                 return ("Precipitation", formatPrecipitation(precip))
@@ -2435,11 +2351,11 @@ struct DailyHeadingBlock: View {
                 return ("Precipitation Probability", "\(prob)%")
             }
         case .rainSum:
-            if let rain = daily.rainSum?.value(at: index), rain > 0 {
+            if let rain = daily.rain(at: index) {
                 return ("Rain Total", formatPrecipitation(rain))
             }
         case .snowfallSum:
-            if let snow = daily.snowfallSum?.value(at: index), snow > 0 {
+            if let snow = daily.measurableSnow(at: index) {
                 return ("Snowfall Total", formatSnowfall(snow))
             }
         case .windSpeedMax:
