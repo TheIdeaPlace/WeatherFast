@@ -212,6 +212,23 @@ struct UserGuideView: View {
                     BulletPoint("**Same time each day** - See consistent comparisons across dates")
                 }
                 
+                // Written Forecast
+                GuideSection(
+                    icon: "text.alignleft",
+                    title: "Written Forecast",
+                    color: .indigo
+                ) {
+                    Text("For places in the United States, read the National Weather Service's own forecast in sentences: one paragraph for each day and each night, about a week ahead.")
+                        .padding(.bottom, 4)
+
+                    BulletPoint("Open a city and go to the **Written Forecast** section, after Today's Forecast")
+                    BulletPoint("It starts with the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated")
+                    BulletPoint("**VoiceOver users:** Each day or night is one stop, and Written Forecast is a heading")
+                    BulletPoint("Activate **Show Whole Week** for the rest of the week")
+                    BulletPoint("It follows your temperature unit setting, and its numbers can differ a little from the rest of the page, which comes from Open-Meteo")
+                    BulletPoint("Move it or turn it off in Settings, under Current Weather Detail View")
+                }
+
                 // Marine Forecast
                 GuideSection(
                     icon: "water.waves",

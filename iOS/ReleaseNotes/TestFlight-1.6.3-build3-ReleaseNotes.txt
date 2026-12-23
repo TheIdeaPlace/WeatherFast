@@ -1,0 +1,33 @@
+New in 1.6.3 build 3: Written Forecast
+
+For U.S. places, a city's details now have a Written Forecast section after Today's Forecast: the National Weather Service's own forecast in sentences, one paragraph for each day and each night. Show Whole Week opens the rest. It follows your Fahrenheit or Celsius setting, and you can move it or turn it off in Settings, under Current Weather Detail View.
+
+What to test
+- Open a U.S. city with VoiceOver. Written Forecast should be a heading, followed by one stop for the source, unit and update time, then one stop for each day or night.
+- Activate Show Whole Week. VoiceOver should move to the first day or night that was hidden.
+- With your city list loaded, turn on Airplane Mode and open a U.S. city you haven't opened yet. The section should say it couldn't load the written forecast. Turn Airplane Mode off and activate Try Again in that section (Weather Alerts has its own). VoiceOver should move to the forecast.
+- Switch to Celsius in Settings and open the city again. The words and numbers should be in Celsius, and a temperature below zero should be spoken with "minus".
+- Open a city outside the United States. The section shouldn't be there.
+
+Known
+- The Weather Service and the rest of the page, which uses Open-Meteo, can give slightly different numbers.
+
+
+Also new in 1.6.3, if you haven't tried build 2
+
+A change to how WeatherFast gets weather
+
+WeatherFast now gets its forecasts from Open-Meteo's public service instead of a paid one. The forecasts are the same. The app also limits how many requests it sends at once, and tries again after a short wait if the service is busy.
+
+What to test
+- Open the app with all your saved cities and check that every city shows its weather.
+- Open a city's details, including Expected Precipitation, Weather Around Me, air quality and historical weather.
+- In Browse, open a state with many cities, and a large Places of the World category such as Famous Bridges.
+- Check the Home Screen widget.
+- Please report any city or screen that says weather couldn't be loaded, or that is slower than before.
+
+Fixed in build 2
+- A city whose weather couldn't be loaded kept saying "Loading...". It now says "Unable to load weather. Pull to refresh." If the weather service's limit for your network has been reached, it says "Weather service is busy on this network. Pull to refresh later."
+
+Known
+- Weather Around Me can be slow to show cities on a slow connection.

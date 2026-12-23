@@ -45,7 +45,11 @@ To check that the signing secrets are set and shared with this repo, run
 2. **Build number**: the next unused build for version 1.5.8. Build 4 is already
    consumed (it was uploaded before Apple rejected it), so use **5** or higher.
 3. **Marketing version**: leave blank to keep `1.5.8`.
-4. Run. On success the build appears in App Store Connect (Processing for ~5–15 min),
+4. **Internal notes file**: leave blank to only upload. Give a What to Test file, such as
+   `iOS/ReleaseNotes/TestFlight-1.6.3-build3-ReleaseNotes.txt`, to also send the build to
+   TestFlight's "Internal test" group once Apple has processed it. It never goes to external
+   testers from here.
+5. Run. On success the build appears in App Store Connect (Processing for ~5–15 min),
    after which you can submit it for App Store review. The `.ipa` is also saved as a
    run artifact.
 

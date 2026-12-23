@@ -165,6 +165,15 @@ the raw REST endpoints are noted so this works even without the client.
 
 ## TestFlight (local build is OK)
 
+**From GitHub, internal testers only:** give `ios-release.yml` a What to Test file, and it
+adds the uploaded build to **Internal test** with those notes. It needs no Mac and no signing kit:
+```bash
+gh workflow run ios-release.yml -f build_number=<N> \
+    -f internal_notes_file=iOS/ReleaseNotes/TestFlight-<X.Y.Z>-build<N>-ReleaseNotes.txt
+```
+
+**From this Mac:**
+
 ```bash
 cd iOS
 scripts/release-testflight.sh --notes scripts/RELEASE_NOTES.txt
