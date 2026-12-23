@@ -569,7 +569,7 @@ class WeatherService: ObservableObject {
     }
     
     // Fetch weather data for a specific date offset.
-    // includeHourly: false → skip hourly, forecast_days=3 (fast; used by list/background refresh)
+    // includeHourly: false → no hourly data kept, forecast_days=3 (fast; used by list/background refresh)
     // includeHourly: true  → full hourly + 16-day forecast on paid key, 7-day on free tier
     func fetchWeatherForDate(for city: City, dateOffset: Int, includeHourly: Bool = true) async {
         let cacheKey = WeatherCacheKey(cityId: city.id, dateOffset: dateOffset)
@@ -632,6 +632,9 @@ class WeatherService: ObservableObject {
         ]
         if includeHourly {
             queryItems.append(URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover"))
+        } else {
+            // Only to work out each night's low; it isn't kept (see below).
+            queryItems.append(URLQueryItem(name: "hourly", value: "temperature_2m"))
         }
         
         var components = URLComponents(string: baseURL)!
@@ -651,13 +654,15 @@ class WeatherService: ObservableObject {
             let data = try await apiData(for: url, timeout: includeHourly ? 30 : 15)
 
             let decoder = JSONDecoder()
-            let response = try decoder.decode(WeatherResponse.self, from: data)
+            let response = try decoder.decode(WeatherResponse.self, from: data).withNightLows()
+            // A cache entry with hourly data counts as a full fetch, so the light one keeps none.
+            let responseHourly = includeHourly ? response.hourly : nil
 
             // For dateOffset = 0 (today), use the current weather directly
             // For dateOffset > 0 (future), extract that day's data from daily/hourly arrays
             let weatherData: WeatherData
             if dateOffset == 0 {
-                weatherData = WeatherData(current: response.current, daily: response.daily, hourly: response.hourly, utcOffsetSeconds: response.utcOffsetSeconds)
+                weatherData = WeatherData(current: response.current, daily: response.daily, hourly: responseHourly, utcOffsetSeconds: response.utcOffsetSeconds)
             } else {
                 // Extract the specific day's data from the arrays
                 guard let daily = response.daily,
@@ -719,7 +724,7 @@ class WeatherService: ObservableObject {
                 // Extract hourly data for that specific day (24 hours starting at midnight of target date)
                 // Each day has 24 hourly entries, so day N starts at index N*24
                 var hourlyForDay: WeatherData.HourlyWeather? = nil
-                if let hourly = response.hourly,
+                if let hourly = responseHourly,
                    let hourlyTemp = hourly.temperature2m,
                    let hourlyTime = hourly.time {
                     let hourlyStartIdx = dateOffset * 24
@@ -1115,7 +1120,7 @@ class WeatherService: ObservableObject {
         }
 
         let data = try await apiData(for: url)
-        let response = try JSONDecoder().decode(WeatherResponse.self, from: data)
+        let response = try JSONDecoder().decode(WeatherResponse.self, from: data).withNightLows()
         let weatherData = WeatherData(current: response.current, daily: response.daily, hourly: response.hourly, utcOffsetSeconds: response.utcOffsetSeconds)
 
         await MainActor.run {

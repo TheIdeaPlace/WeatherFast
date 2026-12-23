@@ -1,0 +1,40 @@
+New in 1.6.3 build 4: the app's own forecast agrees better with the written one
+
+- Wind in Current Conditions: it gave kilometers per hour as mph, so a 15 mph wind read as 24 mph. It's now in the unit it names.
+- Lows: a day's low is now for the night that follows, 7 PM to 8 AM, as in the written forecast. It was the coldest hour from midnight to midnight, often the night before. Today's Forecast says "High", then "Low tonight". The widget and the city list changed too.
+- Rain and snow on one day: both amounts are given, and the timing says when rain changes to snow. A little snow used to turn the whole day into snow.
+- Conditions: Apple Weather's own words, such as "Rain" and "Mostly cloudy". They were read as "Moderate rain" and "Overcast".
+
+What to test
+- Open a U.S. city. Compare Wind in Current Conditions with wind speed in the 24-Hour Forecast.
+- Compare "Low tonight" in Today's Forecast with the low under tonight's name in Written Forecast. They should be within a few degrees.
+- Open a city expecting both rain and snow today. Today's Forecast should give both amounts.
+- In the 16-Day Forecast, listen to the summary: "Rain expected today, on Dec 26, and on Dec 28."
+
+Known
+- The two forecasts come from different services, so they won't match exactly. Chances of rain differ most: the app's is for the day's likeliest hour, and the Weather Service's covers about 12 hours.
+- The low of the last day in the 16-Day Forecast is still from midnight to midnight, because the night after it isn't in the forecast yet.
+
+
+New in 1.6.3 build 3, if you haven't tried it: Written Forecast
+
+For U.S. places, a city's details now have a Written Forecast section after Today's Forecast: the National Weather Service's own forecast in sentences, one paragraph for each day and each night. Show Whole Week opens the rest. It follows your Fahrenheit or Celsius setting, and you can move it or turn it off in Settings, under Current Weather Detail View.
+
+Also new in 1.6.3, if you haven't tried build 2
+
+A change to how WeatherFast gets weather
+
+WeatherFast now gets its forecasts from Open-Meteo's public service instead of a paid one. The forecasts are the same. The app also limits how many requests it sends at once, and tries again after a short wait if the service is busy.
+
+What to test
+- Open the app with all your saved cities and check that every city shows its weather.
+- Open a city's details, including Expected Precipitation, Weather Around Me, air quality and historical weather.
+- In Browse, open a state with many cities, and a large Places of the World category such as Famous Bridges.
+- Check the Home Screen widget.
+- Please report any city or screen that says weather couldn't be loaded, or that is slower than before.
+
+Fixed in build 2
+- A city whose weather couldn't be loaded kept saying "Loading...". It now says "Unable to load weather. Pull to refresh." If the weather service's limit for your network has been reached, it says "Weather service is busy on this network. Pull to refresh later."
+
+Known
+- Weather Around Me can be slow to show cities on a slow connection.

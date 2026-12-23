@@ -156,17 +156,12 @@ func formatDuration(_ seconds: Double?) -> String {
 }
 
 // MARK: - Wind Formatting
-func formatWind(speed: Double?, direction: Int?, gusts: Double? = nil, unit: String = "mph", degreesToCardinal: (Int) -> String) -> String {
-    guard let windSpeed = speed, let windDir = direction else { return "N/A" }
-    
-    let cardinal = degreesToCardinal(windDir)
-    var text = "\(Int(windSpeed.rounded())) \(unit) \(cardinal)"
-    
-    if let gustSpeed = gusts, gustSpeed > windSpeed {
-        text += ", gusts \(Int(gustSpeed.rounded())) \(unit)"
-    }
-    
-    return text
+/// "15 mph S, gusts 25 mph". The speeds are Open-Meteo's, in km/h, and are converted here so they
+/// can't be shown under another unit's name.
+func formatWind(kmh speed: Double, gustsKmh gusts: Double, direction: Int, unit: WindSpeedUnit) -> String {
+    func text(_ kmh: Double) -> String { "\(Int(unit.convert(kmh).rounded())) \(unit.rawValue)" }
+    let wind = "\(text(speed)) \(degreesToCardinal(direction))"
+    return gusts > speed ? "\(wind), gusts \(text(gusts))" : wind
 }
 
 // MARK: - Cardinal Direction Helper

@@ -40,7 +40,23 @@ enum WeatherCode: Int, Codable {
     case thunderstorm = 95
     case thunderstormWithSlightHail = 96
     case thunderstormWithHeavyHail = 99
-    
+
+    // Not WMO codes. Apple Weather names these conditions without a strength, and the nearest WMO
+    // code adds one it didn't give: its "Rain" was read out as "Moderate rain".
+    case mostlyCloudy = 1003
+    case cloudy = 1004
+    case drizzle = 1051
+    case freezingDrizzle = 1056
+    case rain = 1061
+    case freezingRain = 1066
+    case sleet = 1067
+    case wintryMix = 1068
+    case snow = 1071
+    case blowingSnow = 1072
+    case blizzard = 1075
+    case flurries = 1077
+    case sunShowers = 1080
+
     var description: String {
         switch self {
         case .clearSky: return "Clear sky"
@@ -71,6 +87,19 @@ enum WeatherCode: Int, Codable {
         case .thunderstorm: return "Thunderstorm"
         case .thunderstormWithSlightHail: return "Thunderstorm with slight hail"
         case .thunderstormWithHeavyHail: return "Thunderstorm with heavy hail"
+        case .mostlyCloudy: return "Mostly cloudy"
+        case .cloudy: return "Cloudy"
+        case .drizzle: return "Drizzle"
+        case .freezingDrizzle: return "Freezing drizzle"
+        case .rain: return "Rain"
+        case .freezingRain: return "Freezing rain"
+        case .sleet: return "Sleet"
+        case .wintryMix: return "Wintry mix"
+        case .snow: return "Snow"
+        case .blowingSnow: return "Blowing snow"
+        case .blizzard: return "Blizzard"
+        case .flurries: return "Snow flurries"
+        case .sunShowers: return "Sun showers"
         }
     }
 
@@ -79,7 +108,8 @@ enum WeatherCode: Int, Codable {
     /// probability is never attached to a dry label like "40% Overcast".
     var involvesPrecipitation: Bool {
         switch self {
-        case .clearSky, .mainlyClear, .partlyCloudy, .overcast, .fog, .depositingRimeFog:
+        case .clearSky, .mainlyClear, .partlyCloudy, .overcast, .fog, .depositingRimeFog,
+             .mostlyCloudy, .cloudy:
             return false
         default:
             return true
@@ -106,21 +136,22 @@ enum WeatherCode: Int, Codable {
             return isDay ? "sun.max.fill" : "moon.stars.fill"
         case .partlyCloudy:
             return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
-        case .overcast:
+        case .overcast, .mostlyCloudy, .cloudy:
             return "cloud.fill"
         case .fog, .depositingRimeFog:
             return "cloud.fog.fill"
-        case .lightDrizzle, .moderateDrizzle, .denseDrizzle:
+        case .lightDrizzle, .moderateDrizzle, .denseDrizzle, .drizzle:
             return "cloud.drizzle.fill"
-        case .lightFreezingDrizzle, .denseFreezingDrizzle:
+        case .lightFreezingDrizzle, .denseFreezingDrizzle, .freezingDrizzle, .sleet, .wintryMix:
             return "cloud.sleet.fill"
-        case .slightRain, .moderateRain, .heavyRain:
+        case .slightRain, .moderateRain, .heavyRain, .rain:
             return "cloud.rain.fill"
-        case .lightFreezingRain, .heavyFreezingRain:
+        case .lightFreezingRain, .heavyFreezingRain, .freezingRain:
             return "cloud.sleet.fill"
-        case .slightSnowFall, .moderateSnowFall, .heavySnowFall, .snowGrains:
+        case .slightSnowFall, .moderateSnowFall, .heavySnowFall, .snowGrains,
+             .snow, .blowingSnow, .blizzard, .flurries:
             return "cloud.snow.fill"
-        case .slightRainShowers, .moderateRainShowers, .violentRainShowers:
+        case .slightRainShowers, .moderateRainShowers, .violentRainShowers, .sunShowers:
             return "cloud.heavyrain.fill"
         case .slightSnowShowers, .heavySnowShowers:
             return "cloud.snow.fill"
@@ -132,7 +163,8 @@ enum WeatherCode: Int, Codable {
 
 #if canImport(WeatherKit)
 extension WeatherCode {
-    /// Best-effort map from a WeatherKit `WeatherCondition` to a WMO weather code.
+    /// Best-effort map from a WeatherKit `WeatherCondition` to a weather code, in Apple's own words
+    /// where WMO's would add a strength it didn't give.
     ///
     /// Returns `nil` for conditions with no reasonable WMO equivalent (haze, blowing dust,
     /// smoke, hot, frigid, breezy, windy, hail, tropical storm, hurricane) — callers keep the
@@ -146,19 +178,22 @@ extension WeatherCode {
         case .clear:                         self = .clearSky
         case .mostlyClear:                   self = .mainlyClear
         case .partlyCloudy:                  self = .partlyCloudy
-        case .mostlyCloudy, .cloudy:         self = .overcast
+        case .mostlyCloudy:                  self = .mostlyCloudy
+        case .cloudy:                        self = .cloudy
         case .foggy:                         self = .fog
-        case .drizzle:                       self = .lightDrizzle
-        case .freezingDrizzle:               self = .lightFreezingDrizzle
-        case .rain:                          self = .moderateRain
+        case .drizzle:                       self = .drizzle
+        case .freezingDrizzle:               self = .freezingDrizzle
+        case .rain:                          self = .rain
         case .heavyRain:                     self = .heavyRain
-        case .freezingRain, .sleet:          self = .lightFreezingRain
-        case .wintryMix:                     self = .denseFreezingDrizzle
-        case .sunShowers:                    self = .slightRainShowers
-        case .flurries:                      self = .slightSnowFall
-        case .snow, .blowingSnow:            self = .moderateSnowFall
-        case .heavySnow, .blizzard:          self = .heavySnowFall
-        case .sunFlurries:                   self = .slightSnowShowers
+        case .freezingRain:                  self = .freezingRain
+        case .sleet:                         self = .sleet
+        case .wintryMix:                     self = .wintryMix
+        case .sunShowers:                    self = .sunShowers
+        case .flurries, .sunFlurries:        self = .flurries
+        case .snow:                          self = .snow
+        case .blowingSnow:                   self = .blowingSnow
+        case .heavySnow:                     self = .heavySnowFall
+        case .blizzard:                      self = .blizzard
         case .thunderstorms, .isolatedThunderstorms,
              .scatteredThunderstorms, .strongStorms:
                                              self = .thunderstorm
@@ -414,6 +449,18 @@ struct WeatherData: Codable {
                 windSpeed10mMax: windSpeed10mMax, windDirectionDominant: windDirectionDominant,
                 apparentTemperatureMax: apparentTemperatureMax, apparentTemperatureMin: apparentTemperatureMin)
         }
+
+        /// Returns a copy with each day's low replaced, preserving all other fields.
+        func withLows(_ newLows: [Double?]) -> WeatherData.DailyWeather {
+            WeatherData.DailyWeather(
+                temperature2mMax: temperature2mMax, temperature2mMin: newLows,
+                sunrise: sunrise, sunset: sunset, weatherCode: weatherCode,
+                precipitationSum: precipitationSum, rainSum: rainSum, snowfallSum: snowfallSum,
+                precipitationProbabilityMax: precipitationProbabilityMax, uvIndexMax: uvIndexMax,
+                daylightDuration: daylightDuration, sunshineDuration: sunshineDuration,
+                windSpeed10mMax: windSpeed10mMax, windDirectionDominant: windDirectionDominant,
+                apparentTemperatureMax: apparentTemperatureMax, apparentTemperatureMin: apparentTemperatureMin)
+        }
     }
 
     struct HourlyWeather: Codable {
@@ -468,6 +515,15 @@ struct WeatherResponse: Codable {
     enum CodingKeys: String, CodingKey {
         case current, daily, hourly
         case utcOffsetSeconds = "utc_offset_seconds"
+    }
+
+    /// Each day with the low of the night that follows it. For forecasts only: a past day's low
+    /// is the one on record for that date.
+    func withNightLows() -> WeatherResponse {
+        guard let daily else { return self }
+        let lows = NightLow.replacing(daily.temperature2mMin, times: hourly?.time, temperatures: hourly?.temperature2m)
+        return WeatherResponse(current: current, daily: daily.withLows(lows), hourly: hourly,
+                               utcOffsetSeconds: utcOffsetSeconds)
     }
 }
 

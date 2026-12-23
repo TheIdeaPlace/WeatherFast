@@ -226,6 +226,7 @@ struct UserGuideView: View {
                     BulletPoint("**VoiceOver users:** Each day or night is one stop, and Written Forecast is a heading")
                     BulletPoint("Activate **Show Whole Week** for the rest of the week")
                     BulletPoint("It follows your temperature unit setting, and its numbers can differ a little from the rest of the page, which comes from Open-Meteo")
+                    BulletPoint("Everywhere in the app, a day's low is for the night that follows it, as in the written forecast")
                     BulletPoint("Move it or turn it off in Settings, under Current Weather Detail View")
                 }
 
@@ -911,9 +912,9 @@ struct UserGuideView: View {
                             .frame(width: 32)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Overcast")
+                            Text("Mostly cloudy / Cloudy / Overcast")
                                 .fontWeight(.semibold)
-                            Text("VoiceOver: \"Overcast\"")
+                            Text("VoiceOver: \"Mostly cloudy\", \"Cloudy\", or \"Overcast\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -975,9 +976,9 @@ struct UserGuideView: View {
                             .frame(width: 32)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Slight / Moderate / Heavy rain")
+                            Text("Rain / Slight / Moderate / Heavy rain")
                                 .fontWeight(.semibold)
-                            Text("VoiceOver: \"Slight rain\", \"Moderate rain\", or \"Heavy rain\"")
+                            Text("VoiceOver: \"Rain\", \"Slight rain\", \"Moderate rain\", or \"Heavy rain\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -991,9 +992,9 @@ struct UserGuideView: View {
                             .frame(width: 32)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Snow fall / Snow grains / Snow showers")
+                            Text("Snow / Snow flurries / Snow grains / Snow showers")
                                 .fontWeight(.semibold)
-                            Text("VoiceOver: \"Slight snow fall\", \"Moderate snow fall\", \"Heavy snow fall\", \"Snow grains\", \"Slight snow showers\", or \"Heavy snow showers\"")
+                            Text("VoiceOver: \"Snow\", \"Snow flurries\", \"Slight snow fall\", \"Moderate snow fall\", \"Heavy snow fall\", \"Snow grains\", \"Slight snow showers\", or \"Heavy snow showers\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }

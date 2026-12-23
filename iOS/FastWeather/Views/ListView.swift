@@ -694,9 +694,12 @@ struct ListRowView: View {
                 }
                 
             case .precipitation:
-                let snowfall = weather.daily?.snowfallSum?.first.flatMap { $0 } ?? weather.current.snowfall ?? 0
+                let snowfall = weather.listSnowfall
                 let precip = weather.daily?.precipitationSum?.first.flatMap { $0 } ?? weather.current.precipitation ?? 0
                 if snowfall > 0 {
+                    if let rain = weather.daily?.rainBesideSnow(at: 0) {
+                        parts.append(isDetails ? "Rain: \(formatPrecipitation(rain))" : "\(formatPrecipitation(rain)) of rain")
+                    }
                     let value = formatSnowfall(snowfall)
                     parts.append(isDetails ? "Snow: \(value)" : value)
                 } else if precip > 0 {
@@ -870,10 +873,13 @@ struct ListRowView: View {
                 }
                 
             case .precipitation:
-                let snowfall = weather.daily?.snowfallSum?.first.flatMap { $0 } ?? weather.current.snowfall ?? 0
+                let snowfall = weather.listSnowfall
                 let precip = weather.daily?.precipitationSum?.first.flatMap { $0 } ?? weather.current.precipitation ?? 0
                 if snowfall > 0 {
                     label += ", "
+                    if let rain = weather.daily?.rainBesideSnow(at: 0) {
+                        label += isDetails ? "Rain: \(formatPrecipitation(rain)), " : "\(formatPrecipitation(rain)) of rain, "
+                    }
                     label += isDetails ? "Snow: \(formatSnowfall(snowfall))" : formatSnowfall(snowfall)
                 } else if precip > 0 {
                     label += ", "
