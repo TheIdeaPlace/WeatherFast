@@ -344,5 +344,18 @@ final class WrittenForecastProbeTests: XCTestCase {
         StubURLProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
         await show(WrittenForecastService(session: URLSession(configuration: c), retryDelay: 0), mke, .fahrenheit, name: "failed")
         await show(WrittenForecastService(session: URLSession(configuration: c), retryDelay: 0), mke, .fahrenheit, name: "failed-again", tap: "Try Again")
+        let good = service(Reply.us.replacingOccurrences(of: "\"endTime\": \"2026-", with: "\"endTime\": \"2096-"), failures: 2)
+        await show(good, mke, .fahrenheit, name: "retry-works", tap: "Try Again")
+    }
+
+    private func service(_ body: String, failures: Int) -> WrittenForecastService {
+        var left = failures
+        StubURLProtocol.handler = { r in
+            if left > 0 { left -= 1; return (HTTPURLResponse(url: r.url!, statusCode: 503, httpVersion: nil, headerFields: nil)!, Data()) }
+            let b = r.url!.absoluteString.contains("/points/") ? Reply.points : body
+            return (HTTPURLResponse(url: r.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(b.utf8))
+        }
+        let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [StubURLProtocol.self]
+        return WrittenForecastService(session: URLSession(configuration: c), retryDelay: 0)
     }
 }
