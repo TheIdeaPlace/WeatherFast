@@ -27,13 +27,18 @@ on:
         required: true
         type: string
       marketing_version:
-        description: "Marketing version override (leave blank to keep the value in the project, currently 1.5.8)."
+        description: "Marketing version override (leave blank to keep the value in the project)."
         required: false
         type: string
       internal_notes_file:
         description: "Also send the build to TestFlight's internal testers, with this What to Test file, e.g. iOS/ReleaseNotes/TestFlight-1.6.3-build3-ReleaseNotes.txt. Leave blank to only upload."
         required: false
         type: string
+      upload:
+        description: "Upload the build to App Store Connect. Turn off for a trial run: it builds, signs and validates, and sends nothing."
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   build-upload:
@@ -151,10 +156,24 @@ jobs:
           echo "API_PRIVATE_KEYS_DIR=$DIR" >> "$GITHUB_ENV"
           echo "ASC_KEY_PATH=$DIR/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
 
-      - name: Archive
+      # Read-only. The list it saves is compared after signing, below.
+      - name: Count the account's certificates
+        id: certificates
+        continue-on-error: true
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography==51.0.1
+          "$RUNNER_TEMP/venv/bin/python" iOS/scripts/asc.py certificates --save "$RUNNER_TEMP/certificates.json"
+
+      # Signing is off here on purpose, and the API key isn't passed. With
+      # automatic signing, this step had Apple issue a new development
+      # certificate on every run, until the account reached its limit. The
+      # export step does the real signing, with the imported certificate.
+      - name: Archive
         run: |
           set -euo pipefail
           xcodebuild \
@@ -163,11 +182,10 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/FastWeather.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGNING_ALLOWED=NO \
             clean archive
+          # The export reads each target's entitlements from the archive.
+          python3 iOS/scripts/release_signing.py prepare "$RUNNER_TEMP/FastWeather.xcarchive"
 
       - name: Export App Store IPA
         env:
@@ -185,10 +203,28 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           ls -lh "$RUNNER_TEMP/export/"
 
+      - name: Check the signature and entitlements
+        run: |
+          set -euo pipefail
+          IPA="$(find "$RUNNER_TEMP/export" -maxdepth 1 -name '*.ipa' | head -1)"
+          [ -n "$IPA" ] || { echo "::error::no .ipa produced"; exit 1; }
+          python3 iOS/scripts/release_signing.py verify "$IPA"
+
+      # A warning, not a failure: another app's build could add one meanwhile.
+      - name: Check that signing added no certificate
+        if: ${{ !cancelled() && steps.certificates.outcome == 'success' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" iOS/scripts/asc.py certificates --compare "$RUNNER_TEMP/certificates.json" \
+            || echo "::warning::The account's certificates changed during this run, or couldn't be read. See this step's log."
+
       - name: Validate and upload to App Store Connect
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          UPLOAD: ${{ inputs.upload }}
         run: |
           set -euo pipefail
           IPA="$(find "$RUNNER_TEMP/export" -maxdepth 1 -name '*.ipa' | head -1)"
@@ -196,6 +232,10 @@ jobs:
           echo "Validating $IPA"
           xcrun altool --validate-app -t ios -f "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          if [ "$UPLOAD" != true ]; then
+            echo "::notice::Trial run: the build was signed and validated, and nothing was uploaded."
+            exit 0
+          fi
           echo "Uploading $IPA"
           xcrun altool --upload-app -t ios -f "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
@@ -213,7 +253,7 @@ jobs:
   internal-testers:
     name: Send to internal testers
     needs: build-upload
-    if: ${{ inputs.internal_notes_file != '' }}
+    if: ${{ inputs.upload && inputs.internal_notes_file != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -226,7 +266,7 @@ jobs:
       - name: Install what asc.py needs to sign in
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography==51.0.1
 
       - name: Set What to Test and add the build to Internal test
         env:
