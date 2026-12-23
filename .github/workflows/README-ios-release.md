@@ -49,15 +49,27 @@ To check that the signing secrets are set and shared with this repo, run
    `iOS/ReleaseNotes/TestFlight-1.6.3-build3-ReleaseNotes.txt`, to also send the build to
    TestFlight's "Internal test" group once Apple has processed it. It never goes to external
    testers from here.
-5. Run. On success the build appears in App Store Connect (Processing for ~5–15 min),
+5. **Upload**: leave on for a real release. Turn it off for a trial run, which builds,
+   signs and has Apple validate the app, but sends nothing to App Store Connect or
+   TestFlight and doesn't use up the build number.
+6. Run. On success the build appears in App Store Connect (Processing for ~5–15 min),
    after which you can submit it for App Store review. The `.ipa` is also saved as a
    run artifact.
 
 ## Notes
 
-- Signing is automatic: the ASC API key lets `xcodebuild` create/download the App
-  Store provisioning profiles for both the app and the widget; the imported `.p12`
-  provides the distribution identity.
+- Only the export step signs with a real certificate: the ASC API key lets `xcodebuild`
+  create/download the App Store provisioning profiles for both the app and the widget;
+  the imported `.p12` provides the distribution identity.
+- The archive step has signing off and doesn't get the API key. With automatic signing it
+  had Apple issue a new "Apple Development: Created via API" certificate on every run, and
+  nothing ever removed them, so the account eventually reached its limit and archiving
+  failed. Don't add `-allowProvisioningUpdates` back to that step.
+- `iOS/scripts/release_signing.py` covers what an unsigned archive leaves out: it adds the
+  entitlements for the export to read, then checks that the exported app and widget kept
+  them. A new target or extension has to be added to its `ENTITLEMENTS` list.
+- The run counts the account's certificates before and after signing, and warns if one was
+  added. It never removes any.
 - The workflow sets the build/marketing number for that run only — it does **not**
   commit the change back. Bump the numbers in git separately when you want the repo
   default to move.

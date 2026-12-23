@@ -19,6 +19,9 @@ Subcommands:
   check                 read-only: sign in and look up WeatherFast
   probe                 auth check — list visible apps
   discover              app + recent builds + beta groups
+  certificates          read-only: count the account's signing certificates.
+                        --save FILE keeps the list, --compare FILE says whether
+                        any were added since
   testflight ...        wire an already-uploaded build into TestFlight:
                         set What-to-Test, assign beta groups, submit external review
 
@@ -31,6 +34,7 @@ Examples:
       --groups "Internal test,External" --submit-external
 """
 import os, sys, json, time, base64, argparse
+from collections import Counter
 from urllib import request, parse, error
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -288,6 +292,39 @@ def submit_review_submission(sub_id):
                               "attributes": {"submitted": True}}})
 
 
+def list_certificates():
+    """Every signing certificate on the account, as {id: type}. Follows pages past the first 200."""
+    found, query = {}, {"limit": 200, "fields[certificates]": "certificateType"}
+    path = "/v1/certificates"
+    while path:
+        st, j = api("GET", path, query=query)
+        if st != 200:
+            raise SystemExit(f"certificate list failed ({st}): {json.dumps(j)}")
+        found.update((c["id"], c["attributes"]["certificateType"]) for c in j["data"])
+        # The next link already carries the query.
+        path, query = (j.get("links", {}).get("next") or "").removeprefix(BASE), None
+    return found
+
+
+def cmd_certificates(args):
+    # Types and counts only: this prints into public CI logs.
+    now = list_certificates()
+    for kind, count in sorted(Counter(now.values()).items()):
+        print(f"  {kind}: {count}")
+    print(f"  total: {len(now)}")
+    if args.save:
+        with open(args.save, "w") as f:
+            json.dump(now, f)
+    if args.compare:
+        with open(args.compare) as f:
+            before = json.load(f)
+        added = Counter(kind for cid, kind in now.items() if cid not in before)
+        if added:
+            print("Added since the first count: " + ", ".join(f"{n} {kind}" for kind, n in sorted(added.items())))
+            sys.exit(1)
+        print("No certificate was added.")
+
+
 def cmd_testflight(args):
     app_id = find_app()
     print(f"App: {app_id} ({BUNDLE})")
@@ -328,6 +365,9 @@ def main():
     sub.add_parser("check", help="read-only: sign in and look up WeatherFast")
     sub.add_parser("probe")
     sub.add_parser("discover")
+    ce = sub.add_parser("certificates", help="read-only: count the account's signing certificates")
+    ce.add_argument("--save", metavar="FILE", help="keep the list, to compare with later")
+    ce.add_argument("--compare", metavar="FILE", help="exit 1 if a certificate was added since that list")
     tf = sub.add_parser("testflight", help="wire an uploaded build into TestFlight")
     tf.add_argument("--version", help="marketing version, e.g. 1.5.9")
     tf.add_argument("--build", help="build number, e.g. 4")
@@ -371,6 +411,8 @@ def main():
         print("\n== Beta groups ==")
         for name, (gid, internal) in beta_groups(app_id).items():
             print(f"  group_id={gid}  [{'INTERNAL' if internal else 'EXTERNAL'}]  \"{name}\"")
+    elif args.cmd == "certificates":
+        cmd_certificates(args)
     elif args.cmd == "testflight":
         if not args.build_id and not (args.version and args.build):
             raise SystemExit("provide --version and --build, or --build-id")

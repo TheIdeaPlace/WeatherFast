@@ -99,6 +99,7 @@ on a new Mac). Its subcommands:
 python3 scripts/asc.py check       # read-only: sign in and look up WeatherFast
 python3 scripts/asc.py probe       # auth check — list visible apps
 python3 scripts/asc.py discover    # app id, recent builds, beta group ids
+python3 scripts/asc.py certificates   # read-only: count the account's signing certificates
 python3 scripts/asc.py testflight --version 1.5.8 --build 6 \
         --notes-file scripts/RELEASE_NOTES.txt --groups "Internal test,External"
 ```
@@ -125,6 +126,7 @@ no key: the app uses the free API (issue #195).
 |--------|---------|
 | `.github/workflows/ios-release.yml` (repo root) | **App Store build** on a released-macOS runner. The only correct way to build for the App Store from this environment. |
 | `scripts/release-testflight.sh` | **Local TestFlight** pipeline. `--upload-only` = build+upload only; `--wire-only --version X --build Y` = skip build, just wire an already-uploaded build (notes + groups + beta review). **Do not use for App Store** — see the golden rule. |
+| `scripts/release_signing.py` | Used by `ios-release.yml`: signs the archive without a development certificate, and checks the exported app's signature and entitlements. |
 | `scripts/setup-release-secrets.sh` | Retired. Prints where the signing secrets come from now (`sync-secrets.py`) and sets nothing. Kept so the old Desktop launcher doesn't just fail. |
 | `scripts/ExportOptions.plist` | App Store export options (method `app-store-connect`, automatic signing, team). |
 | `scripts/RELEASE_NOTES.txt` | Working TestFlight "What to Test" text. |
