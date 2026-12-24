@@ -1249,7 +1249,7 @@ struct CityDetailView: View {
 
     private func findCurrentHourIndex(in times: [String?]) -> Int {
         let now = Date()
-        let cityTimeZone = weather.timeZone
+        let cityTimeZone = weather?.timeZone ?? .current
         for (index, timeString) in times.enumerated() {
             guard let timeString = timeString,
                   let time = DateParser.parse(timeString, in: cityTimeZone) else { continue }
