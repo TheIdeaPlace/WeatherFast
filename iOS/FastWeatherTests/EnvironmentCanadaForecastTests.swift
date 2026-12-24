@@ -93,7 +93,8 @@ final class EnvironmentCanadaPlaceTests: XCTestCase {
     func testChangedRepliesThrow() {
         let renamed = reply(place("Toronto", 43.65, -79.38), place("Markham", 43.88, -79.26))
             .replacingOccurrences(of: "textSummary", with: "summary")
-        for changed in ["", "{}", #"{"code": "InvalidParameterValue"}"#, renamed] {
+        let undated = reply(place("Toronto", 43.65, -79.38, issued: "December 23"))
+        for changed in ["", "{}", #"{"code": "InvalidParameterValue"}"#, renamed, undated] {
             XCTAssertThrowsError(try nearest(changed))
         }
     }

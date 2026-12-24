@@ -53,6 +53,7 @@ enum EnvironmentCanadaForecast {
             .map { "\(($0 * 1_000).rounded() / 1_000)" }
         var parts = URLComponents(string: "https://api.weather.gc.ca/collections/citypageweather-realtime/items")
         parts?.queryItems = [URLQueryItem(name: "f", value: "json"),
+                             URLQueryItem(name: "limit", value: "500"),
                              URLQueryItem(name: "bbox", value: box.joined(separator: ",")),
                              URLQueryItem(name: "properties", value: properties)]
         return parts?.url
@@ -64,14 +65,17 @@ enum EnvironmentCanadaForecast {
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data) else {
             throw WrittenForecastService.FetchError.unavailable
         }
-        // A few places have an entry and no forecast, but when none of several has any text, the
-        // service's replies have changed.
-        let hasText = reply.features.contains { place in
-            (place.properties.forecastGroup?.forecasts ?? []).contains { $0.textSummary?.en != nil }
-        }
-        guard hasText || reply.features.count < 2 else { throw WrittenForecastService.FetchError.unavailable }
-        let here = CLLocation(latitude: latitude, longitude: longitude)
+        // A few places have an entry and no forecast. But when none of several has any text, or no
+        // place with text can be named and dated, the service's replies have changed.
         let dates = ISO8601DateFormatter()
+        let withText = reply.features.map(\.properties).filter { place in
+            (place.forecastGroup?.forecasts ?? []).contains { $0.textSummary?.en != nil }
+        }
+        let isReadable = withText.isEmpty
+            ? reply.features.count < 2
+            : withText.contains { $0.name?.en != nil && $0.forecastGroup?.timestamp?.en.flatMap(dates.date(from:)) != nil }
+        guard isReadable else { throw WrittenForecastService.FetchError.unavailable }
+        let here = CLLocation(latitude: latitude, longitude: longitude)
         return reply.features
             .compactMap { place -> (place: Reply.Feature, kilometers: Double)? in
                 guard let at = place.geometry?.coordinates, at.count >= 2 else { return nil }

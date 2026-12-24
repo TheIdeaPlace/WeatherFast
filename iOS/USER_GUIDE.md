@@ -237,7 +237,8 @@ More shortcuts will be added in future updates.
 
 - **[Open-Meteo](https://open-meteo.com/)** (CC BY 4.0) — current conditions, hourly, daily, and historical forecast data
 - **[OpenStreetMap Nominatim](https://nominatim.org/)** — city geocoding
-- **National Weather Service** — U.S. weather alerts
+- **National Weather Service** — U.S. weather alerts and written forecasts
+- **Environment and Climate Change Canada** — written forecasts for Canada. Contains information licenced under the [Data Server End-use Licence](https://eccc-msc.github.io/open-data/licence/readme_en/) of Environment and Climate Change Canada.
 
 No API key required. No account required. No data tracking.
 

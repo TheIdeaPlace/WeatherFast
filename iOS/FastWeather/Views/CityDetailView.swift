@@ -536,7 +536,7 @@ struct CityDetailView: View {
         case .writtenForecast:
             // The text starts from now, so it belongs to today's page only.
             if dateOffset == 0 && WrittenForecastService.covers(city) {
-                WrittenForecastSection(city: city, timeZone: weather?.timeZone ?? .current, refreshCount: refreshCount)
+                WrittenForecastSection(city: city, timeZone: weather.timeZone, refreshCount: refreshCount)
             }
 
         case .airQuality:
@@ -1249,7 +1249,7 @@ struct CityDetailView: View {
 
     private func findCurrentHourIndex(in times: [String?]) -> Int {
         let now = Date()
-        let cityTimeZone = weather?.timeZone ?? .current
+        let cityTimeZone = weather.timeZone
         for (index, timeString) in times.enumerated() {
             guard let timeString = timeString,
                   let time = DateParser.parse(timeString, in: cityTimeZone) else { continue }
