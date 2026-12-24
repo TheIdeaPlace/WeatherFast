@@ -722,7 +722,7 @@ struct SettingsView: View {
         case .todaysForecast:
             return "Daily summary with high/low temperatures, sunrise/sunset, and precipitation alerts"
         case .writtenForecast:
-            return "The National Weather Service forecast in sentences, for U.S. places"
+            return "The weather service's own forecast in sentences, for places in the U.S. and Canada"
         case .hourlyForecast:
             return "24-hour detailed forecast with customizable data fields"
         case .dailyForecast:
@@ -1205,12 +1205,12 @@ struct DataSourcesView: View {
             Section(header: Text("Weather Alerts")) {
                 DataSourceRow(
                     name: "National Weather Service (NOAA)",
-                    detail: "Official severe-weather alerts for the United States.",
+                    detail: "Official severe-weather alerts and the written forecast for the United States.",
                     urlString: "https://www.weather.gov"
                 )
                 DataSourceRow(
                     name: "Environment and Climate Change Canada",
-                    detail: "Official weather warnings and alerts for Canada.",
+                    detail: "Official weather warnings and alerts, and the written forecast, for Canada. \(EnvironmentCanadaForecast.credit)",
                     urlString: "https://weather.gc.ca"
                 )
                 DataSourceRow(

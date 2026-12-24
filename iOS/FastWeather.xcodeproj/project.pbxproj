@@ -14,6 +14,7 @@
 		1B432C3769D295CC48BCAE90 /* AirQuality.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57F7AA7AF3FE872B7FC17BD5 /* AirQuality.swift */; };
 		1CAB7D1541246B4E509376EE /* WorldPlaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47530059C868C460D4E37B5B /* WorldPlaceTests.swift */; };
 		58921920DDF518987102F39E /* WrittenForecastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D1B472DD59D1CC9E0E3E78 /* WrittenForecastTests.swift */; };
+		C5E0A1D27B3F4896A0D1E2F6 /* EnvironmentCanadaForecastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E0A1D27B3F4896A0D1E2F5 /* EnvironmentCanadaForecastTests.swift */; };
 		1EA38206A8F8117706BC1BE1 /* UserGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BE8987965BEC94AF7BD11D7 /* UserGuideView.swift */; };
 		2053823E0BCEF2EC5988EE6B /* AirQualityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 775CE8ABBD916C27DDAC2F8E /* AirQualityView.swift */; };
 		DBD10B5EFE5135C6EA1E0BE5 /* WrittenForecastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BFD0F4594FCA9D0C9D439E0 /* WrittenForecastView.swift */; };
@@ -32,6 +33,7 @@
 		6F460C5A4802F9FDD2625094 /* ServicePersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 378A45EA047D556C10D957F1 /* ServicePersistenceTests.swift */; };
 		7091267C522DEA6481F187ED /* AirQualityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCDED0ABD51C18F51168639 /* AirQualityService.swift */; };
 		72852E1EDF98560AC88D96D9 /* WrittenForecastService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F90697E69C48C0630624E2 /* WrittenForecastService.swift */; };
+		C5E0A1D27B3F4896A0D1E2F4 /* EnvironmentCanadaForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E0A1D27B3F4896A0D1E2F3 /* EnvironmentCanadaForecast.swift */; };
 		712DFE4BE25CBCDDED5D6DF3 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80554E71E10D5B842963E4AF /* AppGroup.swift */; };
 		72F52E5B0180E061C5E110E8 /* places-of-the-world.json in Resources */ = {isa = PBXBuildFile; fileRef = 4F8BB77D636930ECD6F1622D /* places-of-the-world.json */; };
 		760E23D31B9BFAC65DCE36EA /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63BC18B80FA54B507B3AD22C /* Foundation.framework */; };
@@ -149,6 +151,7 @@
 		3B7B06EFA7D170A6D9BA8847 /* WeatherHelpers.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeatherHelpers.swift; sourceTree = "<group>"; };
 		47530059C868C460D4E37B5B /* WorldPlaceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorldPlaceTests.swift; path = FastWeatherTests/WorldPlaceTests.swift; sourceTree = "<group>"; };
 		B4D1B472DD59D1CC9E0E3E78 /* WrittenForecastTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WrittenForecastTests.swift; path = FastWeatherTests/WrittenForecastTests.swift; sourceTree = "<group>"; };
+		C5E0A1D27B3F4896A0D1E2F5 /* EnvironmentCanadaForecastTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EnvironmentCanadaForecastTests.swift; path = FastWeatherTests/EnvironmentCanadaForecastTests.swift; sourceTree = "<group>"; };
 		483E0E27B80541A687092179 /* RadarMapCompositor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RadarMapCompositor.swift; sourceTree = "<group>"; };
 		486EDF8DF974A3A8043714DD /* FeatureFlags.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		4941F8FD3DCE8B73C132ADF0 /* RadarStationsService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RadarStationsService.swift; sourceTree = "<group>"; };
@@ -222,6 +225,7 @@
 		AABCDEF01 /* Secrets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Secrets.swift; sourceTree = "<group>"; };
 		ABCDED0ABD51C18F51168639 /* AirQualityService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AirQualityService.swift; sourceTree = "<group>"; };
 		A2F90697E69C48C0630624E2 /* WrittenForecastService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WrittenForecastService.swift; sourceTree = "<group>"; };
+		C5E0A1D27B3F4896A0D1E2F3 /* EnvironmentCanadaForecast.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EnvironmentCanadaForecast.swift; sourceTree = "<group>"; };
 		B505151E924798A11141FE82 /* FeatureFlags.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		B699D1FB1978239023A80D49 /* PlacesOfTheWorldView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlacesOfTheWorldView.swift; sourceTree = "<group>"; };
 		BB100001A0 /* HistoricalDateParsingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HistoricalDateParsingTests.swift; path = FastWeatherTests/HistoricalDateParsingTests.swift; sourceTree = "<group>"; };
@@ -281,6 +285,7 @@
 				A7B6A9FB3E7C71BD604A655F /* OpenMeteoAPIParameterTests.swift */,
 				47530059C868C460D4E37B5B /* WorldPlaceTests.swift */,
 				B4D1B472DD59D1CC9E0E3E78 /* WrittenForecastTests.swift */,
+				C5E0A1D27B3F4896A0D1E2F5 /* EnvironmentCanadaForecastTests.swift */,
 				7C1E0A4B9D2F4E6A8B3C5D06 /* ForecastAgreementTests.swift */,
 			);
 			name = FastWeatherTests;
@@ -414,6 +419,7 @@
 				CE56BAD519A834059D39FAD4 /* AlertBrowserService.swift */,
 				ABCDED0ABD51C18F51168639 /* AirQualityService.swift */,
 				A2F90697E69C48C0630624E2 /* WrittenForecastService.swift */,
+				C5E0A1D27B3F4896A0D1E2F3 /* EnvironmentCanadaForecast.swift */,
 				55134765C18AD8834DA651D4 /* RadarLoopService.swift */,
 				EAE9174757126A0D261036F0 /* IEMRadarService.swift */,
 				4941F8FD3DCE8B73C132ADF0 /* RadarStationsService.swift */,
@@ -615,6 +621,7 @@
 				B1D8458D8AB3552F7551C408 /* OpenMeteoAPIParameterTests.swift in Sources */,
 				1CAB7D1541246B4E509376EE /* WorldPlaceTests.swift in Sources */,
 				58921920DDF518987102F39E /* WrittenForecastTests.swift in Sources */,
+				C5E0A1D27B3F4896A0D1E2F6 /* EnvironmentCanadaForecastTests.swift in Sources */,
 				7C1E0A4B9D2F4E6A8B3C5D07 /* ForecastAgreementTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -679,6 +686,7 @@
 				1B432C3769D295CC48BCAE90 /* AirQuality.swift in Sources */,
 				7091267C522DEA6481F187ED /* AirQualityService.swift in Sources */,
 				72852E1EDF98560AC88D96D9 /* WrittenForecastService.swift in Sources */,
+				C5E0A1D27B3F4896A0D1E2F4 /* EnvironmentCanadaForecast.swift in Sources */,
 				2053823E0BCEF2EC5988EE6B /* AirQualityView.swift in Sources */,
 				DBD10B5EFE5135C6EA1E0BE5 /* WrittenForecastView.swift in Sources */,
 				48D63FB9D9401016710AB740 /* RadarLoopService.swift in Sources */,
@@ -783,7 +791,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEFINES_MODULE = YES;
 				ENABLE_APP_SANDBOX = YES;
@@ -872,7 +880,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEFINES_MODULE = YES;
 				ENABLE_APP_SANDBOX = YES;
@@ -1044,7 +1052,7 @@
 				CODE_SIGN_ENTITLEMENTS = FastWeatherWidget/FastWeatherWidget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = P887QF74N8;
 				ENABLE_APP_SANDBOX = NO;
@@ -1074,7 +1082,7 @@
 				CODE_SIGN_ENTITLEMENTS = FastWeatherWidget/FastWeatherWidget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = P887QF74N8;
 				ENABLE_APP_SANDBOX = NO;

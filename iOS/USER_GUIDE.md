@@ -69,7 +69,7 @@ Tap any city to see its full weather report. Sections are collapsible and can be
 Conditions icon, the day's high and the coming night's low, precipitation alert (if >20% chance), UV warning (if ≥6), wind alert, sunrise/sunset times, daylight and sunshine duration.
 
 ### Written Forecast
-U.S. places only: the National Weather Service's forecast in sentences, one paragraph for each day and night. Tap **Show Whole Week** for the rest of the week.
+U.S. and Canadian places only: the National Weather Service's or Environment Canada's forecast in sentences, one paragraph for each day and night. Tap **Show Whole Week** for the rest of the week.
 
 ### Current Conditions
 Temperature, Feels Like, Humidity, Wind (speed, direction, gusts), UV Index (daytime only), Dew Point, Pressure, Visibility, Cloud Cover, current precipitation rate (if active).

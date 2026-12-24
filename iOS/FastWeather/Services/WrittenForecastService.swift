@@ -2,10 +2,11 @@
 //  WrittenForecastService.swift
 //  Fast Weather
 //
-//  The National Weather Service's own forecast in sentences, for a U.S. place: one
-//  paragraph for each day and each night, about seven days ahead. Free, no key.
+//  A weather service's own forecast in sentences: one paragraph for each day and each night,
+//  about a week ahead. The National Weather Service's for a U.S. place, and Environment Canada's
+//  for a Canadian one (EnvironmentCanadaForecast.swift). Free, no key.
 //
-//  Two requests: /points/<lat>,<lon> says which forecast area a place is in (kept for a
+//  The National Weather Service takes two requests: /points/<lat>,<lon> says which forecast area a place is in (kept for a
 //  day), and that area's forecast has the text (kept as long as the reply says it's good
 //  for, usually an hour). Asked for only when someone opens a city.
 //
@@ -23,20 +24,40 @@ struct WrittenForecast: Equatable {
         var temperatureName: String { self == .us ? "Fahrenheit" : "Celsius" }
     }
 
+    /// Whose words these are.
+    enum Source: Equatable {
+        case nationalWeatherService
+        /// Written for a place near the city, this far from it.
+        case environmentCanada(place: String, kilometers: Double)
+    }
+
     /// One day or night, such as "Tonight" or "Christmas Day".
     struct Period: Identifiable, Equatable {
         let id: Int
         let name: String
         let text: String
         let end: Date?
+        /// The app's own Fahrenheit version of the temperatures, for text that's only in Celsius.
+        var fahrenheit: String? = nil
+
+        /// The app's addition to the text for someone who uses these units.
+        func addition(for units: Units) -> String? { units == .us ? fahrenheit : nil }
 
         /// What VoiceOver says for the whole period, in one stop.
-        var spoken: String { "\(name). \(WrittenForecast.spoken(text))" }
+        func spoken(for units: Units) -> String {
+            ["\(name).", WrittenForecast.spoken(text), addition(for: units)].compactMap { $0 }.joined(separator: " ")
+        }
     }
 
     let periods: [Period]
     let updated: Date?
+    /// The units the text is written in.
     let units: Units
+    var source = Source.nationalWeatherService
+
+    /// Whether this is what someone who uses these units should get. Environment Canada writes in
+    /// metric only, so everyone gets that, with Fahrenheit added for those who use it.
+    func suits(_ wanted: Units) -> Bool { units == wanted || source != .nationalWeatherService }
 
     /// The periods that aren't over yet.
     func periods(at now: Date) -> [Period] {
@@ -44,8 +65,21 @@ struct WrittenForecast: Equatable {
     }
 
     /// Says once what the text doesn't: whose words these are, the unit, and how fresh they are.
-    func sourceLine(now: Date = Date(), timeZone: TimeZone = .current, locale: Locale = .current) -> String {
-        var line = "National Weather Service. Temperatures in \(units.temperatureName)"
+    /// For Environment Canada, also which place they were written for, and how far off if it isn't
+    /// close by.
+    func sourceLine(for wanted: Units, distance: DistanceUnit = .kilometers, now: Date = Date(),
+                    timeZone: TimeZone = .current, locale: Locale = .current) -> String {
+        var line: String
+        switch source {
+        case .nationalWeatherService:
+            line = "National Weather Service"
+        case .environmentCanada(let place, let kilometers):
+            line = "Environment Canada, for \(place)"
+            if kilometers >= 10 {
+                line += ", \(Int(distance.convert(kilometers).rounded())) \(distance == .miles ? "miles" : "kilometers") away"
+            }
+        }
+        line += ". Temperatures in \(units.temperatureName)"
         if let updated {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = timeZone
@@ -56,7 +90,11 @@ struct WrittenForecast: Equatable {
             formatter.timeStyle = .short
             line += ", updated \(formatter.string(from: updated))"
         }
-        return line + "."
+        line += "."
+        if periods.contains(where: { $0.addition(for: wanted) != nil }) {
+            line += " Fahrenheit added by WeatherFast."
+        }
+        return line
     }
 
     /// The text as VoiceOver should get it. The screen shows the service's own words; only two
@@ -88,7 +126,9 @@ final class WrittenForecastService {
         "Guam", "Northern Mariana Islands"
     ]
 
-    static func covers(_ city: City) -> Bool { countries.contains(city.country) }
+    static func isCanadian(_ city: City) -> Bool { city.country == "Canada" }
+
+    static func covers(_ city: City) -> Bool { countries.contains(city.country) || isCanadian(city) }
 
     private let session: URLSession
     private let retryDelay: UInt64
@@ -96,13 +136,21 @@ final class WrittenForecastService {
     /// "lat,lon" -> the address of its forecast. Areas are redrawn now and then, so not for good.
     private let areas = TTLCache<String, URL>(ttl: 24 * 60 * 60)
     private var forecasts: [URL: (forecast: WrittenForecast, expires: Date)] = [:]
+    private var canadianForecasts: [CanadianKey: (forecast: WrittenForecast, expires: Date)] = [:]
+
+    private struct CanadianKey: Hashable {
+        let point: String
+        let secondsFromGMT: Int
+    }
 
     init(session: URLSession = .shared, retryDelay: UInt64 = 1_000_000_000) {
         self.session = session
         self.retryDelay = retryDelay
     }
 
-    func forecast(for city: City, units: WrittenForecast.Units) async throws -> WrittenForecast {
+    /// - Parameter timeZone: the city's, to tell when "Thursday night" is over in Canada.
+    func forecast(for city: City, units: WrittenForecast.Units, timeZone: TimeZone) async throws -> WrittenForecast {
+        if Self.isCanadian(city) { return try await canadianForecast(for: city, timeZone: timeZone) }
         let point = Self.point(for: city)
         if let area = areas.value(for: point) {
             // A remembered area that's gone has been redrawn, so look it up again.
@@ -111,6 +159,30 @@ final class WrittenForecastService {
         let found = try await area(at: point)
         areas.set(found, for: point)
         return try await forecast(at: found, units: units)
+    }
+
+    private func canadianForecast(for city: City, timeZone: TimeZone) async throws -> WrittenForecast {
+        let key = CanadianKey(point: "\(city.latitude),\(city.longitude)", secondsFromGMT: timeZone.secondsFromGMT())
+        if let kept = canadianForecasts[key], kept.expires > Date() { return kept.forecast }
+        for reach in EnvironmentCanadaForecast.searches {
+            guard let url = EnvironmentCanadaForecast.address(latitude: city.latitude, longitude: city.longitude,
+                                                              reach: reach) else { throw FetchError.unavailable }
+            let data: Data
+            do {
+                // It asks apps not to send "no-cache", which the other cache policy does.
+                data = try await get(url, cachePolicy: .useProtocolCachePolicy).0
+            } catch FetchError.notCovered {
+                // An empty list is its answer for "none here", so a 404 means the service has moved.
+                throw FetchError.unavailable
+            }
+            if let forecast = try EnvironmentCanadaForecast.nearest(in: data, latitude: city.latitude, longitude: city.longitude,
+                                                                    reach: reach, timeZone: timeZone) {
+                canadianForecasts = canadianForecasts.filter { $0.value.expires > Date() }
+                canadianForecasts[key] = (forecast, Date().addingTimeInterval(EnvironmentCanadaForecast.lifetime))
+                return forecast
+            }
+        }
+        throw FetchError.notCovered
     }
 
     /// The point to ask about: land beside a bridge or beach pinned over water, since the
@@ -192,8 +264,8 @@ final class WrittenForecastService {
 
     /// One request, tried once more when the service has a server error, which it often gets over
     /// in a moment. A 404 is its answer for a place it has no forecast for.
-    private func get(_ url: URL) async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+    private func get(_ url: URL, cachePolicy: URLRequest.CachePolicy = .reloadIgnoringLocalCacheData) async throws -> (Data, HTTPURLResponse) {
+        var request = URLRequest(url: url, cachePolicy: cachePolicy, timeoutInterval: 15)
         request.setValue("WeatherFast/1.0 iOS", forHTTPHeaderField: "User-Agent")
         for attempt in 0...1 {
             let (data, response) = try await session.data(for: request)

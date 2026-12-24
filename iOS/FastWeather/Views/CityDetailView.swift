@@ -536,7 +536,7 @@ struct CityDetailView: View {
         case .writtenForecast:
             // The text starts from now, so it belongs to today's page only.
             if dateOffset == 0 && WrittenForecastService.covers(city) {
-                WrittenForecastSection(city: city, refreshCount: refreshCount)
+                WrittenForecastSection(city: city, timeZone: weather?.timeZone ?? .current, refreshCount: refreshCount)
             }
 
         case .airQuality:

@@ -2,15 +2,17 @@
 //  WrittenForecastView.swift
 //  Fast Weather
 //
-//  The Written Forecast section of a city's details: the National Weather Service's forecast
-//  in its own words. Each day or night is one VoiceOver stop. The unit, the source and the
-//  update time are said once, first.
+//  The Written Forecast section of a city's details: the National Weather Service's or
+//  Environment Canada's forecast in its own words. Each day or night is one VoiceOver stop. The
+//  unit, the source and the update time are said once, first.
 //
 
 import SwiftUI
 
 struct WrittenForecastSection: View {
     let city: City
+    /// The city's own, to tell when a day or night named without times is over.
+    let timeZone: TimeZone
     /// Goes up when the person refreshes the page, so the text is asked for again too.
     let refreshCount: Int
     var service: WrittenForecastService = .shared
@@ -40,6 +42,7 @@ struct WrittenForecastSection: View {
     private struct Request: Equatable {
         let city: UUID
         let units: WrittenForecast.Units
+        let timeZone: TimeZone
         let refreshCount: Int
         let loadCount: Int
     }
@@ -59,7 +62,9 @@ struct WrittenForecastSection: View {
                 case .failed:
                     failure
                 case .notCovered:
-                    Text("The National Weather Service has no written forecast for \(city.name).")
+                    Text(WrittenForecastService.isCanadian(city)
+                         ? "Environment Canada has no current written forecast near \(city.name)."
+                         : "The National Weather Service has no written forecast for \(city.name).")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .accessibilityFocused($focus, equals: .source)
@@ -77,7 +82,7 @@ struct WrittenForecastSection: View {
         }
         .padding(.horizontal)
         .accessibilityElement(children: .contain)
-        .task(id: Request(city: city.id, units: units, refreshCount: refreshCount, loadCount: loadCount)) {
+        .task(id: Request(city: city.id, units: units, timeZone: timeZone, refreshCount: refreshCount, loadCount: loadCount)) {
             await load()
         }
         // The text goes out of date while the app is away. Within the reply's lifetime this asks
@@ -108,7 +113,7 @@ struct WrittenForecastSection: View {
     private func content(_ forecast: WrittenForecast, now: Date) -> some View {
         let periods = forecast.periods(at: now)
 
-        Text(forecast.sourceLine(now: now))
+        Text(forecast.sourceLine(for: units, distance: settingsManager.settings.distanceUnit, now: now))
             .font(.caption)
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -121,10 +126,16 @@ struct WrittenForecastSection: View {
                 Text(period.text)
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
+                if let addition = period.addition(for: units) {
+                    Text(addition)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(period.spoken)
+            .accessibilityLabel(period.spoken(for: units))
             .accessibilityFocused($focus, equals: .period(period.id))
         }
 
@@ -136,18 +147,25 @@ struct WrittenForecastSection: View {
             }
             .font(.subheadline)
         }
+
+        // Its licence asks for this wherever its words are shown.
+        if case .environmentCanada = forecast.source {
+            Link(EnvironmentCanadaForecast.credit, destination: EnvironmentCanadaForecast.licence)
+                .font(.caption)
+                .multilineTextAlignment(.leading)
+        }
     }
 
     private func load() async {
         // Text already showing for this city and unit stays put while newer text is fetched, so a
         // refresh doesn't take away what someone is reading.
         var shown: WrittenForecast?
-        if case .loaded(let forecast, city.id, _) = phase, forecast.units == units { shown = forecast }
+        if case .loaded(let forecast, city.id, _) = phase, forecast.suits(units) { shown = forecast }
         if shown == nil && !isRetrying { phase = .loading }
 
         let result: Phase
         do {
-            result = showing(try await service.forecast(for: city, units: units))
+            result = showing(try await service.forecast(for: city, units: units, timeZone: timeZone))
         } catch WrittenForecastService.FetchError.notCovered {
             result = .notCovered
         } catch {
