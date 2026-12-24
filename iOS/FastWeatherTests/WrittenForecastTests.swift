@@ -57,7 +57,7 @@ final class WrittenForecastTextTests: XCTestCase {
         XCTAssertEqual(forecast.periods.map(\.name), ["Tonight", "Saturday", "Saturday Night"],
                        "A period with no text has nothing to read, so it's left out")
         XCTAssertEqual(forecast.periods[1].text, "Partly sunny, with a high near 39. West wind around 10 mph.")
-        XCTAssertEqual(forecast.periods[1].spoken,
+        XCTAssertEqual(forecast.periods[1].spoken(for: .us),
                        "Saturday. Partly sunny, with a high near 39. West wind around 10 mph.")
     }
 
@@ -91,7 +91,7 @@ final class WrittenForecastTextTests: XCTestCase {
         // The system puts a narrow no-break space before "PM".
         func line(_ reply: String, now: String) async throws -> String {
             try await WrittenForecastService.parse(Data(reply.utf8))
-                .sourceLine(now: date(now), timeZone: chicago, locale: english)
+                .sourceLine(for: .us, now: date(now), timeZone: chicago, locale: english)
                 .replacingOccurrences(of: "\u{202F}", with: " ")
         }
 
@@ -137,7 +137,7 @@ final class WrittenForecastServiceTests: XCTestCase {
 
     func testAsksForTheAreaThenItsForecastInTheUnitsWanted() async throws {
         let forecasts = service([("/points/", 200, nil, Reply.points), ("/forecast", 200, nil, Reply.si)])
-        let forecast = try await forecasts.forecast(for: milwaukee, units: .si)
+        let forecast = try await forecasts.forecast(for: milwaukee, units: .si, timeZone: .current)
 
         XCTAssertEqual(addresses, ["https://api.weather.gov/points/43.035,-87.9225",
                                    "https://api.weather.gov/gridpoints/MKX/89,61/forecast?units=si"])
@@ -152,17 +152,17 @@ final class WrittenForecastServiceTests: XCTestCase {
         let forecasts = service([("/points/", 200, nil, Reply.points),
                                ("units=si", 200, "public, max-age=3600", Reply.si),
                                ("/forecast", 200, "public, max-age=3600, s-maxage=3600", Reply.us)])
-        _ = try await forecasts.forecast(for: milwaukee, units: .us)
-        _ = try await forecasts.forecast(for: milwaukee, units: .us)
+        _ = try await forecasts.forecast(for: milwaukee, units: .us, timeZone: .current)
+        _ = try await forecasts.forecast(for: milwaukee, units: .us, timeZone: .current)
         XCTAssertEqual(asked.count, 2)
-        _ = try await forecasts.forecast(for: milwaukee, units: .si)
+        _ = try await forecasts.forecast(for: milwaukee, units: .si, timeZone: .current)
         XCTAssertEqual(asked.count, 3)
     }
 
     func testAsksAgainOnceTheReplyIsOutOfDate() async throws {
         let forecasts = service([("/points/", 200, nil, Reply.points), ("/forecast", 200, "max-age=0", Reply.us)])
-        _ = try await forecasts.forecast(for: milwaukee, units: .us)
-        _ = try await forecasts.forecast(for: milwaukee, units: .us)
+        _ = try await forecasts.forecast(for: milwaukee, units: .us, timeZone: .current)
+        _ = try await forecasts.forecast(for: milwaukee, units: .us, timeZone: .current)
         XCTAssertEqual(asked.count, 3, "The area once, the forecast twice")
     }
 
@@ -185,7 +185,7 @@ final class WrittenForecastServiceTests: XCTestCase {
                         [("/points/", 404, nil, Reply.notFound)]] as [[(String, Int, String?, String)]] {
             let forecasts = service(answers.map { (match: $0.0, status: $0.1, cache: $0.2, body: $0.3) })
             do {
-                _ = try await forecasts.forecast(for: milwaukee, units: .us)
+                _ = try await forecasts.forecast(for: milwaukee, units: .us, timeZone: .current)
                 XCTFail("Expected notCovered")
             } catch {
                 XCTAssertEqual(error as? WrittenForecastService.FetchError, .notCovered)
@@ -197,7 +197,7 @@ final class WrittenForecastServiceTests: XCTestCase {
     func testServerErrorsAreTriedOnceMoreThenFail() async {
         let forecasts = service([("/points/", 503, nil, "")])
         do {
-            _ = try await forecasts.forecast(for: milwaukee, units: .us)
+            _ = try await forecasts.forecast(for: milwaukee, units: .us, timeZone: .current)
             XCTFail("Expected a failure")
         } catch {
             XCTAssertEqual(error as? WrittenForecastService.FetchError, .unavailable)
@@ -208,7 +208,7 @@ final class WrittenForecastServiceTests: XCTestCase {
     // An area that has been redrawn since it was looked up is looked up again.
     func testLooksUpARedrawnAreaAgain() async throws {
         let first = service([("/points/", 200, nil, Reply.points), ("/forecast", 200, "max-age=0", Reply.us)])
-        _ = try await first.forecast(for: milwaukee, units: .us)
+        _ = try await first.forecast(for: milwaukee, units: .us, timeZone: .current)
 
         StubURLProtocol.handler = { request in
             let address = request.url!.absoluteString
@@ -217,7 +217,7 @@ final class WrittenForecastServiceTests: XCTestCase {
                 : address.contains("90,62") ? (200, Reply.us) : (404, Reply.notFound)
             return (HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
         }
-        let forecast = try await first.forecast(for: milwaukee, units: .us)
+        let forecast = try await first.forecast(for: milwaukee, units: .us, timeZone: .current)
         XCTAssertEqual(forecast.periods.first?.name, "Tonight")
     }
 
@@ -226,7 +226,7 @@ final class WrittenForecastServiceTests: XCTestCase {
         let elsewhere = Reply.points.replacingOccurrences(of: "api.weather.gov", with: "example.com")
         let forecasts = service([("/points/", 200, nil, elsewhere), ("/forecast", 200, nil, Reply.us)])
         do {
-            _ = try await forecasts.forecast(for: milwaukee, units: .us)
+            _ = try await forecasts.forecast(for: milwaukee, units: .us, timeZone: .current)
             XCTFail("Expected a failure")
         } catch {
             XCTAssertEqual(asked.count, 1)
@@ -246,9 +246,10 @@ final class WrittenForecastServiceTests: XCTestCase {
         XCTAssertTrue(covers("United States"))
         XCTAssertTrue(covers("Puerto Rico"))
         XCTAssertTrue(covers("Guam"))
-        XCTAssertFalse(covers("Canada"))
+        XCTAssertTrue(covers("Canada"))
         XCTAssertFalse(covers("American Samoa"))
         XCTAssertFalse(covers("Palau"))
+        XCTAssertFalse(covers("Mexico"))
     }
 }
 

@@ -1,0 +1,25 @@
+New in 1.6.3 build 5: Written Forecast for Canada
+
+For Canadian places, a city's details now have a Written Forecast section too: Environment Canada's own forecast in sentences, one paragraph for each day and each night.
+
+- Environment Canada writes these for about 840 places. A city gets the nearest one, and the section starts by naming it. If it's 10 kilometers or more away, it says how far.
+- The text is only in Celsius and kilometers per hour. If you use Fahrenheit, WeatherFast adds the temperatures and wind chill in Fahrenheit after each paragraph, starting "In Fahrenheit". Environment Canada's words don't change.
+
+What to test
+- Open Toronto or another Canadian city and go to Written Forecast. It should start "Environment Canada, for Toronto", then the unit and the update time.
+- With VoiceOver, each day or night should be one stop, with the Fahrenheit at the end of it if you use Fahrenheit.
+- Activate Show Whole Week. Focus should go to the next period.
+- Open a smaller Canadian place and check that the place it names makes sense.
+- Open a U.S. city. Its Written Forecast should be as before.
+
+Known
+- A few remote places say "Environment Canada has no current written forecast near" the city, because the nearest text is over 100 kilometers away or has stopped being updated.
+- Wind, rain and snow amounts in the Canadian text stay in metric.
+
+
+Also new in 1.6.3, if you haven't tried these
+
+- Build 4: the app's own forecast agrees better with the written one. Wind in Current Conditions is in the unit it names, a day's low is for the night that follows, a day with both rain and snow gives both amounts, and conditions use Apple Weather's own words.
+- Build 3: Written Forecast for U.S. places, from the National Weather Service. You can move it or turn it off in Settings, under Current Weather Detail View.
+- Build 2: a city whose weather couldn't be loaded says so, instead of "Loading...".
+- Build 1: forecasts come from Open-Meteo's public service instead of a paid one. Please report any city or screen that says weather couldn't be loaded, or that is slower than before.
