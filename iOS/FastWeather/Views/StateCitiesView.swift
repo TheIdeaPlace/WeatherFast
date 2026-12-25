@@ -386,6 +386,7 @@ struct CurrentConditionsLine: View {
             Text(weatherCode.description)
                 .font(.caption)
                 .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

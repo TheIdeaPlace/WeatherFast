@@ -783,12 +783,14 @@ struct ListRowView: View {
         Text(city.displayName)
             .font(.body)
             .fontWeight(.medium)
+            .fixedSize(horizontal: false, vertical: true)
     }
     
     private var summary: some View {
         Text(weather.map(buildWeatherSummary) ?? loadFailureMessage ?? "Loading...")
             .font(.caption)
             .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
     
     // Alert badge (if any)

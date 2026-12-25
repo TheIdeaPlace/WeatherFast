@@ -1974,6 +1974,7 @@ struct DailyForecastRow: View {
     private var dayLabel: some View {
         Text(dayName)
             .font(.body)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityHidden(true)
     }
@@ -2020,6 +2021,7 @@ struct DailyForecastRow: View {
                     Text(weatherCode.description(precipitationProbability: daily.precipitationProbabilityMax?.value(at: index)))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -2511,6 +2513,7 @@ struct WeatherAlertsSection: View {
                                     Text(alert.headline)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 
                                 Spacer()

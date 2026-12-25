@@ -651,6 +651,7 @@ struct CitySectionHeader: View {
                 }
                 Text(city.displayName)
                     .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             
             // UV Index badge (only during daytime)
