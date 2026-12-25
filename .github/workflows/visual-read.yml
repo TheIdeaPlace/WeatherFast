@@ -3,7 +3,7 @@ name: Read the pictures (temporary)
 on:
   push:
     branches: [probe/visual-check]
-    paths: ['iOS/scripts/read_pictures.swift']
+    paths: ['iOS/scripts/read_pictures.py']
 
 permissions:
   contents: read
@@ -15,8 +15,8 @@ env:
 jobs:
   read:
     name: Read
-    runs-on: xcode-27
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
@@ -25,12 +25,5 @@ jobs:
           run-id: ${{ env.PICTURES_RUN }}
           github-token: ${{ github.token }}
           path: raw
-      - name: Read each picture
-        run: |
-          swiftc -O iOS/scripts/read_pictures.swift -o "$RUNNER_TEMP/read"
-          # Each round on its own processor, printed in order.
-          for round in small-normal small-largest large-normal large-largest; do
-            "$RUNNER_TEMP/read" "raw/$round" > "$RUNNER_TEMP/$round.txt" 2>&1 &
-          done
-          wait
-          for round in small-normal small-largest large-normal large-largest; do cat "$RUNNER_TEMP/$round.txt"; done
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr python3-pil python3-numpy >/dev/null
+      - run: /usr/bin/python3 iOS/scripts/read_pictures.py raw iOS/scripts/cut_boxes.txt
