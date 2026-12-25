@@ -43,6 +43,9 @@ def page(file):
         near = ndimage.binary_dilation(coloured, iterations=2)
         for x, y, w, h in patches((b[..., 0] > 185) & (b[..., 1] < 88) & (b[..., 2] < 88) & ~near):
             if w >= 5 and h >= 3: out.append(f"  LAP {x} {y} {w} {h}")
+        if "widgets" in file.name:
+            for x, y, w, h in patches((b[..., 0] >= 253) & (abs(b[..., 1] - 127) < 7) & (abs(b[..., 2] - 127) < 7)):
+                if w >= 4 and h >= 3: out.append(f"  SPILL {x} {y} {w} {h}")
         bars = (b[..., 0] > 185) & (b[..., 0] - b[..., 1] > 60) & (abs(b[..., 1] - b[..., 2]) < 25)
         for x, y, w, h in patches(bars):
             if h >= 5 and w >= 8 and (x < 2 or x + w > b.shape[1] - 2): out.append(f"  EDGE {x} {y} {w} {h}")

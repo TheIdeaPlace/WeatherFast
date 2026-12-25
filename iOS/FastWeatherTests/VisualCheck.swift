@@ -195,25 +195,24 @@ final class VisualCheck: XCTestCase {
             view.padding(16)   // the margin the system puts around a widget's content
                 .frame(width: size.width, height: size.height)
                 .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 22))
         }
         func lock(_ view: some View, _ size: CGSize) -> some View {
-            view.frame(width: size.width, height: size.height).clipped().border(Color.gray.opacity(0.4))
+            view.frame(width: size.width, height: size.height).background(Color(.secondarySystemBackground))
         }
         for pass in [Pass.marked, .blocks] {
             try await shoot("widgets", ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 70) {
                     ForEach(0..<entries.count, id: \.self) { index in
                         home(SmallWidgetView(entry: entries[index]), small)
                         home(MediumWidgetView(entry: entries[index]), medium)
                         home(LargeWidgetView(entry: entries[index]), large)
-                        HStack {
+                        HStack(spacing: 40) {
                             lock(RectangularWidgetView(entry: entries[index]), CGSize(width: width < 380 ? 157 : 172, height: 72))
                             lock(CircularWidgetView(entry: entries[index]), CGSize(width: 72, height: 72))
                         }
                     }
                 }
-            }, most: 12, pass: pass)
+            }, most: 20, pass: pass)
         }
     }
 
