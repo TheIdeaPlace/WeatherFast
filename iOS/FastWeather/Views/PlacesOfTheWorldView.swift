@@ -220,23 +220,7 @@ struct WorldPlaceRow: View {
                 .foregroundColor(.secondary)
 
             if let weatherData {
-                HStack(spacing: 8) {
-                    if let weatherCode = weatherData.current.weatherCodeEnum {
-                        Image(systemName: weatherCode.systemImageName(isDay: (weatherData.current.isDay ?? 1) == 1))
-                            .foregroundColor(.blue)
-                            .accessibilityHidden(true)
-                    }
-                    Text(formatTemperature(weatherData.current.temperature2m))
-                        .font(.headline)
-                        .foregroundColor(.primary)
-                    if let weatherCode = weatherData.current.weatherCodeEnum {
-                        Text(weatherCode.description)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                }
+                CurrentConditionsLine(current: weatherData.current, temperature: formatTemperature(weatherData.current.temperature2m))
             } else if isLoading {
                 HStack(spacing: 4) {
                     ProgressView()

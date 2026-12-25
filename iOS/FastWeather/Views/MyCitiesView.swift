@@ -11,6 +11,7 @@ struct MyCitiesView: View {
     @EnvironmentObject var weatherService: WeatherService
     @EnvironmentObject var settingsManager: SettingsManager
     @EnvironmentObject var myLocationService: MyLocationService
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var featureFlags = FeatureFlags.shared
     @ObservedObject private var launchCityService = LaunchCityService.shared
     @State private var showingSettings = false
@@ -43,7 +44,8 @@ struct MyCitiesView: View {
             return "Yesterday"
         } else {
             let formatter = DateFormatter()
-            formatter.dateFormat = "EEE, MMM d"
+            // At the accessibility text sizes the weekday would push the buttons out of the toolbar
+            formatter.dateFormat = dynamicTypeSize.isAccessibilitySize ? "MMM d" : "EEE, MMM d"
             return formatter.string(from: selectedDate)
         }
     }
@@ -227,9 +229,12 @@ struct MyCitiesView: View {
             .disabled(dateOffset <= -maxDaysBack)
             .accessibilityLabel("Previous day")
             
+            // Fixed size: the toolbar otherwise squeezes it to "To..."
             Text(dateDisplayString)
                 .font(.subheadline)
                 .fontWeight(.semibold)
+                .lineLimit(1)
+                .fixedSize()
                 .accessibilityLabel("Currently viewing \(accessibilityDateString)")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Swipe up for next day, swipe down for previous day")

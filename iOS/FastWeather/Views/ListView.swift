@@ -197,7 +197,6 @@ struct ListView: View {
                     .accessibilityHidden(true)
                 Text(city.displayName)
                     .font(.headline)
-                    .lineLimit(2)
             }
             Text("My Location")
                 .font(.caption)
@@ -411,7 +410,6 @@ struct ListView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(city.displayName)
                 .font(.headline)
-                .lineLimit(2)
             Text("Next \(hours) \(hours == 1 ? "Hour" : "Hours")")
                 .font(.caption)
                 .foregroundColor(.secondary)
@@ -515,6 +513,7 @@ struct ListRowView: View {
     let city: City
     let dateOffset: Int
     let onAlertTap: (WeatherAlert) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     @State private var alerts: [WeatherAlert] = []
     
@@ -528,69 +527,35 @@ struct ListRowView: View {
     }
     
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(city.displayName)
-                    .font(.body)
-                    .fontWeight(.medium)
-                    .lineLimit(2)
-                    .truncationMode(.tail)
-                
-                if let weather = weather {
-                    Text(buildWeatherSummary(weather))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                } else {
-                    Text(loadFailureMessage ?? "Loading...")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-            
-            Spacer()
-            
-            // Alert badge (if any) - reserve space to prevent layout shift
-            HStack(spacing: 8) {
-                if let alert = highestSeverityAlert {
-                    Button(action: {
-                        onAlertTap(alert)
-                    }) {
-                        Image(systemName: alert.severity.iconName)
-                            .foregroundColor(alert.severity.color)
-                            .font(.title3)
+        Group {
+            if isOneColumn {
+                // No room for two columns at these sizes, so everything goes underneath
+                VStack(alignment: .leading, spacing: 8) {
+                    name
+                    if weather != nil {
+                        HStack(spacing: 8) {
+                            temperature
+                            alertBadge
+                        }
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Weather alert: \(alert.event)")
-                    .accessibilityHint("Double tap to view alert details")
-                    .transition(.scale.combined(with: .opacity))
+                    summary
+                    highAndLow
                 }
-                
-                VStack(alignment: .trailing, spacing: 4) {
-                    // Show temperature on right side if it's enabled
-                    if let weather = weather,
-                       settingsManager.settings.weatherFields.first(where: { $0.type == .temperature })?.isEnabled == true {
-                        Text(formatTemperature(weather.current.temperature2m))
-                            .font(.title3)
-                            .fontWeight(.semibold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        name
+                        summary
                     }
                     
-                    // Daily High/Low temperatures
-                    if settingsManager.settings.showDailyHighLowInCityList,
-                       let weather = weather,
-                       let daily = weather.daily,
-                       !daily.temperature2mMax.isEmpty,
-                       !daily.temperature2mMin.isEmpty,
-                       let maxTemp = daily.temperature2mMax[0],
-                       let minTemp = daily.temperature2mMin[0] {
-                        HStack(spacing: 4) {
-                            Text("H: \(formatTemperature(maxTemp))")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Text("L: \(formatTemperature(minTemp))")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                    Spacer()
+                    
+                    HStack(spacing: 8) {
+                        alertBadge
+                        VStack(alignment: .trailing, spacing: 4) {
+                            temperature
+                            highAndLow
                         }
                     }
                 }
@@ -809,6 +774,92 @@ struct ListRowView: View {
         weatherService.loadFailure(for: WeatherCacheKey(cityId: city.id, dateOffset: dateOffset))?.message
     }
 
+    // MARK: Pieces of the row
+    
+    // From this size up, a second column would leave too little room for a long word in a name
+    private var isOneColumn: Bool { dynamicTypeSize >= .xxxLarge }
+    
+    private var name: some View {
+        Text(city.displayName)
+            .font(.body)
+            .fontWeight(.medium)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    
+    private var summary: some View {
+        Text(weather.map(buildWeatherSummary) ?? loadFailureMessage ?? "Loading...")
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    
+    // Alert badge (if any)
+    @ViewBuilder
+    private var alertBadge: some View {
+        if let alert = highestSeverityAlert {
+            Button(action: {
+                onAlertTap(alert)
+            }) {
+                Image(systemName: alert.severity.iconName)
+                    .foregroundColor(alert.severity.color)
+                    .font(.title3)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Weather alert: \(alert.event)")
+            .accessibilityHint("Double tap to view alert details")
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+    
+    // Current temperature, if it's enabled
+    @ViewBuilder
+    private var temperature: some View {
+        if let weather = weather,
+           settingsManager.settings.weatherFields.first(where: { $0.type == .temperature })?.isEnabled == true {
+            Text(formatTemperature(weather.current.temperature2m))
+                .font(.title3)
+                .fontWeight(.semibold)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+    
+    // Daily High/Low temperatures
+    @ViewBuilder
+    private var highAndLow: some View {
+        if settingsManager.settings.showDailyHighLowInCityList,
+           let weather = weather,
+           let daily = weather.daily,
+           !daily.temperature2mMax.isEmpty,
+           !daily.temperature2mMin.isEmpty,
+           let maxTemp = daily.temperature2mMax[0],
+           let minTemp = daily.temperature2mMin[0] {
+            let high = Text("H: \(formatTemperature(maxTemp))")
+            let low = Text("L: \(formatTemperature(minTemp))")
+            Group {
+                if isOneColumn {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            high
+                            low
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            high
+                            low
+                        }
+                    }
+                } else {
+                    HStack(spacing: 4) {
+                        high
+                        low
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            .font(.caption)
+            .foregroundColor(.secondary)
+        }
+    }
+    
     private func buildAccessibilityLabel() -> String {
         guard let weather = weather else {
             return "\(city.displayName), \(loadFailureMessage ?? "Loading")"

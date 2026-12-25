@@ -1848,6 +1848,7 @@ struct DailyForecastRow: View {
     let daily: WeatherData.DailyWeather
     let index: Int
     @ObservedObject var settingsManager: SettingsManager
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     private var sunrise: String? {
         daily.sunrise?.value(at: index)
@@ -1894,96 +1895,136 @@ struct DailyForecastRow: View {
         VStack(alignment: .leading, spacing: 6) {
             
             // ── Row 1: Day label (greedy width) + temperatures (pinned right) ──────────
-            // Day name gets all remaining space after the temperatures, so it never
-            // gets squeezed regardless of screen size or how many other fields are shown.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(dayName)
-                    .font(.body)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityHidden(true)
-                
-                // Temperatures are always .fixedSize so they never wrap or clip
-                if isFieldEnabled(.temperatureMin) && isFieldEnabled(.temperatureMax),
-                   let low = low, let high = high {
-                    HStack(spacing: 8) {
-                        Text(formatTemperature(low))
-                            .foregroundColor(.secondary)
-                        Text(formatTemperature(high))
-                            .fontWeight(.semibold)
-                    }
-                    .font(.body)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .accessibilityHidden(true)
-                } else if isFieldEnabled(.temperatureMax), let high = high {
-                    Text(formatTemperature(high))
-                        .font(.body)
-                        .fontWeight(.semibold)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .accessibilityHidden(true)
-                } else if isFieldEnabled(.temperatureMin), let low = low {
-                    Text(formatTemperature(low))
-                        .font(.body)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .accessibilityHidden(true)
+            // Day name gets all remaining space after the temperatures. At the accessibility
+            // text sizes there isn't room for both, so the temperatures go underneath.
+            if dynamicTypeSize.isAccessibilitySize {
+                dayLabel
+                temperatures
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    dayLabel
+                    temperatures
                 }
             }
             
             // ── Row 2: Condition icon + description + inline precipitation badges ────
-            // This row has the full screen width available, so condition text can use
-            // as much space as needed and truncates gracefully only if the user has
-            // enabled many inline badges.
-            let hasInlineContent: Bool = weatherCodeEnum != nil ||
-                settingsManager.settings.dailyFields
-                    .filter { $0.isEnabled }
-                    .contains { getInlineFieldContent(for: $0.type) != nil }
-            
-            if hasInlineContent {
-                HStack(alignment: .center, spacing: 8) {
-                    if let weatherCode = weatherCodeEnum {
-                        Image(systemName: weatherCode.systemImageName)
-                            .font(.subheadline)
-                            .foregroundColor(.blue)
-                            .accessibilityHidden(true)
-                        
-                        // Show condition description when the conditions field is enabled
-                        if isFieldEnabled(.conditions) {
-                            Text(weatherCode.description(precipitationProbability: daily.precipitationProbabilityMax?.value(at: index)))
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                                .accessibilityHidden(true)
-                        }
+            // On one line when it all fits; otherwise the condition gets the full width and
+            // the badges go under it. Nothing here is ever cut short.
+            let badges = inlineBadges
+            if weatherCodeEnum != nil || !badges.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 8) {
+                        condition
+                        Spacer(minLength: 0)
+                        ForEach(badges) { $0.content }
                     }
-                    
-                    Spacer()
-                    
-                    // Inline precipitation / accumulation badges
-                    ForEach(settingsManager.settings.dailyFields.filter { $0.isEnabled }, id: \.id) { field in
-                        if let content = getInlineFieldContent(for: field.type) {
-                            content
-                                .accessibilityHidden(true)
-                        }
+                    VStack(alignment: .leading, spacing: 4) {
+                        condition
+                        acrossOrDown(badges, spacing: 8)
                     }
                 }
+                .accessibilityHidden(true)
             }
             
             // ── Row 3: Secondary detail fields (UV, daylight, sunshine, max wind) ────
-            if hasAdditionalDetails() {
-                HStack(spacing: 12) {
-                    ForEach(settingsManager.settings.dailyFields.filter { $0.isEnabled }, id: \.id) { field in
-                        if let content = getDetailFieldContent(for: field.type) {
-                            content
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
+            let details = detailFields
+            if !details.isEmpty {
+                acrossOrDown(details, spacing: 12)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(createAccessibilityLabel())
+    }
+    
+    // MARK: Pieces of the row
+    
+    private struct FieldContent: Identifiable {
+        let id: DailyFieldType
+        let content: AnyView
+    }
+    
+    private var inlineBadges: [FieldContent] {
+        enabledContent(getInlineFieldContent)
+    }
+    
+    private var detailFields: [FieldContent] {
+        enabledContent(getDetailFieldContent)
+    }
+    
+    private func enabledContent(_ content: (DailyFieldType) -> AnyView?) -> [FieldContent] {
+        settingsManager.settings.dailyFields.filter { $0.isEnabled }.compactMap { field in
+            content(field.type).map { FieldContent(id: field.type, content: $0) }
+        }
+    }
+    
+    /// Side by side when they fit, one under the other when they don't.
+    private func acrossOrDown(_ fields: [FieldContent], spacing: CGFloat) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) {
+                ForEach(fields) { $0.content }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(fields) { $0.content }
+            }
+        }
+    }
+    
+    private var dayLabel: some View {
+        Text(dayName)
+            .font(.body)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(true)
+    }
+    
+    // Temperatures are always .fixedSize so they never wrap or clip
+    @ViewBuilder
+    private var temperatures: some View {
+        if isFieldEnabled(.temperatureMin) && isFieldEnabled(.temperatureMax),
+           let low = low, let high = high {
+            HStack(spacing: 8) {
+                Text(formatTemperature(low))
+                    .foregroundColor(.secondary)
+                Text(formatTemperature(high))
+                    .fontWeight(.semibold)
+            }
+            .font(.body)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityHidden(true)
+        } else if isFieldEnabled(.temperatureMax), let high = high {
+            Text(formatTemperature(high))
+                .font(.body)
+                .fontWeight(.semibold)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityHidden(true)
+        } else if isFieldEnabled(.temperatureMin), let low = low {
+            Text(formatTemperature(low))
+                .font(.body)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityHidden(true)
+        }
+    }
+    
+    @ViewBuilder
+    private var condition: some View {
+        if let weatherCode = weatherCodeEnum {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: weatherCode.systemImageName)
+                    .font(.subheadline)
+                    .foregroundColor(.blue)
+                
+                // Show condition description when the conditions field is enabled
+                if isFieldEnabled(.conditions) {
+                    Text(weatherCode.description(precipitationProbability: daily.precipitationProbabilityMax?.value(at: index)))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
     
     private func getInlineFieldContent(for fieldType: DailyFieldType) -> AnyView? {
@@ -2035,17 +2076,19 @@ struct DailyForecastRow: View {
             if let liquid, liquid > 0 { amounts.append(("drop.fill", formatPrecipitation(liquid))) }
             if let snow { amounts.append(("snowflake", formatSnowfall(snow))) }
             if !amounts.isEmpty {
-                return AnyView(HStack(spacing: 8) {
-                    ForEach(amounts, id: \.icon) { amount in
-                        HStack(spacing: 4) {
-                            Image(systemName: amount.icon)
-                                .font(.caption)
-                                .foregroundColor(.blue)
-                            Text(amount.text)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
+                let each = ForEach(amounts, id: \.icon) { amount in
+                    HStack(spacing: 4) {
+                        Image(systemName: amount.icon)
+                            .font(.caption)
+                            .foregroundColor(.blue)
+                        Text(amount.text)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                     }
+                }
+                return AnyView(ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { each }
+                    VStack(alignment: .leading, spacing: 4) { each }
                 }
                 .frame(minWidth: 50))
             }
@@ -2113,20 +2156,6 @@ struct DailyForecastRow: View {
             break
         }
         return nil
-    }
-    
-    private func hasAdditionalDetails() -> Bool {
-        for field in settingsManager.settings.dailyFields.filter({ $0.isEnabled }) {
-            switch field.type {
-            case .uvIndexMax, .daylightDuration, .sunshineDuration, .windSpeedMax:
-                if getDetailFieldContent(for: field.type) != nil {
-                    return true
-                }
-            default:
-                continue
-            }
-        }
-        return false
     }
     
     private func isFieldEnabled(_ type: DailyFieldType) -> Bool {
@@ -2484,8 +2513,7 @@ struct WeatherAlertsSection: View {
                                     Text(alert.headline)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
-                                        .lineLimit(2)
-                                        .truncationMode(.tail)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 
                                 Spacer()
