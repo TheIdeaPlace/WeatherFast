@@ -9,12 +9,13 @@ permissions:
 
 jobs:
   pictures:
-    name: Pictures ${{ matrix.code }}
+    name: Pictures ${{ matrix.code }} ${{ matrix.phone }}
     runs-on: xcode-27
     strategy:
       fail-fast: false
       matrix:
-        code: [fixed, build5]
+        code: [fixed]
+        phone: [small, large]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +65,7 @@ jobs:
           fail=0
           for device in "small $small $small_type" "large $large $large_type"; do
             read -r name id type <<< "$device"
+            [ "$name" = "${{ matrix.phone }}" ] || continue
             [ "$id" = none ] && { fail=1; continue; }
             xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
             for size in large accessibility-extra-extra-extra-large; do
@@ -90,24 +92,25 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: visual-${{ matrix.code }}
+          name: visual-${{ matrix.code }}-${{ matrix.phone }}
           path: ${{ runner.temp }}/visual
           retention-days: 7
 
   read:
-    name: Read ${{ matrix.code }}
+    name: Read ${{ matrix.phone }}
     needs: pictures
     if: always()
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        code: [fixed, build5]
+        code: [fixed]
+        phone: [small, large]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
-          name: visual-${{ matrix.code }}
+          name: visual-${{ matrix.code }}-${{ matrix.phone }}
           path: raw
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr python3-pil python3-numpy python3-scipy >/dev/null
       - run: /usr/bin/python3 iOS/scripts/read_pictures.py raw

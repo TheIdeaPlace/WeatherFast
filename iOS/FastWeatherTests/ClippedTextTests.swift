@@ -236,6 +236,7 @@ final class ClippedTextTests: XCTestCase {
 // MARK: - The stand-in for the weather services
 
 final class FakeServices: URLProtocol {
+    static let failing = 41.0
     override class func canInit(with request: URLRequest) -> Bool { request.url?.scheme?.hasPrefix("http") == true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -262,6 +263,7 @@ final class FakeServices: URLProtocol {
         case "api.weather.gc.ca": return (200, json(canada()))
         case "api.weather.gov":
             let all = url.absoluteString
+            if all.contains("\(failing)") || all.contains("41,") { return (500, Data()) }
             if all.contains("/alerts/") { return (200, json(alerts(all))) }
             if all.contains("/zones") { return (200, json(["features": [[String: String]()]])) }
             if all.contains("/points/") { return (200, json(["properties": ["forecast": "https://api.weather.gov/gridpoints/MKX/88,65/forecast"]])) }
