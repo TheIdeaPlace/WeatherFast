@@ -1,0 +1,36 @@
+name: Read the pictures (temporary)
+
+on:
+  push:
+    branches: [probe/visual-check]
+    paths: ['iOS/scripts/read_pictures.swift']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PICTURES_RUN: "51789942190"
+
+jobs:
+  read:
+    name: Read
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: visual
+          run-id: ${{ env.PICTURES_RUN }}
+          github-token: ${{ github.token }}
+          path: raw
+      - name: Read each picture
+        run: |
+          swiftc -O iOS/scripts/read_pictures.swift -o "$RUNNER_TEMP/read"
+          # Each round on its own processor, printed in order.
+          for round in small-normal small-largest large-normal large-largest; do
+            "$RUNNER_TEMP/read" "raw/$round" > "$RUNNER_TEMP/$round.txt" 2>&1 &
+          done
+          wait
+          for round in small-normal small-largest large-normal large-largest; do cat "$RUNNER_TEMP/$round.txt"; done

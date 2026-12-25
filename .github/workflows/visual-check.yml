@@ -3,6 +3,7 @@ name: Visual check (temporary)
 on:
   push:
     branches: [probe/visual-check]
+    paths: ['iOS/FastWeatherTests/**']
 
 permissions:
   contents: read
