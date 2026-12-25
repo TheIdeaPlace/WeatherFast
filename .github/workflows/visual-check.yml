@@ -1,0 +1,113 @@
+name: Visual check (temporary)
+
+on:
+  push:
+    branches: [probe/clipped]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    name: Pictures ${{ matrix.code }}
+    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [fixed, build5]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Use build 5's code
+        if: matrix.code == 'build5'
+        run: |
+          python3 - <<'END'
+          import re
+          s = open("iOS/FastWeatherWidget/WidgetViews.swift").read()
+          types = s[s.index("struct DayForecastEntry {"):s.index("// MARK: - Entry view router")]
+          open("/tmp/types", "w").write("\n" + types)
+          END
+          git checkout -q 9a5b717 -- iOS/FastWeather iOS/FastWeatherWidget
+          cat /tmp/types >> iOS/FastWeatherTests/VisualCheck.swift
+      - name: Let the check choose the day
+        run: |
+          sed -i '' 's|@State private var dateOffset: Int = 0 .*|@State private var dateOffset: Int = UserDefaults.standard.integer(forKey: "probeOffset")|' iOS/FastWeather/Views/MyCitiesView.swift
+          grep -c probeOffset iOS/FastWeather/Views/MyCitiesView.swift
+
+      - name: Create Secrets.swift
+        run: |
+          cat > iOS/FastWeather/Services/Secrets.swift << 'END'
+          enum Secrets {
+              static let airNowAPIKey: String? = nil
+          }
+          END
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project iOS/FastWeather.xcodeproj -scheme FastWeather \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error:|warning: .*VisualCheck|BUILD|\*\*" 
+
+      - name: Take the pictures
+        run: |
+          set -uo pipefail
+          python3 iOS/scripts/pick_simulators.py > "$RUNNER_TEMP/picked"
+          read -r small_type small < "$RUNNER_TEMP/picked"
+          read -r large_type large < <(tail -1 "$RUNNER_TEMP/picked")
+          echo "small: $small_type, large: $large_type"
+          mkdir -p "$RUNNER_TEMP/visual"
+          run=$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)
+          fail=0
+          for device in "small $small $small_type" "large $large $large_type"; do
+            read -r name id type <<< "$device"
+            [ "$id" = none ] && { fail=1; continue; }
+            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+            for size in large accessibility-extra-extra-extra-large; do
+              xcrun simctl ui "$id" content_size "$size"
+              dir="$RUNNER_TEMP/visual/$name-$([ "$size" = large ] && echo normal || echo largest)"
+              echo "== $type $size"
+              TEST_RUNNER_VISUAL_OUT="$dir" xcodebuild test-without-building -xctestrun "$run" \
+                -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO \
+                -only-testing:FastWeatherTests/VisualCheck > "$RUNNER_TEMP/$name-$size.log" 2>&1 || fail=1
+              grep -E "^(VISUAL|HEARD|OUTSIDE|ROWS)|error:|Executed .* tests|Test Case.*(failed|passed)" "$RUNNER_TEMP/$name-$size.log" | awk '!seen[$0]++' | cut -c1-700
+              echo "$type" > "$dir/device.txt"
+            done
+            xcrun simctl shutdown "$id"
+          done
+          id=$small; xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+          xcrun simctl ui "$id" content_size large
+          echo "== the lasting test"
+          xcodebuild test-without-building -xctestrun "$run" -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO \
+            -only-testing:FastWeatherTests/ClippedTextTests > "$RUNNER_TEMP/lasting.log" 2>&1 || echo "the lasting test failed"
+          grep -E "error:|Executed .* tests|Test Case.*(failed|passed)" "$RUNNER_TEMP/lasting.log" | awk '!seen[$0]++' | cut -c1-500
+          du -sh "$RUNNER_TEMP/visual"
+          exit $fail
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: visual-${{ matrix.code }}
+          path: ${{ runner.temp }}/visual
+          retention-days: 7
+
+  read:
+    name: Read ${{ matrix.code }}
+    needs: pictures
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [fixed, build5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: visual-${{ matrix.code }}
+          path: raw
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr python3-pil python3-numpy python3-scipy >/dev/null
+      - run: /usr/bin/python3 iOS/scripts/read_pictures.py raw
