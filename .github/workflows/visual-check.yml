@@ -69,9 +69,10 @@ jobs:
             [ "$id" = none ] && { fail=1; continue; }
             xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
             for size in large accessibility-extra-extra-extra-large extra-extra-extra-large; do
-              only=VisualCheck; [ "$size" = extra-extra-extra-large ] && only=VisualCheck/testLists
+              only=VisualCheck; if [ "$size" = extra-extra-extra-large ]; then only=VisualCheck/testLists; fi
               xcrun simctl ui "$id" content_size "$size"
-              dir="$RUNNER_TEMP/visual/$name-$(case "$size" in large) echo normal;; extra*) echo xxxl;; *) echo largest;; esac)"
+              label=largest; if [ "$size" = large ]; then label=normal; elif [ "$size" = extra-extra-extra-large ]; then label=xxxl; fi
+              dir="$RUNNER_TEMP/visual/$name-$label"
               echo "== $type $size"
               TEST_RUNNER_VISUAL_OUT="$dir" xcodebuild test-without-building -xctestrun "$run" \
                 -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO \
