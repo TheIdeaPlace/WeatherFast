@@ -68,13 +68,14 @@ jobs:
             [ "$name" = "${{ matrix.phone }}" ] || continue
             [ "$id" = none ] && { fail=1; continue; }
             xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
-            for size in large accessibility-extra-extra-extra-large; do
+            for size in large accessibility-extra-extra-extra-large extra-extra-extra-large; do
+              only=VisualCheck; [ "$size" = extra-extra-extra-large ] && only=VisualCheck/testLists
               xcrun simctl ui "$id" content_size "$size"
-              dir="$RUNNER_TEMP/visual/$name-$([ "$size" = large ] && echo normal || echo largest)"
+              dir="$RUNNER_TEMP/visual/$name-$(case "$size" in large) echo normal;; extra*) echo xxxl;; *) echo largest;; esac)"
               echo "== $type $size"
               TEST_RUNNER_VISUAL_OUT="$dir" xcodebuild test-without-building -xctestrun "$run" \
                 -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO \
-                -only-testing:FastWeatherTests/VisualCheck > "$RUNNER_TEMP/$name-$size.log" 2>&1 || fail=1
+                -only-testing:FastWeatherTests/$only > "$RUNNER_TEMP/$name-$size.log" 2>&1 || fail=1
               grep -E "^(VISUAL|HEARD|OUTSIDE|ROWS)|error:|Executed .* tests|Test Case.*(failed|passed)" "$RUNNER_TEMP/$name-$size.log" | awk '!seen[$0]++' | cut -c1-700
               echo "$type" > "$dir/device.txt"
             done
