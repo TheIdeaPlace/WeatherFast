@@ -113,26 +113,7 @@ struct SelectCityIntent: WidgetConfigurationIntent {
 
 // MARK: - Timeline entry
 
-struct DayForecastEntry {
-    let dayName: String
-    let sfSymbol: String
-    let highTemp: String?
-    let lowTemp: String?
-    let precipProbability: Int?
-}
-
-struct WeatherEntry: TimelineEntry {
-    let date: Date
-    let cityName: String
-    let temperature: String
-    let condition: String
-    let sfSymbol: String
-    let isDay: Bool
-    let highTemp: String?
-    let lowTemp: String?
-    let precipProbability: Int?
-    let dailyForecasts: [DayForecastEntry]
-}
+// WeatherEntry and DayForecastEntry are in WidgetViews.swift
 
 extension WeatherEntry {
     static var placeholder: WeatherEntry {

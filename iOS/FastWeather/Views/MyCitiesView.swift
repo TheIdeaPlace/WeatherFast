@@ -227,9 +227,12 @@ struct MyCitiesView: View {
             .disabled(dateOffset <= -maxDaysBack)
             .accessibilityLabel("Previous day")
             
+            // Fixed size: the toolbar otherwise squeezes it to "To..."
             Text(dateDisplayString)
                 .font(.subheadline)
                 .fontWeight(.semibold)
+                .lineLimit(1)
+                .fixedSize()
                 .accessibilityLabel("Currently viewing \(accessibilityDateString)")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Swipe up for next day, swipe down for previous day")

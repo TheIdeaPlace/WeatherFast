@@ -556,6 +556,7 @@ struct CitySectionHeader: View {
     let dateOffset: Int
     let onAlertTap: (WeatherAlert) -> Void
     var locationBadge: Bool = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     @State private var alerts: [WeatherAlert] = []
     
@@ -570,49 +571,26 @@ struct CitySectionHeader: View {
     
     var body: some View {
         if let weather = weather {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 4) {
-                        if locationBadge {
-                            Image(systemName: "location.fill")
-                                .font(.caption)
-                                .foregroundColor(.accentColor)
-                                .accessibilityHidden(true)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    // No room for two columns at these sizes, so the temperature goes underneath
+                    VStack(alignment: .leading, spacing: 4) {
+                        title(weather)
+                        HStack(spacing: 8) {
+                            temperature(weather)
+                            alertBadge
                         }
-                        Text(city.displayName)
-                            .font(.headline)
-                            .lineLimit(2)
-                            .truncationMode(.tail)
                     }
-                    
-                    // UV Index badge (only during daytime)
-                    if settingsManager.settings.showUVIndexInCityList,
-                       let isDay = weather.current.isDay, isDay == 1,
-                       let uvIndex = weather.current.uvIndex {
-                        UVBadge(uvIndex: uvIndex)
-                    }
-                }
-                
-                Spacer()
-                
-                HStack(spacing: 8) {
-                    // Alert badge (if any)
-                    if let alert = highestSeverityAlert {
-                        Button(action: {
-                            onAlertTap(alert)
-                        }) {
-                            Image(systemName: alert.severity.iconName)
-                                .foregroundColor(alert.severity.color)
-                                .font(.title3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        title(weather)
+                        Spacer()
+                        HStack(spacing: 8) {
+                            alertBadge
+                            temperature(weather)
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Weather alert: \(alert.event)")
-                        .accessibilityHint("Double tap to view alert details")
-                        .transition(.scale.combined(with: .opacity))
                     }
-                    
-                    Text(formatTemperature(weather.current.temperature2m))
-                        .font(.title2.weight(.semibold))
                 }
             }
             .textCase(nil)
@@ -657,6 +635,54 @@ struct CitySectionHeader: View {
             Text(city.displayName)
                 .font(.headline)
                 .textCase(nil)
+        }
+    }
+    
+    // MARK: Pieces of the header
+    
+    private func title(_ weather: WeatherData) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                if locationBadge {
+                    Image(systemName: "location.fill")
+                        .font(.caption)
+                        .foregroundColor(.accentColor)
+                        .accessibilityHidden(true)
+                }
+                Text(city.displayName)
+                    .font(.headline)
+            }
+            
+            // UV Index badge (only during daytime)
+            if settingsManager.settings.showUVIndexInCityList,
+               let isDay = weather.current.isDay, isDay == 1,
+               let uvIndex = weather.current.uvIndex {
+                UVBadge(uvIndex: uvIndex)
+            }
+        }
+    }
+    
+    private func temperature(_ weather: WeatherData) -> some View {
+        Text(formatTemperature(weather.current.temperature2m))
+            .font(.title2.weight(.semibold))
+            .fixedSize(horizontal: true, vertical: false)
+    }
+    
+    @ViewBuilder
+    private var alertBadge: some View {
+        // Alert badge (if any)
+        if let alert = highestSeverityAlert {
+            Button(action: {
+                onAlertTap(alert)
+            }) {
+                Image(systemName: alert.severity.iconName)
+                    .foregroundColor(alert.severity.color)
+                    .font(.title3)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Weather alert: \(alert.event)")
+            .accessibilityHint("Double tap to view alert details")
+            .transition(.scale.combined(with: .opacity))
         }
     }
     
