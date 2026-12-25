@@ -109,24 +109,31 @@ final class ClippedTextTests: XCTestCase {
         flags.weatherKitAlertsEnabled = values[4]
     }
 
+    /// The flat view needs the weather to be there already.
+    private func loadSavedCities() async {
+        for city in weather.savedCities { await weather.fetchWeatherForDate(for: city, dateOffset: 0, includeHourly: true) }
+    }
+
     func testMyCitiesList() async throws {
+        await loadSavedCities()
         settings.settings.viewMode = .list
         try await assertNothingIsCut("My Cities, list", MyCitiesView(), atLeast: 20)
     }
 
     func testMyCitiesFlat() async throws {
+        await loadSavedCities()
         settings.settings.viewMode = .flat
         try await assertNothingIsCut("My Cities, flat", MyCitiesView(), atLeast: 50)
     }
 
     func testCityPageInTheUnitedStates() async throws {
-        try await assertNothingIsCut("City page, Milwaukee", NavigationStack { CityDetailView(city: milwaukee) }, atLeast: 200)
+        try await assertNothingIsCut("City page, Milwaukee", NavigationStack { CityDetailView(city: milwaukee) }, atLeast: 200, loadsItself: true)
         turnOnEveryDailyField()
-        try await assertNothingIsCut("City page with every daily field, Milwaukee", NavigationStack { CityDetailView(city: milwaukee) }, atLeast: 200)
+        try await assertNothingIsCut("City page with every daily field, Milwaukee", NavigationStack { CityDetailView(city: milwaukee) }, atLeast: 200, loadsItself: true)
     }
 
     func testCityPageInCanada() async throws {
-        try await assertNothingIsCut("City page, Toronto", NavigationStack { CityDetailView(city: toronto) }, atLeast: 200)
+        try await assertNothingIsCut("City page, Toronto", NavigationStack { CityDetailView(city: toronto) }, atLeast: 200, loadsItself: true)
     }
 
     func testBrowseRows() async throws {
@@ -148,10 +155,10 @@ final class ClippedTextTests: XCTestCase {
                        (ventura, "Violent rain showers", "101°"), (toronto, "Moderate snow fall", "-10°"), (stJohns, "Unable to load", "--°")]
             .map { WeatherEntry(date: Date(), cityName: $0.0.displayName, temperature: $0.2, condition: $0.1, sfSymbol: "cloud.bolt.rain.fill",
                                 isDay: true, highTemp: "-1°", lowTemp: "-20°", precipProbability: 100, dailyForecasts: days) }
-        for entry in entries {
-            // The home screen sizes are less the margin iOS puts around a widget's content.
-            try await assertNothingIsCut("Widgets, \(entry.cityName)", ScrollView {
-                VStack(spacing: 20) {
+        // The home screen sizes are less the margin iOS puts around a widget's content.
+        try await assertNothingIsCut("Widgets", ScrollView {
+            VStack(spacing: 20) {
+                ForEach(entries, id: \.cityName) { entry in
                     SmallWidgetView(entry: entry).frame(width: 109, height: 109)   // the smallest, on some iPads
                     SmallWidgetView(entry: entry).frame(width: 116, height: 116)
                     MediumWidgetView(entry: entry).frame(width: 289, height: 116)
@@ -159,14 +166,15 @@ final class ClippedTextTests: XCTestCase {
                     RectangularWidgetView(entry: entry).frame(width: 157, height: 72)
                     CircularWidgetView(entry: entry).frame(width: 72, height: 72)
                 }
-            }, atLeast: 25)
-        }
+            }
+        }, atLeast: 125)
     }
 
     // MARK: - Showing a screen
 
     /// Shows a screen at each text size, scrolls through it, and fails if any text in it is cut short.
-    private func assertNothingIsCut(_ name: String, _ screen: some View, atLeast: Int,
+    /// `loadsItself` is for a screen that fetches its own weather, so there's something to wait for.
+    private func assertNothingIsCut(_ name: String, _ screen: some View, atLeast: Int, loadsItself: Bool = false,
                                     file: StaticString = #filePath, line: UInt = #line) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         for size in sizes {
@@ -180,7 +188,7 @@ final class ClippedTextTests: XCTestCase {
             window.windowLevel = .alert
             window.makeKeyAndVisible()
             defer { window.isHidden = true; window.windowScene = nil }
-            try await settle(tally, atLeast: atLeast)
+            try await settle(tally, atLeast: loadsItself ? atLeast : 1)
             var reachedEnd = false
             for _ in 0..<200 {
                 guard let scroll = mainScroll(in: window) else { reachedEnd = true; break }
@@ -199,7 +207,7 @@ final class ClippedTextTests: XCTestCase {
         }
     }
 
-    /// Waits until the screen has loaded: enough text drawn, and none added for a second.
+    /// Waits until enough text is drawn and none has been added for a second, up to 20 seconds.
     private func settle(_ tally: TextTally, atLeast: Int) async throws {
         var last = -1
         var quiet = 0

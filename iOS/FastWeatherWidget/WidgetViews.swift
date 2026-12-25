@@ -49,8 +49,8 @@ struct FastWeatherWidgetEntryView: View {
 // person's text size up to a limit, because past it there is room for only a few letters.
 // What VoiceOver reads is the same whichever layout shows.
 
-/// The city's full name on one line if it fits, otherwise without its country, and then
-/// without its state or province.
+/// The city's name on one line, as full as fits: with its state and country, without the country,
+/// without the state, and last without a second name in brackets, made smaller if it has to be.
 private struct WidgetCityName: View {
     let name: String
 
@@ -63,7 +63,7 @@ private struct WidgetCityName: View {
             Text(name).lineLimit(1)
             Text(firstParts(2)).lineLimit(1)
             Text(firstParts(1)).lineLimit(1)
-            Text(firstParts(1)).fixedSize(horizontal: false, vertical: true)
+            Text(firstParts(1).components(separatedBy: " (")[0]).lineLimit(1).minimumScaleFactor(0.6)
         }
     }
 }
