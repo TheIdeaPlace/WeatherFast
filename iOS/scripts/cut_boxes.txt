@@ -4,22 +4,14 @@ PAGE small-normal city-canada-long-name-marked-01
 PAGE small-normal city-canada-long-name-marked-02
 PAGE small-normal city-canada-long-name-marked-03
 PAGE small-normal city-canada-long-name-marked-04
-  CUT 57 622 117 23 | 
 PAGE small-normal city-canada-marked-00
 PAGE small-normal city-canada-marked-01
+  LAP 47 482 8 8 | 
 PAGE small-normal city-canada-marked-02
 PAGE small-normal city-canada-marked-03
 PAGE small-normal city-canada-marked-04
 PAGE small-normal city-canada-marked-05
-  CUT 57 149 104 23 | 
-  CUT 57 222 110 23 | 
-  CUT 57 291 156 23 | 
-  CUT 57 359 103 23 | 
 PAGE small-normal city-canada-marked-06
-  CUT 57 132 150 23 | 
-  CUT 57 201 111 23 | 
-  CUT 57 274 110 23 | 
-  CUT 57 484 109 23 | 
 PAGE small-normal city-canada-marked-07
 PAGE small-normal city-canada-marked-08
 PAGE small-normal city-failed-marked-00
@@ -28,8 +20,6 @@ PAGE small-normal city-failed-marked-02
 PAGE small-normal city-failed-marked-03
 PAGE small-normal city-us-headings-marked-00
 PAGE small-normal city-us-headings-marked-01
-  CUT 34 87 292 36 | 
-  CUT 34 182 297 36 | 
 PAGE small-normal city-us-headings-marked-02
 PAGE small-normal city-us-headings-marked-03
 PAGE small-normal city-us-headings-marked-04
@@ -54,119 +44,40 @@ PAGE small-normal city-us-headings-marked-22
 PAGE small-normal city-us-headings-marked-23
 PAGE small-normal city-us-headings-marked-24
 PAGE small-normal city-us-marked-00
-  CUT 34 656 292 12 | 
 PAGE small-normal city-us-marked-01
-  CUT 34 87 292 36 | 
-  CUT 34 182 297 36 | 
 PAGE small-normal city-us-marked-02
+  LAP 47 450 8 8 | 
 PAGE small-normal city-us-marked-03
 PAGE small-normal city-us-marked-04
 PAGE small-normal city-us-marked-05
-  CUT 57 491 104 23 | 
-  CUT 57 565 110 23 | 
-  CUT 57 633 156 23 | 
 PAGE small-normal city-us-marked-06
-  CUT 57 74 156 13 | 
-  CUT 57 133 103 23 | 
-  CUT 57 475 150 23 | 
-  CUT 57 543 111 23 | 
-  CUT 57 617 110 23 | 
 PAGE small-normal city-us-marked-07
-  CUT 57 257 109 23 | 
 PAGE small-normal city-us-marked-08
 PAGE small-normal day-marked-00
 PAGE small-normal day-marked-01
 PAGE small-normal day-marked-02
 PAGE small-normal flat-marked-00
-  CUT 76 31 35 23 | 
 PAGE small-normal flat-marked-01
-  CUT 76 31 35 23 | 
 PAGE small-normal flat-marked-02
-  CUT 76 31 35 23 | 
 PAGE small-normal flat-marked-03
-  CUT 76 31 35 23 | 
 PAGE small-normal flat-marked-04
-  CUT 76 31 35 23 | 
 PAGE small-normal flat-marked-05
-  CUT 76 31 35 23 | 
 PAGE small-normal flat-marked-06
-  CUT 76 31 35 23 | 
 PAGE small-normal list-marked-00
-  CUT 76 31 35 23 | 
-  CUT 14 171 202 36 | 
-  CUT 14 294 206 36 | 
-  CUT 14 417 206 36 | 
-  CUT 14 518 235 36 | 
-  CUT 14 641 54 26 | 
 PAGE small-normal list-marked-01
-  CUT 76 31 35 23 | 
-  CUT 14 74 202 20 | 
-  CUT 14 181 206 36 | 
-  CUT 14 304 206 36 | 
-  CUT 14 405 235 36 | 
-  CUT 14 528 235 36 | 
 PAGE small-normal list-metric-marked-00
-  CUT 76 31 35 23 | 
-  CUT 14 171 189 36 | 
-  CUT 14 294 185 36 | 
-  CUT 14 417 185 36 | 
-  CUT 14 518 221 36 | 
-  CUT 14 641 54 26 | 
 PAGE small-normal list-metric-marked-01
-  CUT 76 31 35 23 | 
-  CUT 14 74 189 20 | 
-  CUT 14 181 185 36 | 
-  CUT 14 304 185 36 | 
-  CUT 14 405 221 36 | 
-  CUT 14 528 221 36 | 
 PAGE small-normal table-marked-00
-  CUT 76 31 35 23 | 
-  CUT 10 173 56 23 | 
-  CUT 128 175 62 20 | 
-  CUT 10 218 58 23 | 
-  CUT 131 220 54 20 | 
-  CUT 10 263 56 23 | 
-  CUT 131 264 54 20 | 
-  CUT 10 307 61 23 | 
-  CUT 128 309 62 20 | 
-  CUT 10 352 56 23 | 
-  CUT 128 353 62 20 | 
 PAGE small-normal widgets-marked-00
-  CUT 139 20 98 17 | 
-  CUT 55 189 143 23 | 
-  CUT 55 368 172 25 | 
 PAGE small-normal widgets-marked-01
-  CUT 86 72 100 20 | 
-  CUT 139 137 88 17 | 
-  CUT 139 252 88 18 | 
-  CUT 55 306 105 23 | 
-  CUT 188 323 138 23 | 
-  CUT 55 485 168 46 | 
 PAGE small-normal widgets-marked-02
-  CUT 70 189 105 36 | 
-  CUT 139 254 100 17 | 
-  CUT 139 369 95 18 | 
-  CUT 57 423 123 23 | 
-  CUT 208 440 111 23 | 
-  CUT 55 602 171 25 | 
 PAGE small-normal widgets-marked-03
-  CUT 70 306 117 36 | 
-  CUT 139 371 93 17 | 
-  CUT 66 540 112 23 | 
 PAGE small-normal widgets-marked-04
-  CUT 66 108 112 23 | 
 PAGE small-largest browse-marked-00
-  CUT 197 326 102 56 | 
 PAGE small-largest browse-marked-01
-  CUT 197 291 102 56 | 
 PAGE small-largest browse-marked-02
-  CUT 197 423 102 56 | 
 PAGE small-largest browse-marked-03
-  CUT 197 197 102 56 | 
-  CUT 197 482 102 56 | 
 PAGE small-largest browse-marked-04
-  CUT 197 132 102 56 | 
-  CUT 197 541 102 56 | 
 PAGE small-largest city-canada-long-name-marked-00
 PAGE small-largest city-canada-long-name-marked-01
 PAGE small-largest city-canada-long-name-marked-02
@@ -189,16 +100,17 @@ PAGE small-largest city-canada-long-name-marked-18
 PAGE small-largest city-canada-long-name-marked-19
 PAGE small-largest city-canada-long-name-marked-20
 PAGE small-largest city-canada-long-name-marked-21
-  CUT 99 323 56 63 | 
 PAGE small-largest city-canada-long-name-marked-22
 PAGE small-largest city-canada-long-name-marked-23
-  CUT 99 384 64 63 | 
 PAGE small-largest city-canada-marked-00
 PAGE small-largest city-canada-marked-01
 PAGE small-largest city-canada-marked-02
 PAGE small-largest city-canada-marked-03
 PAGE small-largest city-canada-marked-04
 PAGE small-largest city-canada-marked-05
+  LAP 60 520 26 26 | 
+  LAP 45 531 9 4 | 
+  LAP 91 531 9 4 | 
 PAGE small-largest city-canada-marked-06
 PAGE small-largest city-canada-marked-07
 PAGE small-largest city-canada-marked-08
@@ -216,38 +128,22 @@ PAGE small-largest city-canada-marked-19
 PAGE small-largest city-canada-marked-20
 PAGE small-largest city-canada-marked-21
 PAGE small-largest city-canada-marked-22
-  CUT 99 109 56 63 | 
 PAGE small-largest city-canada-marked-23
-  CUT 99 181 64 63 | 
 PAGE small-largest city-canada-marked-24
-  CUT 99 140 65 63 | 
 PAGE small-largest city-canada-marked-25
-  CUT 99 99 56 63 | 
 PAGE small-largest city-canada-marked-26
-  CUT 99 171 65 63 | 
 PAGE small-largest city-canada-marked-27
-  CUT 99 192 61 63 | 
 PAGE small-largest city-canada-marked-28
-  CUT 103 337 70 63 | 
 PAGE small-largest city-canada-marked-29
-  CUT 99 409 103 63 | 
 PAGE small-largest city-canada-marked-30
-  CUT 99 492 65 63 | 
 PAGE small-largest city-canada-marked-31
-  CUT 99 513 63 63 | 
 PAGE small-largest city-canada-marked-32
-  CUT 99 585 64 63 | 
 PAGE small-largest city-canada-marked-33
 PAGE small-largest city-canada-marked-34
-  CUT 99 99 68 63 | 
 PAGE small-largest city-canada-marked-35
-  CUT 107 244 61 63 | 
 PAGE small-largest city-canada-marked-36
-  CUT 99 378 56 63 | 
 PAGE small-largest city-canada-marked-37
-  CUT 99 399 65 63 | 
 PAGE small-largest city-canada-marked-38
-  CUT 99 420 59 63 | 
 PAGE small-largest city-canada-marked-39
 PAGE small-largest city-canada-marked-40
 PAGE small-largest city-canada-marked-41
@@ -268,14 +164,10 @@ PAGE small-largest city-failed-marked-11
 PAGE small-largest city-us-headings-marked-00
 PAGE small-largest city-us-headings-marked-01
 PAGE small-largest city-us-headings-marked-02
-  CUT 34 359 267 107 | 
 PAGE small-largest city-us-headings-marked-03
-  CUT 34 125 246 107 | 
 PAGE small-largest city-us-headings-marked-04
 PAGE small-largest city-us-headings-marked-05
-  CUT 42 574 297 93 | 
 PAGE small-largest city-us-headings-marked-06
-  CUT 42 74 297 89 | 
 PAGE small-largest city-us-headings-marked-07
 PAGE small-largest city-us-headings-marked-08
 PAGE small-largest city-us-headings-marked-09
@@ -312,18 +204,17 @@ PAGE small-largest city-us-headings-marked-39
 PAGE small-largest city-us-marked-00
 PAGE small-largest city-us-marked-01
 PAGE small-largest city-us-marked-02
-  CUT 34 359 267 107 | 
 PAGE small-largest city-us-marked-03
-  CUT 34 125 246 107 | 
 PAGE small-largest city-us-marked-04
 PAGE small-largest city-us-marked-05
-  CUT 42 574 297 93 | 
 PAGE small-largest city-us-marked-06
-  CUT 42 74 297 89 | 
 PAGE small-largest city-us-marked-07
 PAGE small-largest city-us-marked-08
 PAGE small-largest city-us-marked-09
 PAGE small-largest city-us-marked-10
+  LAP 60 208 26 26 | 
+  LAP 45 219 9 4 | 
+  LAP 91 219 9 4 | 
 PAGE small-largest city-us-marked-11
 PAGE small-largest city-us-marked-12
 PAGE small-largest city-us-marked-13
@@ -337,40 +228,23 @@ PAGE small-largest city-us-marked-20
 PAGE small-largest city-us-marked-21
 PAGE small-largest city-us-marked-22
 PAGE small-largest city-us-marked-23
-  CUT 99 284 56 63 | 
 PAGE small-largest city-us-marked-24
-  CUT 99 356 64 63 | 
 PAGE small-largest city-us-marked-25
-  CUT 99 315 65 63 | 
 PAGE small-largest city-us-marked-26
-  CUT 99 274 56 63 | 
 PAGE small-largest city-us-marked-27
-  CUT 99 346 65 63 | 
 PAGE small-largest city-us-marked-28
-  CUT 99 367 61 63 | 
 PAGE small-largest city-us-marked-29
-  CUT 103 511 70 63 | 
 PAGE small-largest city-us-marked-30
-  CUT 99 583 103 63 | 
 PAGE small-largest city-us-marked-31
 PAGE small-largest city-us-marked-32
-  CUT 99 98 65 63 | 
 PAGE small-largest city-us-marked-33
-  CUT 99 119 63 63 | 
 PAGE small-largest city-us-marked-34
-  CUT 99 191 64 63 | 
 PAGE small-largest city-us-marked-35
-  CUT 99 274 68 63 | 
 PAGE small-largest city-us-marked-36
-  CUT 107 419 61 63 | 
 PAGE small-largest city-us-marked-37
-  CUT 99 552 56 63 | 
 PAGE small-largest city-us-marked-38
-  CUT 99 573 65 63 | 
 PAGE small-largest city-us-marked-39
-  CUT 99 594 59 63 | 
 PAGE small-largest city-us-marked-40
-  CUT 99 74 59 15 | 
 PAGE small-largest city-us-marked-41
 PAGE small-largest city-us-marked-42
 PAGE small-largest city-us-marked-43
@@ -382,203 +256,57 @@ PAGE small-largest day-marked-02
 PAGE small-largest day-marked-03
 PAGE small-largest day-marked-04
 PAGE small-largest day-marked-05
+  LAP 68 567 7 3 | 
 PAGE small-largest day-marked-06
+  LAP 68 174 7 3 | 
+  LAP 68 311 7 4 | 
 PAGE small-largest flat-marked-00
-  CUT 85 28 31 28 | 
-  CUT 14 158 164 130 | 
 PAGE small-largest flat-marked-01
-  CUT 85 28 31 28 | 
 PAGE small-largest flat-marked-02
-  CUT 85 28 31 28 | 
 PAGE small-largest flat-marked-03
-  CUT 85 28 31 28 | 
 PAGE small-largest flat-marked-04
-  CUT 85 28 31 28 | 
-  CUT 14 222 160 130 | 
 PAGE small-largest flat-marked-05
-  CUT 85 28 31 28 | 
 PAGE small-largest flat-marked-06
-  CUT 85 28 31 28 | 
 PAGE small-largest flat-marked-07
-  CUT 85 28 31 28 | 
-  CUT 14 647 161 20 | 
 PAGE small-largest flat-marked-08
-  CUT 85 28 31 28 | 
-  CUT 14 162 161 130 | 
 PAGE small-largest flat-marked-09
-  CUT 85 28 31 28 | 
 PAGE small-largest flat-marked-10
-  CUT 85 28 31 28 | 
 PAGE small-largest flat-marked-11
-  CUT 85 28 31 28 | 
-  CUT 14 588 51 79 | 
 PAGE small-largest list-marked-00
-  CUT 85 28 31 28 | 
-  CUT 14 305 146 237 | 
 PAGE small-largest list-marked-01
-  CUT 85 28 31 28 | 
-  CUT 14 372 146 236 | 
 PAGE small-largest list-marked-02
-  CUT 85 28 31 28 | 
-  CUT 14 74 141 48 | 
-  CUT 14 438 141 229 | 
 PAGE small-largest list-marked-03
-  CUT 85 28 31 28 | 
-  CUT 14 74 141 234 | 
-  CUT 14 487 142 180 | 
 PAGE small-largest list-marked-04
-  CUT 85 28 31 28 | 
-  CUT 14 74 141 15 | 
-  CUT 14 268 146 236 | 
-  CUT 14 546 124 121 | 
 PAGE small-largest list-marked-05
-  CUT 85 28 31 28 | 
-  CUT 14 74 146 211 | 
-  CUT 14 327 146 236 | 
 PAGE small-largest list-metric-marked-00
-  CUT 85 28 31 28 | 
-  CUT 14 331 146 236 | 
 PAGE small-largest list-metric-marked-01
-  CUT 85 28 31 28 | 
-  CUT 14 448 146 219 | 
 PAGE small-largest list-metric-marked-02
-  CUT 85 28 31 28 | 
-  CUT 14 74 146 150 | 
-  CUT 14 591 47 76 | 
 PAGE small-largest list-metric-marked-03
-  CUT 85 28 31 28 | 
-  CUT 14 105 141 236 | 
-  CUT 14 574 155 93 | 
 PAGE small-largest list-metric-marked-04
-  CUT 85 28 31 28 | 
-  CUT 14 240 155 236 | 
-  CUT 14 574 124 93 | 
 PAGE small-largest list-metric-marked-05
-  CUT 85 28 31 28 | 
-  CUT 14 74 155 127 | 
-  CUT 14 299 146 236 | 
 PAGE small-largest table-marked-00
-  CUT 85 28 31 28 | 
-  CUT 10 137 113 281 | 
-  CUT 125 137 60 136 | 
-  CUT 191 137 56 136 | 
-  CUT 314 137 57 136 | 
-  CUT 253 178 56 95 | 
-  CUT 129 313 56 101 | 
-  CUT 198 313 49 101 | 
-  CUT 253 313 56 101 | 
-  CUT 314 313 57 101 | 
 PAGE small-largest widgets-marked-00
-  CUT 139 122 77 46 | 
-  CUT 64 180 99 51 | 
-  CUT 192 180 119 12 | 
-  CUT 233 196 71 56 | 
-  CUT 237 255 50 56 | 
-  CUT 55 340 165 92 | 
-  CUT 55 450 36 64 | 
-  CUT 250 450 70 64 | 
-  CUT 55 523 34 63 | 
-  CUT 250 523 70 63 | 
-  CUT 55 595 34 63 | 
-  CUT 250 595 70 63 | 
 PAGE small-largest widgets-marked-01
-  CUT 250 16 70 20 | 
-  CUT 55 17 34 19 | 
-  CUT 124 54 33 38 | 
-  CUT 195 54 31 38 | 
-  CUT 70 93 55 32 | 
-  CUT 146 93 79 32 | 
-  CUT 139 239 96 46 | 
-  CUT 63 297 105 51 | 
-  CUT 196 297 116 12 | 
-  CUT 237 313 71 56 | 
-  CUT 241 372 50 56 | 
-  CUT 55 457 165 92 | 
-  CUT 55 567 36 63 | 
-  CUT 250 567 70 63 | 
-  CUT 55 640 34 27 | 
-  CUT 250 640 70 27 | 
 PAGE small-largest widgets-marked-02
-  CUT 55 18 34 62 | 
-  CUT 250 18 70 62 | 
-  CUT 55 90 34 63 | 
-  CUT 250 90 70 63 | 
-  CUT 124 171 33 38 | 
-  CUT 195 171 31 38 | 
-  CUT 70 210 71 32 | 
-  CUT 162 210 63 32 | 
-  CUT 139 356 84 46 | 
-  CUT 67 414 101 51 | 
-  CUT 197 414 101 12 | 
-  CUT 238 430 70 56 | 
-  CUT 242 489 49 56 | 
-  CUT 55 574 165 92 | 
 PAGE small-largest widgets-marked-03
-  CUT 100 17 102 26 | 
-  CUT 55 62 36 63 | 
-  CUT 250 62 70 63 | 
-  CUT 55 134 34 63 | 
-  CUT 250 134 70 63 | 
-  CUT 55 207 34 63 | 
-  CUT 250 207 70 63 | 
-  CUT 124 288 54 38 | 
-  CUT 195 288 31 38 | 
-  CUT 70 327 81 32 | 
-  CUT 162 327 63 31 | 
-  CUT 139 473 78 46 | 
-  CUT 58 531 119 50 | 
-  CUT 206 531 95 12 | 
-  CUT 247 547 70 56 | 
-  CUT 251 606 50 55 | 
 PAGE small-largest widgets-marked-04
-  CUT 139 41 78 46 | 
-  CUT 58 99 119 51 | 
-  CUT 206 99 95 12 | 
-  CUT 247 115 71 56 | 
-  CUT 251 174 50 56 | 
-  CUT 55 259 193 92 | 
-  CUT 55 370 36 63 | 
-  CUT 250 370 70 63 | 
-  CUT 55 442 34 63 | 
-  CUT 250 442 70 63 | 
-  CUT 55 514 34 63 | 
-  CUT 250 514 70 63 | 
-  CUT 124 595 33 39 | 
-  CUT 195 595 30 39 | 
-  CUT 70 635 75 31 | 
-  CUT 162 635 64 31 | 
 PAGE large-normal browse-marked-00
 PAGE large-normal city-canada-long-name-marked-00
 PAGE large-normal city-canada-long-name-marked-01
 PAGE large-normal city-canada-long-name-marked-02
 PAGE large-normal city-canada-long-name-marked-03
-  CUT 57 510 144 23 | 
-  CUT 57 573 138 23 | 
-  CUT 57 699 131 23 | 
 PAGE large-normal city-canada-long-name-marked-04
-  CUT 57 228 202 23 | 
-  CUT 57 291 139 23 | 
-  CUT 57 354 130 23 | 
-  CUT 57 539 137 23 | 
 PAGE large-normal city-canada-marked-00
 PAGE large-normal city-canada-marked-01
+  LAP 47 298 8 8 | 
 PAGE large-normal city-canada-marked-02
 PAGE large-normal city-canada-marked-03
-  CUT 57 586 157 23 | 
-  CUT 57 649 165 23 | 
 PAGE large-normal city-canada-marked-04
-  CUT 57 304 224 23 | 
-  CUT 57 367 156 23 | 
-  CUT 57 430 159 23 | 
-  CUT 57 615 164 23 | 
 PAGE large-normal city-canada-marked-05
-  CUT 57 141 164 23 | 
 PAGE large-normal city-failed-marked-00
 PAGE large-normal city-failed-marked-01
 PAGE large-normal city-failed-marked-02
 PAGE large-normal city-failed-marked-03
-  CUT 57 745 169 23 | 
-  CUT 57 808 156 23 | 
 PAGE large-normal city-us-headings-marked-00
 PAGE large-normal city-us-headings-marked-01
 PAGE large-normal city-us-headings-marked-02
@@ -602,86 +330,30 @@ PAGE large-normal city-us-headings-marked-19
 PAGE large-normal city-us-headings-marked-20
 PAGE large-normal city-us-headings-marked-21
 PAGE large-normal city-us-marked-00
-  CUT 34 697 360 35 | 
-  CUT 34 792 359 36 | 
 PAGE large-normal city-us-marked-01
+  LAP 47 792 8 8 | 
 PAGE large-normal city-us-marked-02
 PAGE large-normal city-us-marked-03
-  CUT 57 943 157 14 | 
 PAGE large-normal city-us-marked-04
-  CUT 57 161 157 23 | 
-  CUT 57 224 165 23 | 
-  CUT 57 660 224 23 | 
-  CUT 57 723 156 23 | 
-  CUT 57 786 159 23 | 
 PAGE large-normal city-us-marked-05
-  CUT 57 190 164 23 | 
 PAGE large-normal city-us-marked-06
-  CUT 57 140 164 23 | 
 PAGE large-normal day-marked-00
 PAGE large-normal day-marked-01
 PAGE large-normal flat-marked-00
-  CUT 81 73 35 23 | 
 PAGE large-normal flat-marked-01
-  CUT 81 73 35 23 | 
 PAGE large-normal flat-marked-02
-  CUT 81 73 35 23 | 
 PAGE large-normal flat-marked-03
-  CUT 81 73 35 23 | 
 PAGE large-normal list-marked-00
-  CUT 81 73 35 23 | 
-  CUT 18 213 262 35 | 
 PAGE large-normal list-metric-marked-00
-  CUT 81 73 35 23 | 
-  CUT 18 213 238 35 | 
-  CUT 18 336 236 35 | 
-  CUT 18 458 236 36 | 
-  CUT 18 559 280 35 | 
-  CUT 18 682 280 35 | 
 PAGE large-normal table-marked-00
-  CUT 81 73 35 23 | 
-  CUT 10 215 93 23 | 
-  CUT 172 217 68 19 | 
-  CUT 10 260 89 23 | 
-  CUT 172 261 62 20 | 
-  CUT 10 304 90 23 | 
-  CUT 172 306 62 19 | 
-  CUT 10 348 89 23 | 
-  CUT 172 350 68 19 | 
-  CUT 10 393 89 23 | 
-  CUT 172 394 68 20 | 
 PAGE large-normal widgets-marked-00
-  CUT 161 71 119 20 | 
-  CUT 111 839 114 20 | 
-  CUT 161 913 122 19 | 
 PAGE large-normal widgets-marked-01
-  CUT 161 77 122 20 | 
-  CUT 161 193 113 18 | 
-  CUT 69 270 143 23 | 
-  CUT 234 278 138 23 | 
-  CUT 66 460 202 26 | 
-  CUT 95 845 137 36 | 
-  CUT 161 919 114 19 | 
 PAGE large-normal widgets-marked-02
-  CUT 161 83 114 20 | 
-  CUT 71 276 137 23 | 
-  CUT 95 851 132 36 | 
 PAGE large-normal widgets-marked-03
-  CUT 95 50 92 13 | 
 PAGE large-largest browse-marked-00
-  CUT 224 368 125 56 | 
-  CUT 224 715 125 55 | 
 PAGE large-largest browse-marked-01
-  CUT 224 197 125 56 | 
-  CUT 224 605 125 56 | 
-  CUT 224 890 125 56 | 
 PAGE large-largest browse-marked-02
-  CUT 224 453 125 56 | 
-  CUT 224 737 125 56 | 
 PAGE large-largest browse-marked-03
-  CUT 224 116 125 43 | 
-  CUT 224 388 125 56 | 
-  CUT 224 796 125 56 | 
 PAGE large-largest city-canada-long-name-marked-00
 PAGE large-largest city-canada-long-name-marked-01
 PAGE large-largest city-canada-long-name-marked-02
@@ -696,35 +368,23 @@ PAGE large-largest city-canada-long-name-marked-10
 PAGE large-largest city-canada-long-name-marked-11
 PAGE large-largest city-canada-long-name-marked-12
 PAGE large-largest city-canada-long-name-marked-13
-  CUT 99 186 85 63 | 
 PAGE large-largest city-canada-long-name-marked-14
-  CUT 99 169 92 63 | 
-  CUT 99 820 93 63 | 
 PAGE large-largest city-canada-long-name-marked-15
-  CUT 99 690 86 63 | 
 PAGE large-largest city-canada-long-name-marked-16
-  CUT 99 672 94 63 | 
 PAGE large-largest city-canada-long-name-marked-17
-  CUT 99 666 89 63 | 
 PAGE large-largest city-canada-long-name-marked-18
-  CUT 103 598 93 63 | 
 PAGE large-largest city-canada-long-name-marked-19
-  CUT 99 456 143 63 | 
 PAGE large-largest city-canada-long-name-marked-20
-  CUT 99 326 94 63 | 
-  CUT 99 853 91 64 | 
 PAGE large-largest city-canada-long-name-marked-21
-  CUT 99 116 91 19 | 
-  CUT 99 650 93 63 | 
 PAGE large-largest city-canada-long-name-marked-22
-  CUT 99 396 92 63 | 
 PAGE large-largest city-canada-long-name-marked-23
-  CUT 108 266 85 63 | 
-  CUT 99 906 85 50 | 
 PAGE large-largest city-canada-marked-00
 PAGE large-largest city-canada-marked-01
 PAGE large-largest city-canada-marked-02
 PAGE large-largest city-canada-marked-03
+  LAP 60 565 26 25 | 
+  LAP 45 576 10 4 | 
+  LAP 91 576 10 4 | 
 PAGE large-largest city-canada-marked-04
 PAGE large-largest city-canada-marked-05
 PAGE large-largest city-canada-marked-06
@@ -735,31 +395,14 @@ PAGE large-largest city-canada-marked-10
 PAGE large-largest city-canada-marked-11
 PAGE large-largest city-canada-marked-12
 PAGE large-largest city-canada-marked-13
-  CUT 99 564 86 63 | 
 PAGE large-largest city-canada-marked-14
-  CUT 99 299 92 63 | 
-  CUT 99 738 93 63 | 
 PAGE large-largest city-canada-marked-15
-  CUT 99 397 85 63 | 
-  CUT 99 913 94 43 | 
 PAGE large-largest city-canada-marked-16
-  CUT 99 132 94 63 | 
-  CUT 99 571 90 63 | 
 PAGE large-largest city-canada-marked-17
-  CUT 103 292 93 63 | 
-  CUT 99 746 143 63 | 
 PAGE large-largest city-canada-marked-18
-  CUT 99 404 94 63 | 
-  CUT 99 844 91 64 | 
 PAGE large-largest city-canada-marked-19
-  CUT 99 116 91 10 | 
-  CUT 99 579 93 63 | 
 PAGE large-largest city-canada-marked-20
-  CUT 99 212 92 63 | 
-  CUT 108 627 85 63 | 
 PAGE large-largest city-canada-marked-21
-  CUT 99 361 86 64 | 
-  CUT 99 801 93 63 | 
 PAGE large-largest city-canada-marked-22
 PAGE large-largest city-canada-marked-23
 PAGE large-largest city-canada-marked-24
@@ -776,13 +419,10 @@ PAGE large-largest city-failed-marked-08
 PAGE large-largest city-failed-marked-09
 PAGE large-largest city-failed-marked-10
 PAGE large-largest city-failed-marked-11
-  CUT 99 199 90 63 | 
-  CUT 103 715 93 63 | 
 PAGE large-largest city-us-headings-marked-00
 PAGE large-largest city-us-headings-marked-01
 PAGE large-largest city-us-headings-marked-02
 PAGE large-largest city-us-headings-marked-03
-  CUT 42 514 336 158 | 
 PAGE large-largest city-us-headings-marked-04
 PAGE large-largest city-us-headings-marked-05
 PAGE large-largest city-us-headings-marked-06
@@ -821,14 +461,15 @@ PAGE large-largest city-us-headings-marked-38
 PAGE large-largest city-us-headings-marked-39
 PAGE large-largest city-us-marked-00
 PAGE large-largest city-us-marked-01
-  CUT 34 502 319 107 | 
-  CUT 34 775 314 106 | 
 PAGE large-largest city-us-marked-02
 PAGE large-largest city-us-marked-03
-  CUT 42 514 336 158 | 
 PAGE large-largest city-us-marked-04
 PAGE large-largest city-us-marked-05
+  LAP 61 947 24 9 | 
 PAGE large-largest city-us-marked-06
+  LAP 60 165 26 26 | 
+  LAP 45 176 10 4 | 
+  LAP 91 176 10 4 | 
 PAGE large-largest city-us-marked-07
 PAGE large-largest city-us-marked-08
 PAGE large-largest city-us-marked-09
@@ -837,29 +478,14 @@ PAGE large-largest city-us-marked-11
 PAGE large-largest city-us-marked-12
 PAGE large-largest city-us-marked-13
 PAGE large-largest city-us-marked-14
-  CUT 99 170 86 63 | 
-  CUT 99 687 92 63 | 
 PAGE large-largest city-us-marked-15
-  CUT 99 345 93 63 | 
-  CUT 99 785 85 63 | 
 PAGE large-largest city-us-marked-16
-  CUT 99 520 94 63 | 
 PAGE large-largest city-us-marked-17
-  CUT 99 178 90 63 | 
-  CUT 103 680 93 63 | 
 PAGE large-largest city-us-marked-18
-  CUT 99 353 143 63 | 
-  CUT 99 793 94 63 | 
 PAGE large-largest city-us-marked-19
-  CUT 99 451 91 63 | 
 PAGE large-largest city-us-marked-20
-  CUT 99 186 93 63 | 
-  CUT 99 600 92 63 | 
 PAGE large-largest city-us-marked-21
-  CUT 108 233 85 63 | 
-  CUT 99 750 86 63 | 
 PAGE large-largest city-us-marked-22
-  CUT 99 408 93 63 | 
 PAGE large-largest city-us-marked-23
 PAGE large-largest city-us-marked-24
 PAGE large-largest city-us-marked-25
@@ -868,150 +494,29 @@ PAGE large-largest day-marked-00
 PAGE large-largest day-marked-01
 PAGE large-largest day-marked-02
 PAGE large-largest day-marked-03
+  LAP 68 618 7 4 | 
 PAGE large-largest day-marked-04
+  LAP 68 428 7 4 | 
 PAGE large-largest flat-marked-00
-  CUT 89 70 30 27 | 
-  CUT 18 200 196 130 | 
 PAGE large-largest flat-marked-01
-  CUT 89 70 30 27 | 
 PAGE large-largest flat-marked-02
-  CUT 89 70 30 27 | 
-  CUT 18 240 189 130 | 
 PAGE large-largest flat-marked-03
-  CUT 89 70 30 27 | 
 PAGE large-largest flat-marked-04
-  CUT 89 70 30 27 | 
-  CUT 18 281 190 130 | 
 PAGE large-largest flat-marked-05
-  CUT 89 70 30 27 | 
 PAGE large-largest flat-marked-06
-  CUT 89 70 30 27 | 
-  CUT 18 321 224 130 | 
 PAGE large-largest flat-marked-07
-  CUT 89 70 30 27 | 
 PAGE large-largest flat-marked-08
-  CUT 89 70 30 27 | 
-  CUT 18 357 208 130 | 
 PAGE large-largest flat-marked-09
-  CUT 89 70 30 27 | 
 PAGE large-largest flat-marked-10
-  CUT 89 70 30 27 | 
 PAGE large-largest flat-marked-11
-  CUT 89 70 30 27 | 
 PAGE large-largest list-marked-00
-  CUT 89 70 30 27 | 
-  CUT 18 238 160 236 | 
-  CUT 18 572 174 236 | 
-  CUT 18 906 65 50 | 
 PAGE large-largest list-marked-01
-  CUT 89 70 30 27 | 
-  CUT 18 173 174 236 | 
-  CUT 18 479 172 236 | 
-  CUT 18 756 167 200 | 
 PAGE large-largest list-marked-02
-  CUT 89 70 30 27 | 
-  CUT 18 116 174 153 | 
-  CUT 18 338 172 237 | 
-  CUT 18 616 167 236 | 
 PAGE large-largest list-metric-marked-00
-  CUT 89 70 30 27 | 
-  CUT 18 263 160 237 | 
-  CUT 18 648 174 236 | 
 PAGE large-largest list-metric-marked-01
-  CUT 89 70 30 27 | 
-  CUT 18 116 174 36 | 
-  CUT 18 300 174 237 | 
-  CUT 18 631 196 237 | 
-  CUT 18 909 66 47 | 
 PAGE large-largest list-metric-marked-02
-  CUT 89 70 30 27 | 
-  CUT 18 116 174 127 | 
-  CUT 18 338 196 237 | 
-  CUT 18 616 184 236 | 
 PAGE large-largest table-marked-00
-  CUT 89 70 30 27 | 
-  CUT 113 179 53 277 | 
-  CUT 174 179 60 277 | 
-  CUT 245 179 56 277 | 
-  CUT 379 179 57 277 | 
-  CUT 10 216 88 243 | 
-  CUT 312 220 56 236 | 
-  CUT 36 316 50 9 | 
-  CUT 50 406 43 9 | 
 PAGE large-largest widgets-marked-00
-  CUT 161 62 87 9 | 
-  CUT 161 174 115 58 | 
-  CUT 72 244 135 62 | 
-  CUT 236 244 132 24 | 
-  CUT 276 271 88 56 | 
-  CUT 280 330 76 55 | 
-  CUT 236 401 132 13 | 
-  CUT 66 438 204 109 | 
-  CUT 66 566 37 63 | 
-  CUT 304 566 70 63 | 
-  CUT 66 638 34 63 | 
-  CUT 304 638 70 63 | 
-  CUT 66 710 34 63 | 
-  CUT 304 710 70 63 | 
-  CUT 66 783 34 24 | 
-  CUT 304 783 70 25 | 
-  CUT 95 820 87 71 | 
-  CUT 186 820 79 71 | 
-  CUT 161 904 113 9 | 
 PAGE large-largest widgets-marked-01
-  CUT 161 180 117 58 | 
-  CUT 76 250 128 62 | 
-  CUT 232 250 116 24 | 
-  CUT 273 277 88 56 | 
-  CUT 277 336 76 55 | 
-  CUT 232 407 132 13 | 
-  CUT 66 432 210 121 | 
-  CUT 66 572 37 63 | 
-  CUT 304 572 70 63 | 
-  CUT 66 644 34 63 | 
-  CUT 304 644 70 63 | 
-  CUT 66 716 34 63 | 
-  CUT 304 716 70 63 | 
-  CUT 66 789 34 24 | 
-  CUT 304 789 70 25 | 
-  CUT 95 826 87 71 | 
-  CUT 186 826 79 71 | 
-  CUT 161 910 113 9 | 
 PAGE large-largest widgets-marked-02
-  CUT 161 186 115 58 | 
-  CUT 76 256 128 62 | 
-  CUT 232 256 129 24 | 
-  CUT 273 283 88 56 | 
-  CUT 277 342 76 55 | 
-  CUT 232 413 132 13 | 
-  CUT 66 438 208 121 | 
-  CUT 66 578 37 63 | 
-  CUT 304 578 70 63 | 
-  CUT 66 650 34 63 | 
-  CUT 304 650 70 63 | 
-  CUT 66 722 34 63 | 
-  CUT 304 722 70 63 | 
-  CUT 66 795 34 24 | 
-  CUT 304 795 70 25 | 
-  CUT 95 832 170 71 | 
-  CUT 161 916 105 9 | 
 PAGE large-largest widgets-marked-03
-  CUT 186 46 17 34 | 
-  CUT 161 92 105 9 | 
-  CUT 161 204 115 58 | 
-  CUT 80 274 119 62 | 
-  CUT 228 274 119 24 | 
-  CUT 269 301 87 56 | 
-  CUT 273 360 76 55 | 
-  CUT 228 431 132 13 | 
-  CUT 66 456 233 14 | 
-  CUT 66 596 37 63 | 
-  CUT 304 596 70 63 | 
-  CUT 66 668 34 63 | 
-  CUT 304 668 70 63 | 
-  CUT 66 740 34 63 | 
-  CUT 304 740 70 63 | 
-  CUT 66 813 34 24 | 
-  CUT 304 813 70 25 | 
-  CUT 95 850 87 71 | 
-  CUT 186 850 79 71 | 

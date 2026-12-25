@@ -39,10 +39,19 @@ def page(file, boxes):
             out.append(f"  PLAIN {moved.sum()} of {moved.size} pixels differ away from the outlines")
     return "\n".join(out)
 
-boxes, key = {}, None
+# Second look: do unmarked pages say the same, and are the "overlaps" just red weather symbols?
+laps, key = {}, None
 for line in Path(sys.argv[2]).read_text().splitlines():
     if line.startswith("PAGE"): key = tuple(line.split()[1:3])
-    elif "CUT" in line: boxes.setdefault(key, []).append([int(v) for v in line.split("|")[0].split()[1:5]])
-files = sorted(Path(sys.argv[1]).glob("*/*-marked-*.png"))
+    elif "LAP" in line:
+        x, y, w, h = [int(v) for v in line.split("|")[0].split()[1:5]]
+        file = Path(sys.argv[1]) / key[0] / (key[1] + ".png")
+        im = Image.open(file).convert("RGB"); k = im.width / (375 if key[0].startswith("small") else 440)
+        a = np.array(im.crop([int(v * k) for v in (x, y, x + w, y + h)])).astype(int)
+        red = (a[..., 0] > 185) & (a[..., 1] < 110) & (a[..., 2] < 110)
+        print(f"LAP {key[0]} {key[1]} {x} {y}: {100 * red.mean():.0f}% red with no bars drawn")
+def plain(file):
+    im = Image.open(file).convert("RGB"); k = im.width / (375 if file.parent.name.startswith("small") else 440)
+    return "\n".join([f"PAGE {file.parent.name} {file.stem}"] + ["  T " + l for l in read(im.resize((int(im.width * 3 / k), int(im.height * 3 / k)), Image.LANCZOS), 4)])
 with ThreadPoolExecutor(4) as pool:
-    for text in pool.map(lambda f: page(f, boxes.get((f.parent.name, f.stem), [])), files): print(text)
+    for text in pool.map(plain, sorted(Path(sys.argv[1]).glob("*/*-plain-*.png"))): print(text)
