@@ -34,11 +34,9 @@ jobs:
       - name: Take the pictures
         run: |
           set -uo pipefail
-          runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];print(sorted(r,key=lambda x:[int(n) for n in x['version'].split('.')])[-1]['identifier'])")
-          echo "$runtime"
-          pick() { for type in "$@"; do id=$(xcrun simctl create "check-$type" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime" 2>/dev/null) && { echo "$type $id"; return; }; done; echo "none none"; }
-          read -r small_type small <<< "$(pick iPhone-SE-3rd-generation iPhone-13-mini iPhone-12-mini iPhone-16e iPhone-17e)"
-          read -r large_type large <<< "$(pick iPhone-18-Pro-Max iPhone-17-Pro-Max iPhone-16-Pro-Max)"
+          python3 iOS/scripts/pick_simulators.py > "$RUNNER_TEMP/picked"
+          read -r small_type small < "$RUNNER_TEMP/picked"
+          read -r large_type large < <(tail -1 "$RUNNER_TEMP/picked")
           echo "small: $small_type, large: $large_type"
           mkdir -p "$RUNNER_TEMP/visual"
           run=$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)
