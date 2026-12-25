@@ -1,0 +1,70 @@
+name: Visual check (temporary)
+
+on:
+  push:
+    branches: [probe/visual-check]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    name: Pictures
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create Secrets.swift
+        run: |
+          cat > iOS/FastWeather/Services/Secrets.swift << 'END'
+          enum Secrets {
+              static let airNowAPIKey: String? = nil
+          }
+          END
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project iOS/FastWeather.xcodeproj -scheme FastWeather \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error:|warning: .*VisualCheck|BUILD|\*\*" 
+
+      - name: Take the pictures
+        run: |
+          set -uo pipefail
+          runtime=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];print(sorted(r,key=lambda x:[int(n) for n in x['version'].split('.')])[-1]['identifier'])")
+          echo "$runtime"
+          pick() { for type in "$@"; do id=$(xcrun simctl create "check-$type" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime" 2>/dev/null) && { echo "$type $id"; return; }; done; echo "none none"; }
+          read -r small_type small <<< "$(pick iPhone-SE-3rd-generation iPhone-13-mini iPhone-12-mini iPhone-16e iPhone-17e)"
+          read -r large_type large <<< "$(pick iPhone-18-Pro-Max iPhone-17-Pro-Max iPhone-16-Pro-Max)"
+          echo "small: $small_type, large: $large_type"
+          mkdir -p "$RUNNER_TEMP/visual"
+          run=$(ls "$RUNNER_TEMP"/dd/Build/Products/*.xctestrun | head -1)
+          fail=0
+          for device in "small $small $small_type" "large $large $large_type"; do
+            read -r name id type <<< "$device"
+            [ "$id" = none ] && { fail=1; continue; }
+            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+            for size in large accessibility-extra-extra-extra-large; do
+              xcrun simctl ui "$id" content_size "$size"
+              dir="$RUNNER_TEMP/visual/$name-$([ "$size" = large ] && echo normal || echo largest)"
+              echo "== $type $size"
+              TEST_RUNNER_VISUAL_OUT="$dir" xcodebuild test-without-building -xctestrun "$run" \
+                -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO \
+                -only-testing:FastWeatherTests/VisualCheck > "$RUNNER_TEMP/$name-$size.log" 2>&1 || fail=1
+              grep -E "VISUAL|error:|Executed|Test Case.*(failed|passed)" "$RUNNER_TEMP/$name-$size.log" | sort -u | tail -60
+              echo "$type" > "$dir/device.txt"
+            done
+            xcrun simctl shutdown "$id"
+          done
+          du -sh "$RUNNER_TEMP/visual"
+          exit $fail
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: visual
+          path: ${{ runner.temp }}/visual
+          retention-days: 7

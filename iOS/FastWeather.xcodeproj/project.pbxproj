@@ -15,6 +15,8 @@
 		1CAB7D1541246B4E509376EE /* WorldPlaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47530059C868C460D4E37B5B /* WorldPlaceTests.swift */; };
 		58921920DDF518987102F39E /* WrittenForecastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D1B472DD59D1CC9E0E3E78 /* WrittenForecastTests.swift */; };
 		C5E0A1D27B3F4896A0D1E2F6 /* EnvironmentCanadaForecastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E0A1D27B3F4896A0D1E2F5 /* EnvironmentCanadaForecastTests.swift */; };
+		C5E0A1D27B3F4896A0D1E2F8 /* VisualCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E0A1D27B3F4896A0D1E2F7 /* VisualCheck.swift */; };
+		C5E0A1D27B3F4896A0D1E2F9 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C0121EB82A3FC69A6DB53 /* WidgetViews.swift */; };
 		1EA38206A8F8117706BC1BE1 /* UserGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BE8987965BEC94AF7BD11D7 /* UserGuideView.swift */; };
 		2053823E0BCEF2EC5988EE6B /* AirQualityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 775CE8ABBD916C27DDAC2F8E /* AirQualityView.swift */; };
 		DBD10B5EFE5135C6EA1E0BE5 /* WrittenForecastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BFD0F4594FCA9D0C9D439E0 /* WrittenForecastView.swift */; };
@@ -152,6 +154,7 @@
 		47530059C868C460D4E37B5B /* WorldPlaceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorldPlaceTests.swift; path = FastWeatherTests/WorldPlaceTests.swift; sourceTree = "<group>"; };
 		B4D1B472DD59D1CC9E0E3E78 /* WrittenForecastTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WrittenForecastTests.swift; path = FastWeatherTests/WrittenForecastTests.swift; sourceTree = "<group>"; };
 		C5E0A1D27B3F4896A0D1E2F5 /* EnvironmentCanadaForecastTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EnvironmentCanadaForecastTests.swift; path = FastWeatherTests/EnvironmentCanadaForecastTests.swift; sourceTree = "<group>"; };
+		C5E0A1D27B3F4896A0D1E2F7 /* VisualCheck.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VisualCheck.swift; path = FastWeatherTests/VisualCheck.swift; sourceTree = "<group>"; };
 		483E0E27B80541A687092179 /* RadarMapCompositor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RadarMapCompositor.swift; sourceTree = "<group>"; };
 		486EDF8DF974A3A8043714DD /* FeatureFlags.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		4941F8FD3DCE8B73C132ADF0 /* RadarStationsService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RadarStationsService.swift; sourceTree = "<group>"; };
@@ -286,6 +289,7 @@
 				47530059C868C460D4E37B5B /* WorldPlaceTests.swift */,
 				B4D1B472DD59D1CC9E0E3E78 /* WrittenForecastTests.swift */,
 				C5E0A1D27B3F4896A0D1E2F5 /* EnvironmentCanadaForecastTests.swift */,
+				C5E0A1D27B3F4896A0D1E2F7 /* VisualCheck.swift */,
 				7C1E0A4B9D2F4E6A8B3C5D06 /* ForecastAgreementTests.swift */,
 			);
 			name = FastWeatherTests;
@@ -622,6 +626,8 @@
 				1CAB7D1541246B4E509376EE /* WorldPlaceTests.swift in Sources */,
 				58921920DDF518987102F39E /* WrittenForecastTests.swift in Sources */,
 				C5E0A1D27B3F4896A0D1E2F6 /* EnvironmentCanadaForecastTests.swift in Sources */,
+				C5E0A1D27B3F4896A0D1E2F8 /* VisualCheck.swift in Sources */,
+				C5E0A1D27B3F4896A0D1E2F9 /* WidgetViews.swift in Sources */,
 				7C1E0A4B9D2F4E6A8B3C5D07 /* ForecastAgreementTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
