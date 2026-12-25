@@ -1,0 +1,29 @@
+New in 1.6.3 build 6: text that was cut off now shows whole
+
+Some text on screen ended in "..." and at the largest text sizes there was little left to read. VoiceOver read all of it, and still reads the same. These now show whole:
+
+- 16-Day Forecast: conditions such as "Heavy freezing rain". The rain, snow and chance go under them when they don't fit beside them.
+- My Cities: city names, and the summary under each one. At the largest text sizes everything is in one column.
+- The date at the top of My Cities, which showed "To..." for Today.
+- The summaries of weather and air quality alerts on a city's page.
+- Conditions in Browse Cities.
+- Widgets: conditions. A city name that doesn't fit leaves out the country, then the state. Widget text grows with your text size up to a limit, and the large widget shows fewer days when text is big.
+
+What to test
+- My Cities and the 16-Day Forecast with the text size you use, and with VoiceOver if you use it. Nothing should sound different.
+- Move to another day in My Cities. The date and the buttons around it should all be there.
+- A widget, if you have one.
+
+Known
+- iOS still shortens a long city name in the title of that city's page.
+- The Table view, which is experimental and off unless you turn it on, still cuts text.
+- At the largest text sizes one city can take up most of the screen in My Cities.
+
+
+Also new in 1.6.3, if you haven't tried these
+
+- Build 5: Written Forecast for Canadian places, from Environment Canada, with Fahrenheit added if you use it.
+- Build 4: the app's own forecast agrees better with the written one. Wind in Current Conditions is in the unit it names, a day's low is for the night that follows, a day with both rain and snow gives both amounts, and conditions use Apple Weather's own words.
+- Build 3: Written Forecast for U.S. places, from the National Weather Service. You can move it or turn it off in Settings, under Current Weather Detail View.
+- Build 2: a city whose weather couldn't be loaded says so, instead of "Loading...".
+- Build 1: forecasts come from Open-Meteo's public service instead of a paid one. Please report any city or screen that says weather couldn't be loaded, or that is slower than before.
