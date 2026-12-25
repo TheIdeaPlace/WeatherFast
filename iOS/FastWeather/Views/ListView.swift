@@ -528,13 +528,15 @@ struct ListRowView: View {
     
     var body: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if isOneColumn {
                 // No room for two columns at these sizes, so everything goes underneath
                 VStack(alignment: .leading, spacing: 8) {
                     name
-                    HStack(spacing: 8) {
-                        temperature
-                        alertBadge
+                    if weather != nil {
+                        HStack(spacing: 8) {
+                            temperature
+                            alertBadge
+                        }
                     }
                     summary
                     highAndLow
@@ -774,6 +776,9 @@ struct ListRowView: View {
 
     // MARK: Pieces of the row
     
+    // From this size up, a second column would leave too little room for a long word in a name
+    private var isOneColumn: Bool { dynamicTypeSize >= .xxxLarge }
+    
     private var name: some View {
         Text(city.displayName)
             .font(.body)
@@ -829,7 +834,7 @@ struct ListRowView: View {
             let high = Text("H: \(formatTemperature(maxTemp))")
             let low = Text("L: \(formatTemperature(minTemp))")
             Group {
-                if dynamicTypeSize.isAccessibilitySize {
+                if isOneColumn {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) {
                             high

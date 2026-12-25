@@ -572,7 +572,7 @@ struct CitySectionHeader: View {
     var body: some View {
         if let weather = weather {
             Group {
-                if dynamicTypeSize.isAccessibilitySize {
+                if dynamicTypeSize >= .xxxLarge {
                     // No room for two columns at these sizes, so the temperature goes underneath
                     VStack(alignment: .leading, spacing: 4) {
                         title(weather)

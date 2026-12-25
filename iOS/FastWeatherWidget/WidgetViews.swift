@@ -49,19 +49,21 @@ struct FastWeatherWidgetEntryView: View {
 // person's text size up to a limit, because past it there is room for only a few letters.
 // What VoiceOver reads is the same whichever layout shows.
 
-/// The city's full name on one line if it fits, otherwise the city without its state or country.
+/// The city's full name on one line if it fits, otherwise without its country, and then
+/// without its state or province.
 private struct WidgetCityName: View {
     let name: String
 
-    private var cityOnly: String {
-        name.components(separatedBy: ", ").first ?? name
+    private func firstParts(_ count: Int) -> String {
+        name.components(separatedBy: ", ").prefix(count).joined(separator: ", ")
     }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             Text(name).lineLimit(1)
-            Text(cityOnly).lineLimit(1)
-            Text(cityOnly).fixedSize(horizontal: false, vertical: true)
+            Text(firstParts(2)).lineLimit(1)
+            Text(firstParts(1)).lineLimit(1)
+            Text(firstParts(1)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -295,9 +297,10 @@ struct LargeWidgetView: View {
             content(days: 5)
             content(days: 4)
             content(days: 3)
+            content(days: 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(largeAccessibilityLabel)
     }

@@ -7,8 +7,9 @@
 //  VoiceOver reads the whole text either way, so listening can't catch this; the test can.
 //  Nothing here uses the network.
 //
-//  Not covered: titles and tab names, which iOS draws itself, and the experimental table view,
-//  which is off by default and does cut text.
+//  Not covered: titles and tab names, which iOS draws itself; the experimental table view, which
+//  is off by default and does cut text; the alert browser, city search and Places of the World;
+//  and text that runs into something else without being cut short.
 //
 
 import SwiftUI
@@ -63,24 +64,38 @@ final class ClippedTextTests: XCTestCase {
 
     private var weather: WeatherService!
     private var settings: SettingsManager!
-    private var weatherKitFlags: [Bool] = []
+    private var flagValues: [Bool] = []
+    private var savedFlags: [String: Any?] = [:]
+    private let flagKeys = ["feature_weatherkit_conditions_enabled", "feature_weatherkit_forecast_conditions_enabled",
+                            "feature_weatherkit_snow_enabled", "feature_weatherkit_nowcast_enabled", "feature_weatherkit_alerts_enabled"]
 
     override func setUp() async throws {
         URLProtocol.registerClass(FakeServices.self)
+        // WeatherKit doesn't go through URLSession, so it's off here. Setting a flag saves it,
+        // so what was saved before is put back afterwards.
         let flags = FeatureFlags.shared
-        weatherKitFlags = [flags.weatherKitConditionsEnabled, flags.weatherKitForecastConditionsEnabled,
-                           flags.weatherKitSnowEnabled, flags.weatherKitNowcastEnabled, flags.weatherKitAlertsEnabled]
+        flagValues = [flags.weatherKitConditionsEnabled, flags.weatherKitForecastConditionsEnabled,
+                      flags.weatherKitSnowEnabled, flags.weatherKitNowcastEnabled, flags.weatherKitAlertsEnabled]
+        for key in flagKeys { savedFlags[key] = .some(UserDefaults.standard.object(forKey: key)) }
         setWeatherKit([false, false, false, false, false])
         weather = WeatherService()
         weather.savedCities = [milwaukee, washington, ventura, toronto, stJohns]
         settings = SettingsManager()
         settings.settings = AppSettings()
         settings.settings.myLocationEnabled = false
+        settings.settings.showUVIndexInCityList = true
+    }
+
+    private func turnOnEveryDailyField() {
+        for index in settings.settings.dailyFields.indices { settings.settings.dailyFields[index].isEnabled = true }
     }
 
     override func tearDown() async throws {
         URLProtocol.unregisterClass(FakeServices.self)
-        setWeatherKit(weatherKitFlags)
+        setWeatherKit(flagValues)
+        for (key, value) in savedFlags {
+            if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
         weather = nil
         settings = nil
     }
@@ -105,11 +120,13 @@ final class ClippedTextTests: XCTestCase {
     }
 
     func testCityPageInTheUnitedStates() async throws {
-        try await assertNothingIsCut("City page, Milwaukee", NavigationStack { CityDetailView(city: milwaukee) }, atLeast: 200, settle: 4)
+        try await assertNothingIsCut("City page, Milwaukee", NavigationStack { CityDetailView(city: milwaukee) }, atLeast: 200)
+        turnOnEveryDailyField()
+        try await assertNothingIsCut("City page with every daily field, Milwaukee", NavigationStack { CityDetailView(city: milwaukee) }, atLeast: 200)
     }
 
     func testCityPageInCanada() async throws {
-        try await assertNothingIsCut("City page, Toronto", NavigationStack { CityDetailView(city: toronto) }, atLeast: 200, settle: 4)
+        try await assertNothingIsCut("City page, Toronto", NavigationStack { CityDetailView(city: toronto) }, atLeast: 200)
     }
 
     func testBrowseRows() async throws {
@@ -135,20 +152,21 @@ final class ClippedTextTests: XCTestCase {
             // The home screen sizes are less the margin iOS puts around a widget's content.
             try await assertNothingIsCut("Widgets, \(entry.cityName)", ScrollView {
                 VStack(spacing: 20) {
+                    SmallWidgetView(entry: entry).frame(width: 109, height: 109)   // the smallest, on some iPads
                     SmallWidgetView(entry: entry).frame(width: 116, height: 116)
                     MediumWidgetView(entry: entry).frame(width: 289, height: 116)
                     LargeWidgetView(entry: entry).frame(width: 289, height: 292)
                     RectangularWidgetView(entry: entry).frame(width: 157, height: 72)
                     CircularWidgetView(entry: entry).frame(width: 72, height: 72)
                 }
-            }, atLeast: 25, settle: 0.5)
+            }, atLeast: 25)
         }
     }
 
     // MARK: - Showing a screen
 
     /// Shows a screen at each text size, scrolls through it, and fails if any text in it is cut short.
-    private func assertNothingIsCut(_ name: String, _ screen: some View, atLeast: Int, settle: Double = 2.5,
+    private func assertNothingIsCut(_ name: String, _ screen: some View, atLeast: Int,
                                     file: StaticString = #filePath, line: UInt = #line) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         for size in sizes {
@@ -162,20 +180,34 @@ final class ClippedTextTests: XCTestCase {
             window.windowLevel = .alert
             window.makeKeyAndVisible()
             defer { window.isHidden = true; window.windowScene = nil }
-            try await pause(settle)
-            for _ in 0..<30 {
-                guard let scroll = mainScroll(in: window) else { break }
+            try await settle(tally, atLeast: atLeast)
+            var reachedEnd = false
+            for _ in 0..<200 {
+                guard let scroll = mainScroll(in: window) else { reachedEnd = true; break }
                 let inset = scroll.adjustedContentInset
                 let last = max(-inset.top, scroll.contentSize.height + inset.bottom - scroll.bounds.height)
-                guard scroll.contentOffset.y < last - 1 else { break }
+                guard scroll.contentOffset.y < last - 1 else { reachedEnd = true; break }
                 let step = scroll.bounds.height - inset.top - inset.bottom - 24
                 scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: min(scroll.contentOffset.y + step, last)), animated: false)
                 try await pause(0.2)
             }
             let result = tally.result
+            XCTAssertTrue(reachedEnd, "\(name) at \(size.rawValue) was too long to check to the end", file: file, line: line)
             // Too few texts means the screen didn't load, and the check would pass without checking anything.
             XCTAssertGreaterThanOrEqual(result.drawn, atLeast, "\(name) at \(size.rawValue) drew too little text to check", file: file, line: line)
             XCTAssertEqual(result.cut, [], "\(name) at \(size.rawValue): text cut short", file: file, line: line)
+        }
+    }
+
+    /// Waits until the screen has loaded: enough text drawn, and none added for a second.
+    private func settle(_ tally: TextTally, atLeast: Int) async throws {
+        var last = -1
+        var quiet = 0
+        for _ in 0..<80 where quiet < 4 {
+            try await pause(0.25)
+            let drawn = tally.result.drawn
+            quiet = drawn == last && drawn >= atLeast ? quiet + 1 : 0
+            last = drawn
         }
     }
 
@@ -196,8 +228,6 @@ final class ClippedTextTests: XCTestCase {
 // MARK: - The stand-in for the weather services
 
 final class FakeServices: URLProtocol {
-    static let failing = 41.0   // a city at this latitude gets errors from the U.S. weather service
-
     override class func canInit(with request: URLRequest) -> Bool { request.url?.scheme?.hasPrefix("http") == true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -224,7 +254,6 @@ final class FakeServices: URLProtocol {
         case "api.weather.gc.ca": return (200, json(canada()))
         case "api.weather.gov":
             let all = url.absoluteString
-            if all.contains("\(failing)") || all.contains("41,") { return (500, Data()) }
             if all.contains("/alerts/") { return (200, json(alerts(all))) }
             if all.contains("/zones") { return (200, json(["features": [[String: String]()]])) }
             if all.contains("/points/") { return (200, json(["properties": ["forecast": "https://api.weather.gov/gridpoints/MKX/88,65/forecast"]])) }
