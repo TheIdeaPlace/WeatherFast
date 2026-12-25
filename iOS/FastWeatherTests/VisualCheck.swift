@@ -250,7 +250,7 @@ final class VisualCheck: XCTestCase {
             let picture = renderer.pngData { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
             try picture.write(to: out.appendingPathComponent("\(name)-\(pass.rawValue)-\(String(format: "%02d", page)).png"))
             labels.formUnion(cutLabels(in: window))
-            if pass == .marked {
+            if pass == .marked, page == 0 || ["list", "flat", "browse"].contains(where: name.hasPrefix) {
                 for element in elements(window) {
                     let label = element.accessibilityLabel ?? ""
                     let value = element.accessibilityValue ?? ""
