@@ -1,0 +1,26 @@
+New in 1.6.3: Written Forecast
+
+A city's details now have a Written Forecast section after Today's Forecast: the weather service's own forecast in sentences, one paragraph for each day and each night. Show Whole Week opens the rest.
+
+- U.S. places get the National Weather Service's forecast.
+- Canadian places get Environment Canada's, for the nearest place it covers. If you use Fahrenheit, those temperatures are added after each paragraph.
+- You can move the section or turn it off in Settings, under Current Weather Detail View.
+
+Also changed
+- Text that used to end in "..." now shows whole at every text size, in My Cities, the 16-Day Forecast, alerts, Browse Cities and the widgets.
+- Wind in Current Conditions is now in the unit you chose. In miles per hour, it used to read too high.
+- A day's low is now for the night that follows. A day with both rain and snow gives both amounts.
+- Restructured weather queries for improvement. A city that can't load now says so, instead of staying on "Loading...".
+- If a city is slow or won't load, or anything else about getting the weather has changed for you, we need to know. Please tell us.
+
+What to test
+- Open a U.S. or Canadian city you know and read Written Forecast. Does it make sense beside the rest of the page?
+- With VoiceOver, each day or night should be one stop. After Show Whole Week, focus should move to the next one.
+- Look through My Cities, the 16-Day Forecast and a widget at the text size you use. Please report any text that's cut off.
+
+Known
+- The two forecasts come from different services, so they won't match exactly.
+- A few remote Canadian places have no written forecast nearby, and the section says so.
+- iOS still shortens a long city name in the title of its page.
+- At the largest text sizes, one city can take up most of the screen in My Cities.
+- The Table view, which is experimental and off unless you turn it on, still cuts text.

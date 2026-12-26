@@ -1,0 +1,31 @@
+name: Send 1.6.3 build 6 to external testers (one-off)
+
+# TestFlight only, for the groups External and Radar Testers. Nothing here can reach App Review for the App Store.
+on:
+  push:
+    branches: [release/1.6.3-6-external]
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography==51.0.1
+      - env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc-api-key.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          (umask 077; printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_PATH")
+          "$RUNNER_TEMP/venv/bin/python" iOS/scripts/asc.py testflight --version 1.6.3 --build 6 --timeout 300 \
+            --notes-file iOS/ReleaseNotes/TestFlight-1.6.3-build6-external-ReleaseNotes.txt \
+            --groups "External,Radar Testers" --submit-external
