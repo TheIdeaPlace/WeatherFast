@@ -7,7 +7,9 @@ Formatter (unit-aware). Returns a list of lines for AccessibleLinesPanel.
 
 from datetime import datetime
 
-from ..models.weather import describe_cloud_cover, describe_weather_code
+from ..models.weather import (
+    describe_cloud_cover, describe_weather_code, hour_index, today_index,
+)
 
 
 def _duration_hours(seconds):
@@ -60,10 +62,13 @@ def build_today_outlook(data, settings, fmt):
         lines.append(f"Precipitation most likely {span} ({peak}% chance)")
 
     # UV and wind alerts from today's daily values.
-    uv = (daily.get("uv_index_max") or [None])[0]
+    day = today_index(data)
+    uvs = daily.get("uv_index_max") or []
+    uv = uvs[day] if day < len(uvs) else None
     if uv is not None and uv >= 6:
         lines.append(f"High UV today (max {uv:.0f})")
-    wind = (daily.get("windspeed_10m_max") or [None])[0]
+    winds = daily.get("windspeed_10m_max") or []
+    wind = winds[day] if day < len(winds) else None
     if wind is not None and wind >= 40:  # ~25 mph
         lines.append(f"Breezy today (up to {fmt.wind_speed(wind)})")
     return lines
@@ -175,9 +180,8 @@ def build_full_weather_lines(city, data, settings, fmt):
         if cfg_curr.get("uv_index", False):
             uv = get_val(["uv_index"])
             if uv == 0 and hourly and "uv_index" in hourly and "time" in hourly:
-                curr_time = curr.get("time")
-                if curr_time in hourly["time"]:
-                    idx = hourly["time"].index(curr_time)
+                idx = hour_index(hourly["time"], curr.get("time"))
+                if idx is not None and hourly["uv_index"][idx] is not None:
                     uv = hourly["uv_index"][idx]
             lines.append(f"UV Index: {uv}")
 
@@ -367,7 +371,8 @@ def build_full_weather_lines(city, data, settings, fmt):
         sunshine = daily.get("sunshine_duration", [])
         precip_prob_max = daily.get("precipitation_probability_max", [])
 
-        for i in range(len(times)):
+        # The data starts seven days back, for Prev Day; the forecast is from today.
+        for i in range(today_index(data), len(times)):
             d = datetime.strptime(times[i], "%Y-%m-%d").strftime("%a %b %d")
             parts = [f"{d}:"]
 

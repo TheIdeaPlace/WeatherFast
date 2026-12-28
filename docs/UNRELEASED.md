@@ -6,7 +6,7 @@ Don't bump versions or edit `docs/user-guide.md` ahead of a Windows release: eit
 
 ## Windows
 
-Last released: 3.2.2.
+Last released: 3.2.3.
 
 ## Web
 
