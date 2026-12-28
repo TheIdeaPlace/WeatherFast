@@ -109,8 +109,26 @@ final class WalkTests: XCTestCase {
         say("BACK|from \(before) to \(app.navigationBars.firstMatch.identifier)")
         return true
     }
+    /// A row of a list, by its place.
+    func row(_ n: Int) -> Bool {
+        let c = app.cells.element(boundBy: n)
+        guard c.waitForExistence(timeout: 10) else { say("MISS|row \(n)"); return false }
+        let inside = c.buttons.firstMatch
+        (inside.exists ? inside : c).tap(); return true
+    }
+    /// Only a button, not a switch with the same name.
+    func onto(_ start: String) -> Bool {
+        for _ in 0...8 {
+            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", start)).firstMatch
+            if b.exists, b.frame.midY < app.windows.firstMatch.frame.maxY - 60 { b.tap(); return true }
+            app.swipeUp()
+        }
+        say("MISS|button \(start)"); return false
+    }
     func start(_ tab: String? = nil) {
-        app.terminate(); app.launch(); sleep(6)
+        app.terminate()
+        app.launchArguments = ["-feature_radar_loop_enabled", "YES"]  // Off unless turned on in Developer Settings
+        app.launch(); sleep(6)
         for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
             for ok in ["Allow While Using App", "Allow Once"] where owner.alerts.buttons[ok].exists { owner.alerts.buttons[ok].tap(); sleep(1) }
         }
@@ -143,7 +161,7 @@ final class WalkTests: XCTestCase {
             if item == "Radar", press("About Radar") { record("About Radar"); press("Done") }
             if item == "Radar", tap("Weather for", swipes: 4) { record("Radar, weather page", wait: 6); back() }
             if item == "Weather Around Me", press("Weather Around Me Settings") { record("Weather Around Me Settings"); press("Done") }
-            if item == "Weather Around Me", tap("North") { record("Weather Around Me, a city", wait: 6); back() }
+            if item == "Weather Around Me", tap("View Full Detail") || tap("North") { record("Weather Around Me, a city", wait: 6); back() }
             sleep(1); press("Done")
         }
         if tap("Tomorrow,", swipes: 12) { record("Day details", wait: 3); back(); record("City, after Back") }
@@ -155,7 +173,7 @@ final class WalkTests: XCTestCase {
             record("States")
             if tap("Alaska") {
                 record("Alaska cities", wait: 8)
-                if tap("Anchorage") { record("Anchorage", wait: 6); back() }
+                if row(0) { record("Browse, a city", wait: 6); back() }
                 app.swipeUp(); record("Alaska cities, scrolled"); back()
             }
             back()
@@ -171,8 +189,7 @@ final class WalkTests: XCTestCase {
         start("Browse")
         if tap("Browse Radar Stations") {
             record("Radar Stations", wait: 8)
-            let row = app.cells.element(boundBy: 1)
-            if row.waitForExistence(timeout: 10) { row.tap(); record("Station radar", wait: 10); back() }
+            if row(1) { record("Station radar", wait: 10); back() }
             back()
         }
         if tap("Browse Alerts") {
@@ -183,8 +200,7 @@ final class WalkTests: XCTestCase {
                 let group = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'warning' OR label CONTAINS[c] 'advisory' OR label CONTAINS[c] 'watch' OR label CONTAINS[c] 'statement'")).firstMatch
                 if group.waitForExistence(timeout: 8) {
                     group.tap(); record("Alert group", wait: 3)
-                    let one = app.cells.element(boundBy: 0)
-                    if one.exists { one.tap(); record("Weather Alert", wait: 3); press("Done") }
+                    if row(0) || row(1) { record("Weather Alert", wait: 3); press("Done") }
                     back()
                 } else { say("MISS|alert group") }
                 back()
@@ -199,7 +215,7 @@ final class WalkTests: XCTestCase {
         if tap("Data Sources", swipes: 6) { record("Data Sources", wait: 3); back() }
         if tap("Developer Settings", swipes: 6) {
             record("Developer Settings", wait: 3)
-            if tap("My Data", swipes: 8) { record("My Data", wait: 3); press("Done") }
+            if onto("My Data") { record("My Data", wait: 3); press("Done") }
             press("Done")
         }
     }
