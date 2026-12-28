@@ -1,5 +1,5 @@
 /**
- * Loads the real app (index.html, places.js, app.js) into the jsdom test
+ * Loads the real app (index.html and its scripts) into the jsdom test
  * page: JSON files are read from disk, Open-Meteo and NWS are mocked.
  * Script-scoped variables are reached through window.__t.
  */
@@ -99,7 +99,8 @@ export function loadApp() {
     installFetch();
     window.eval(read('places.js'));
     window.eval(read('historical-dates.js'));
-    window.eval(read('app.js') + `
+    // In one go with app.js, which uses its constants: eval keeps those to itself
+    window.eval(read('detailed-forecast.js') + '\n' + read('app.js') + `
         window.__t = {
             get currentStateCities() { return currentStateCities; },
             get currentLocationType() { return currentLocationType; },
@@ -109,6 +110,12 @@ export function loadApp() {
             fetchWeatherAlerts,
             fetchWeatherForCity,
             switchView,
+            showFullWeather,
+            loadConfigFromStorage,
+            detailedAreas,
+            detailedForecasts,
+            DETAILED_FORECAST,
+            NoDetailedForecastError,
             showYourCities,
             renderCityList,
             alertsCache

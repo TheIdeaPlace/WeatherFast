@@ -1,0 +1,17 @@
+New in 1.6.3 build 7: Written Forecast is now called Detailed Forecast
+
+The section with the weather service's own forecast in sentences has a new name, Detailed Forecast. It's the same name the Windows and web versions use. Nothing else about it changed, and if you moved it or turned it off, it stays that way.
+
+What to test
+- Open a U.S. or Canadian city. The heading after Today's Forecast should be Detailed Forecast.
+- If you had moved or turned off Written Forecast, check in Settings, under Current Weather Detail View, that Detailed Forecast is where you left it.
+
+
+Also new in 1.6.3, if you haven't tried these
+
+- Build 6: text that used to end in "..." now shows whole, at every text size, in My Cities, the 16-Day Forecast, alert summaries, Browse Cities and the widgets.
+- Build 5: Detailed Forecast for Canadian places, from Environment Canada, with Fahrenheit added if you use it.
+- Build 4: the app's own forecast agrees better with the detailed one. Wind in Current Conditions is in the unit it names, a day's low is for the night that follows, a day with both rain and snow gives both amounts, and conditions use Apple Weather's own words.
+- Build 3: Detailed Forecast for U.S. places, from the National Weather Service. You can move it or turn it off in Settings, under Current Weather Detail View.
+- Build 2: a city whose weather couldn't be loaded says so, instead of "Loading...".
+- Build 1: forecasts come from Open-Meteo's public service instead of a paid one. Please report any city or screen that says weather couldn't be loaded, or that is slower than before.

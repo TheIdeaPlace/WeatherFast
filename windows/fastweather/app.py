@@ -27,7 +27,7 @@ from .ui.dialogs.city_select import CitySelectionDialog
 from .ui.dialogs.config_dialog import WeatherConfigDialog
 from .ui.dialogs.location_browser import LocationBrowserDialog, add_summary
 from .ui.events import EVT_FETCH_RESULT
-from .services import alert_service, location_service, updater
+from .services import alert_service, location_service, updater, detailed_forecast_service
 from .services.errors import plain
 from .ui.alert_format import RETRY, city_row_badge, highest, section_lines
 from .ui.dialogs.alert_browser_dialog import AlertBrowserDialog
@@ -40,6 +40,7 @@ from .ui.dialogs.mydata_dialog import MyDataDialog
 from .ui.dialogs.radar_dialog import RadarDialog
 from .ui.dialogs.astronomy_dialog import AstronomyDialog
 from .ui.formatters import Formatter
+from .ui import detailed_forecast
 from .ui.full_weather_view import build_day_lines, build_full_weather_lines
 from .paths import user_data_dir
 
@@ -79,6 +80,12 @@ class MainFrame(wx.Frame):
         self.full_alert_state = "off"
         self.full_alerts = []
         self.full_alert_error = ""
+        # The DETAILED FORECAST section of the detailed view
+        self.detailed_state = "off"   # see detailed_forecast.section_lines
+        self.detailed_forecast = None
+        self.detailed_message = ""
+        self.detailed_show_week = False
+        self._detailed_seq = 0        # only the newest load may show its result
 
         self.cities.load()
         # First run only: seed units from the user's Windows region (matches
@@ -194,7 +201,7 @@ class MainFrame(wx.Frame):
 
         self.full_display = AccessibleLinesPanel(self.full_view, activatable=True,
                                                   name="Weather report")
-        self.full_display.set_activate_handler(self._open_alert)
+        self.full_display.set_activate_handler(self._open_row)
         fv_sizer.Add(self.full_display, 1, wx.EXPAND | wx.ALL, 10)
         self.full_view.SetSizer(fv_sizer)
 
@@ -456,7 +463,7 @@ class MainFrame(wx.Frame):
         lb = self.full_display.listbox
         if self.book.GetSelection() != 1 or lb.GetCount() == 0:
             return None
-        return "\n".join(lb.GetString(i) for i in range(lb.GetCount()))
+        return "\n".join(self.full_display.rows_without(detailed_forecast.ACTIONS))
 
     def on_copy_report(self, event):
         text = self._report_text()
@@ -872,6 +879,7 @@ class MainFrame(wx.Frame):
         self.day_offset = 0
         self.current_full_data = None
         self.current_full_error = None
+        self._clear_detailed()
         self.lbl_full_title.SetLabel(f"Full Weather - {city}")
         self.full_display.set_message("Loading...")
         self.book.SetSelection(1)
@@ -925,8 +933,71 @@ class MainFrame(wx.Frame):
         if self.current_full_data is not None or getattr(self, "current_full_error", None):
             self._render_full()
 
+    def _clear_detailed(self):
+        """No detailed forecast yet: it's asked for once the forecast is in."""
+        self._detailed_seq += 1
+        self.detailed_state = "off"
+        self.detailed_forecast = None
+        self.detailed_message = ""
+        self.detailed_show_week = False
+
+    def _load_detailed(self):
+        """Ask for the detailed forecast of the city in the detailed view.
+
+        Follows the forecast, which gives the city's UTC offset. Text already
+        showing stays while newer text is fetched, so a refresh doesn't take
+        away what someone is reading.
+        """
+        city, lat, lon = self.current_full_city
+        source = detailed_forecast_service.source_for(city, lon)
+        if source is None or not self.settings["current"].get("detailed_forecast", True):
+            self._clear_detailed()
+            return
+        unit = self.settings["units"]["temperature"]
+        offset = self.current_full_data.get("utc_offset_seconds") or 0
+        if self.detailed_forecast is None or not self.detailed_forecast.suits(unit):
+            self.detailed_forecast = None
+            self.detailed_state = "loading"
+        self._detailed_seq += 1
+
+        def load():
+            try:
+                return detailed_forecast_service.fetch(source, lat, lon, unit, offset)
+            except detailed_forecast_service.NotCovered:
+                return detailed_forecast_service.not_covered_text(city, source)
+
+        self.fetch.submit("detailed_forecast", load, request_id=self._detailed_seq)
+
+    def _on_detailed(self, seq, result, error):
+        if seq != self._detailed_seq:
+            return  # for another city, or superseded by a newer load
+        if error:
+            # Older text says when it was updated, so what's left of it can stay.
+            self.detailed_message = error
+            if self.detailed_forecast is None:
+                self.detailed_state = "error"
+        elif isinstance(result, str):
+            self.detailed_forecast = None
+            self.detailed_state, self.detailed_message = "none", result
+        else:
+            self.detailed_forecast = result
+            self.detailed_state, self.detailed_message = "ok", ""
+        self._render_full()
+
+    def _open_row(self, payload):
+        """Enter on a row of the detailed view that does something."""
+        if payload == detailed_forecast.RETRY:
+            self.detailed_forecast = None
+            self._load_detailed()
+            self._render_full()
+        elif payload in (detailed_forecast.SHOW_WEEK, detailed_forecast.SHOW_LESS):
+            self.detailed_show_week = payload == detailed_forecast.SHOW_WEEK
+            self._render_full()
+        else:
+            self._open_alert(payload)
+
     def _open_alert(self, payload):
-        """Activate a data row in the detailed view (alert sheet, or retry)."""
+        """Activate an alert row in the detailed view (alert sheet, or retry)."""
         if payload == RETRY:
             city, lat, lon = self.current_full_city
             self._fetch_full_alerts(city, lat, lon)
@@ -968,12 +1039,22 @@ class MainFrame(wx.Frame):
         else:
             alert_lines, alert_rows = [], {}
 
+        detailed_rows = {}
         if data is None:
             err = getattr(self, "current_full_error", None)
             weather_lines = [f"Report for {city}", "=" * 40,
                              f"Error: {err}" if err else "Loading forecast..."]
         elif self.day_offset == 0:
-            weather_lines = build_full_weather_lines(city, data, self.settings, self.fmt)
+            units = self.settings["units"]
+            detailed, detailed_rows = detailed_forecast.section_lines(
+                self.detailed_state, self.detailed_forecast, self.detailed_message,
+                units["temperature"], units.get("distance", "mi"), self.detailed_show_week)
+            weather_lines = build_full_weather_lines(city, data, self.settings, self.fmt, detailed)
+            if detailed_rows:
+                start = weather_lines.index(detailed_forecast.HEADING)
+                detailed_rows = {i + start: a for i, a in detailed_rows.items()}
+            if self.detailed_forecast is not None and self.detailed_forecast.is_canadian:
+                weather_lines.append(detailed_forecast_service.CANADA_CREDIT)
         else:
             ref = data.get("current", {}).get("time", "")[:10]
             try:
@@ -998,13 +1079,14 @@ class MainFrame(wx.Frame):
             weather_lines = list(weather_lines) + [f"Error: couldn't refresh. {err}"]
 
         # Splice the alerts in after the "Report for <city>" heading and its
-        # rule, shifting the activation map to match their new positions.
+        # rule, shifting the activation maps to match the new positions.
         lines = list(weather_lines)
         at = min(2, len(lines))
         lines[at:at] = alert_lines
-        row_alerts = {i + at: a for i, a in alert_rows.items()}
+        rows = {i + at: a for i, a in alert_rows.items()}
+        rows.update({i + len(alert_lines): a for i, a in detailed_rows.items()})
 
-        self.full_display.set_lines(lines, row_alerts, keep_selection=keep)
+        self.full_display.set_lines(lines, rows, keep_selection=keep)
         self._update_title()
 
     def _update_title(self):
@@ -1110,6 +1192,8 @@ class MainFrame(wx.Frame):
                 self._apply_alert_badge(event.request_id, event.payload or [])
         elif event.kind == "full_alerts":
             self._on_full_alerts(event.request_id, event.payload, event.error)
+        elif event.kind == "detailed_forecast":
+            self._on_detailed(event.request_id, event.payload, event.error)
 
     @staticmethod
     def _is_us_coord(lat, lon):
@@ -1199,6 +1283,7 @@ class MainFrame(wx.Frame):
         if self._showing_full(city):
             self.current_full_data = data
             self.current_full_error = None
+            self._load_detailed()
             self._render_full()
 
     def on_full_weather_error(self, city, err):

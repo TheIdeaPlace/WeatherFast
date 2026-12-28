@@ -7,6 +7,8 @@ Empty and separator (---/===) lines are filtered out, matching the monolith.
 
 import wx
 
+from .line_changes import plan
+
 
 def _is_visible_line(line):
     stripped = line.strip()
@@ -86,9 +88,9 @@ class AccessibleLinesPanel(wx.Panel):
         them. Activating such a row (Enter or double-click) invokes the handler
         registered with set_activate_handler().
 
-        ``keep_selection`` re-selects the previously selected line by its text
-        rather than its index, so a background refresh that inserts lines above
-        the reading position doesn't move the user.
+        ``keep_selection`` changes only the rows that differ, so a background
+        update around the reading position neither moves the user nor makes the
+        screen reader read the current line again.
         """
         visible, data = [], {}
         for i, line in enumerate(lines):
@@ -97,22 +99,31 @@ class AccessibleLinesPanel(wx.Panel):
             if row_data and i in row_data:
                 data[len(visible)] = row_data[i]
             visible.append(line)
-        if keep_selection and visible == list(self.listbox.GetStrings()):
-            # Nothing changed (a refresh that brought the same report): leave
-            # the list alone. Rebuilding it made the screen reader re-read the
-            # current line once per refresh.
-            self._row_data = data
-            return
-        prev = (self.listbox.GetStringSelection()
-                if keep_selection and self.listbox.GetSelection() != wx.NOT_FOUND
-                else None)
-        self.listbox.Clear()
         self._row_data = data
+        selected = self.listbox.GetSelection()
+        if keep_selection and visible and selected != wx.NOT_FOUND:
+            self._update_rows(visible, selected)
+            return
+        self.listbox.Clear()
         if visible:
             self.listbox.Append(visible)
-        if self.listbox.GetCount() > 0:
-            restored = self.listbox.FindString(prev) if prev else wx.NOT_FOUND
-            self.listbox.SetSelection(restored if restored != wx.NOT_FOUND else 0)
+            self.listbox.SetSelection(0)
+
+    def _update_rows(self, rows, selected):
+        edits, selection = plan(list(self.listbox.GetStrings()), rows, selected)
+        for start, end, new in edits:
+            # In before out, so the list is never empty
+            if new:
+                self.listbox.InsertItems(new, end)
+            for i in range(end - 1, start - 1, -1):
+                self.listbox.Delete(i)
+        if self.listbox.GetSelection() != selection:
+            self.listbox.SetSelection(selection)
+
+    def rows_without(self, payloads):
+        """The rows as text, leaving out those that carry one of ``payloads``."""
+        return [row for i, row in enumerate(self.listbox.GetStrings())
+                if self._row_data.get(i) not in payloads]
 
     def set_activate_handler(self, handler):
         """Register ``handler(payload)`` for Enter / double-click on data rows."""

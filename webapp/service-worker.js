@@ -13,6 +13,7 @@ const STATIC_CACHE_URLS = [
     './places.js',
     './app.js',
     './historical-dates.js',
+    './detailed-forecast.js',
     './us-cities-cached.json',
     './international-cities-cached.json',
     './places-of-the-world.json',

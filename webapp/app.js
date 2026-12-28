@@ -32,6 +32,7 @@ const WEATHER_CODES = {
 // Default configuration - intelligent defaults for best user experience
 const DEFAULT_CONFIG = {
     current: {
+        detailed_forecast: true,
         temperature: true,
         feels_like: true,
         humidity: true,
@@ -3460,7 +3461,7 @@ async function showFullWeather(cityName, lat, lon) {
     const content = document.getElementById('weather-details-content');
     
     title.textContent = `Full Weather Details - ${cityName}`;
-    content.innerHTML = '<p class="loading-text">Loading detailed forecast...</p>';
+    content.innerHTML = '<p class="loading-text">Loading the forecast...</p>';
     
     // Focus goes to the title, which names the city; the content is busy
     // until the forecast is in
@@ -3497,6 +3498,7 @@ async function showFullWeather(cityName, lat, lon) {
         content.removeAttribute('aria-busy');
         // Focus stays on the title, so nothing is skipped; say it's ready
         announceToScreenReader(`Forecast loaded for ${cityName}`);
+        showDetailedForecast(cityName, lat, lon, weather, gen);
     } catch (error) {
         if (gen !== fullWeatherGen || dialog.hidden) return;
         content.removeAttribute('aria-busy');
@@ -3507,6 +3509,106 @@ async function showFullWeather(cityName, lat, lon) {
         p.textContent = `Couldn't load the forecast for ${cityName}. Check your connection, then close this and try again.`;
         content.appendChild(p);
     }
+}
+
+// Days and nights shown before "Show Whole Week": today and tonight, or
+// tonight and tomorrow
+const DETAILED_FORECAST_SHORT = 2;
+
+// The Detailed Forecast section of Full Weather: the weather service's own words.
+// It loads after the rest, without an announcement, since it's further down the
+// page than where focus is.
+async function showDetailedForecast(cityName, lat, lon, weather, gen) {
+    await placesReady;  // the places file says which country a famous place is in
+    const source = detailedForecastSource(cityName, cachedPlaceCategories);
+    const section = document.getElementById('detailed-forecast');
+    if (gen !== fullWeatherGen || !section || !source || !currentConfig.current.detailed_forecast) return;
+
+    section.innerHTML = '<h4>Detailed Forecast</h4><div></div>';
+    section.hidden = false;
+    const body = section.lastElementChild;
+    const say = text => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        body.replaceChildren(p);
+        return p;
+    };
+    const load = async () => {
+        const [atLat, atLon] = alertPointFor(alertPointPlaces, lat, lon);  // land beside a pin over water
+        const forecast = await fetchDetailedForecast(source, atLat, atLon, currentConfig.units.temperature,
+            weather.utc_offset_seconds || 0);
+        if (!currentPeriods(forecast).length) throw new Error('Every day in the detailed forecast is over');
+        return forecast;
+    };
+    // Shows the result, and returns what to focus after Try Again, or null if it failed
+    const show = async () => {
+        try {
+            const forecast = await load();
+            return section.isConnected ? renderDetailedForecast(body, forecast) : null;
+        } catch (error) {
+            if (error instanceof NoDetailedForecastError) return say(noDetailedForecastText(cityName, source));
+            console.error(`Couldn't load the detailed forecast for ${cityName}:`, error);
+            return null;
+        }
+    };
+
+    say('Loading the detailed forecast...');
+    if (await show()) return;
+
+    say("Couldn't load the detailed forecast.");
+    // The button stays while it tries, so focus has somewhere to be
+    let trying = false;
+    body.appendChild(createButton('Try Again', async () => {
+        if (trying) return;
+        trying = true;
+        announceToScreenReader('Loading the detailed forecast');
+        const shown = await show();
+        trying = false;
+        if (!section.isConnected || document.getElementById('weather-details-dialog').hidden) return;
+        if (!shown) announceToScreenReader("Still couldn't load the detailed forecast");
+        // The button had focus and is gone, so it's on the page itself
+        else if (document.activeElement === document.body) focusElement(shown);
+    }));
+}
+
+function renderDetailedForecast(body, forecast) {
+    const unit = currentConfig.units.temperature;
+    const source = document.createElement('p');
+    source.textContent = detailedSourceLine(forecast, unit, currentConfig.units.distance);
+    const days = currentPeriods(forecast).map((period, i) => {
+        const day = document.createElement('div');
+        const name = document.createElement('h5');
+        const text = document.createElement('p');
+        name.textContent = period.name;
+        text.textContent = detailedPeriodText(period, unit);
+        day.append(name, text);
+        day.hidden = i >= DETAILED_FORECAST_SHORT;
+        return day;
+    });
+    body.replaceChildren(source, ...days);
+
+    const more = days.slice(DETAILED_FORECAST_SHORT);
+    if (more.length) {
+        const button = createButton('Show Whole Week', () => {
+            const showing = more[0].hidden;
+            more.forEach(day => { day.hidden = !showing; });
+            button.textContent = showing ? 'Show Less' : 'Show Whole Week';
+            // The new days come in above the button, so go to the first of them
+            if (showing) focusElement(more[0].querySelector('h5'));
+        });
+        body.appendChild(button);
+    }
+    if (forecast.source === 'canada') {  // its licence asks for this wherever its words are shown
+        const credit = document.createElement('p');
+        const link = document.createElement('a');
+        link.href = CANADA_LICENCE_URL;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = CANADA_CREDIT;
+        credit.appendChild(link);
+        body.appendChild(credit);
+    }
+    return source;
 }
 
 function renderCurrentConditions(weather) {
@@ -3619,6 +3721,9 @@ function renderFullWeatherDetails(weather) {
     
     // Current conditions with view mode support
     html += renderCurrentConditions(weather);
+    
+    // Filled in by showDetailedForecast, for places that have one
+    html += '<section id="detailed-forecast" hidden></section>';
     
     // Next 24 hours hourly forecast
     if (weather.hourly) {
@@ -4709,6 +4814,10 @@ function loadConfigFromStorage() {
         try {
             const loaded = JSON.parse(stored);
             currentConfig = loaded;
+            // On for people who saved their settings before there was one
+            if (currentConfig.current && currentConfig.current.detailed_forecast === undefined) {
+                currentConfig.current.detailed_forecast = true;
+            }
             // Ensure cityList exists for backward compatibility
             if (!currentConfig.cityList) {
                 currentConfig.cityList = DEFAULT_CONFIG.cityList;

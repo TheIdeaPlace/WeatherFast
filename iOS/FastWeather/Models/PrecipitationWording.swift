@@ -180,7 +180,7 @@ extension WeatherData {
     }
 
     /// What to call today's low, which is the night after today. Before 6 AM "tonight" could mean
-    /// the night still going, as it does in the written forecast, so the coming one gets its day.
+    /// the night still going, as it does in the detailed forecast, so the coming one gets its day.
     func todaysLowName(at now: Date = Date()) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone

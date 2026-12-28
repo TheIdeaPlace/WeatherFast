@@ -112,7 +112,7 @@ final class WrittenForecastService {
     static let shared = WrittenForecastService()
 
     enum FetchError: Error {
-        /// The service has no written forecast for this place, such as open water.
+        /// The service has no detailed forecast for this place, such as open water.
         case notCovered
         /// Something went wrong, so whether there is a forecast isn't known.
         case unavailable
@@ -186,7 +186,7 @@ final class WrittenForecastService {
     }
 
     /// The point to ask about: land beside a bridge or beach pinned over water, since the
-    /// service has no written forecast for water. It works in four decimals at most.
+    /// service has no detailed forecast for water. It works in four decimals at most.
     static func point(for city: City) -> String {
         let place = WorldPlace.alertCoordinate(latitude: city.latitude, longitude: city.longitude)
         return [place.latitude, place.longitude]
@@ -275,7 +275,7 @@ final class WrittenForecastService {
             case 404: throw FetchError.notCovered
             case 500...599 where attempt == 0: try await Task.sleep(nanoseconds: retryDelay)
             default:
-                AppLogger.network.error("Written forecast status \(http.statusCode, privacy: .public)")
+                AppLogger.network.error("Detailed forecast status \(http.statusCode, privacy: .public)")
                 throw FetchError.unavailable
             }
         }

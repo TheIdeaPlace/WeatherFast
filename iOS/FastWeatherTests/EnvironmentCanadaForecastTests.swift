@@ -2,7 +2,7 @@
 //  EnvironmentCanadaForecastTests.swift
 //  FastWeatherTests
 //
-//  Written Forecast for Canadian cities: which place's text a city gets, when a period is over,
+//  Detailed Forecast for Canadian cities: which place's text a city gets, when a period is over,
 //  and the Fahrenheit the app adds. The texts are Environment Canada's own from December 23,
 //  2026. Nothing here uses the network.
 //
