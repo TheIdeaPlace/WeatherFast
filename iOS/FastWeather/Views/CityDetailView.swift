@@ -26,7 +26,7 @@ struct CityDetailView: View {
     @State private var showingRemoveConfirmation = false
     @State private var removalCityName = "" // Captured at trigger time to prevent dialog flashing
     @State private var isRefreshing = false
-    /// How many times the page was refreshed, so the Written Forecast section asks again too.
+    /// How many times the page was refreshed, so the Detailed Forecast section asks again too.
     @State private var refreshCount = 0
     @State private var cacheMetadata: CachedWeather?
     /// Change in daylight (seconds) vs. the previous day, for the "N min more/less than
@@ -506,7 +506,7 @@ struct CityDetailView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityHint("Double tap to see detailed forecast for this day")
+                                .accessibilityHint("Double tap to see the forecast for this day")
 
                                 if index < min(15, daily.temperature2mMax.count - 1) {
                                     Divider()
@@ -2331,7 +2331,7 @@ struct DailyHeadingBlock: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityHint("Double tap to see detailed forecast for this day")
+            .accessibilityHint("Double tap to see the forecast for this day")
 
             ForEach(settingsManager.settings.dailyFields.filter { $0.isEnabled }, id: \.id) { field in
                 if let (label, value) = fieldText(for: field.type) {

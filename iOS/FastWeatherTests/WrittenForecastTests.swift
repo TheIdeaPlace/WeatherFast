@@ -2,7 +2,7 @@
 //  WrittenForecastTests.swift
 //  FastWeatherTests
 //
-//  The Written Forecast section: what it asks the National Weather Service for, what it makes of
+//  The Detailed Forecast section: what it asks the National Weather Service for, what it makes of
 //  the answers, and what VoiceOver gets. The replies are the service's own from December 22, 2026,
 //  cut down to a few periods. Nothing here uses the network.
 //
@@ -280,5 +280,15 @@ final class WrittenForecastSettingTests: XCTestCase {
         settings.detailCategories[index].isEnabled = false
         let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
         XCTAssertEqual(decoded.detailCategories.filter { $0.category == .writtenForecast }.map(\.isEnabled), [false])
+    }
+
+    // It was "Written Forecast" through 1.6.3 build 6, and settings saved then still have to load.
+    func testRenamedSectionKeepsItsSavedName() throws {
+        let saved = Data(#"{"id": "Written Forecast", "category": "Written Forecast", "isEnabled": false}"#.utf8)
+        let field = try JSONDecoder().decode(DetailCategoryField.self, from: saved)
+        XCTAssertEqual(field.category, .writtenForecast)
+        XCTAssertFalse(field.isEnabled)
+        XCTAssertEqual(field.category.title, "Detailed Forecast")
+        XCTAssertEqual(DetailCategory.todaysForecast.title, "Today's Forecast")
     }
 }
