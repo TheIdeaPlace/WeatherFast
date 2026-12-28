@@ -43,13 +43,11 @@ def alert(event):
 
 class ListBox:
     """Like the Windows control: rows added or removed above the selection move it,
-    and removing the selected row clears it."""
+    and removing the selected row clears it. Rows added above leave ``caret``, where
+    the arrow keys start, behind (test_accessible_list_ui.py shows the real one do it)."""
 
     def __init__(self):
-        self.rows, self.sel, self.selections_set = [], wx.NOT_FOUND, 0
-
-    def GetHandle(self):
-        return 0  # no window, so messages to it do nothing
+        self.rows, self.sel, self.caret, self.selections_set = [], wx.NOT_FOUND, 0, 0
 
     def GetStrings(self):
         return list(self.rows)
@@ -62,11 +60,11 @@ class ListBox:
 
     def SetSelection(self, n):
         assert 0 <= n < len(self.rows)
-        self.sel = n
+        self.sel = self.caret = n
         self.selections_set += 1
 
     def Clear(self):
-        self.rows, self.sel = [], wx.NOT_FOUND
+        self.rows, self.sel, self.caret = [], wx.NOT_FOUND, 0
 
     def Append(self, rows):
         self.rows += [rows] if isinstance(rows, str) else rows
@@ -78,6 +76,8 @@ class ListBox:
 
     def Delete(self, n):
         del self.rows[n]
+        if self.caret > n:
+            self.caret -= 1
         if self.sel == n:
             self.sel = wx.NOT_FOUND
         elif self.sel > n:
@@ -135,7 +135,7 @@ class Window:
         self.on_full_weather(None)
 
     def go_to(self, row):
-        self.full_display.listbox.sel = self.rows.index(row)
+        self.full_display.listbox.SetSelection(self.rows.index(row))
 
     def enter(self, row):
         self.go_to(row)
@@ -172,6 +172,9 @@ class Window:
 
 class FullWeatherUpdateTests(unittest.TestCase):
     def setUp(self):
+        reader = mock.patch("fastweather.ui.accessible_list.caret", lambda listbox: listbox.caret)
+        reader.start()
+        self.addCleanup(reader.stop)
         self.w = Window(MONONA)
 
     def hourly_row(self):
@@ -207,14 +210,22 @@ class FullWeatherUpdateTests(unittest.TestCase):
         self.assertEqual(self.w.section[2:], ["Day 1: Sunny.", "Day 2: Sunny.", WEEK])
         self.assertEqual(self.w.row, WEEK)
 
-    def test_late_parts_leave_the_selection_alone(self):
+    def test_late_parts_keep_the_place(self):
+        listbox = self.w.full_display.listbox
         self.w.weather()
         here = self.hourly_row()
         self.w.go_to(here)
+        self.w.detailed(text())
+        self.w.alerts(alert("Winter Storm Warning"), alert("Wind Advisory"))
+        self.assertEqual(self.w.row, here)
+        self.assertEqual(listbox.caret, listbox.sel)
+
+    def test_late_parts_below_never_select_the_row_again(self):
+        # Selecting it makes a screen reader read it again
+        self.w.weather()
+        self.w.go_to("CURRENT")
         before = self.w.full_display.listbox.selections_set
         self.w.detailed(text())
-        self.w.alerts(alert("Wind Advisory"))
-        self.assertEqual(self.w.row, here)
         self.assertEqual(self.w.full_display.listbox.selections_set, before)
 
     def test_refresh_keeps_the_place_among_alerts(self):

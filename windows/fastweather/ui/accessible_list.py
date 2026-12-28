@@ -13,7 +13,6 @@ import wx
 from .line_changes import plan
 
 _LB_GETCARETINDEX = 0x019F
-_LB_SETCARETINDEX = 0x019E
 _send = ctypes.WinDLL("user32").SendMessageW
 _send.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 _send.restype = wintypes.LPARAM
@@ -131,12 +130,10 @@ class AccessibleLinesPanel(wx.Panel):
                 self.listbox.InsertItems(new, end)
             for i in range(end - 1, start - 1, -1):
                 self.listbox.Delete(i)
-        if self.listbox.GetSelection() != selection:
-            self.listbox.SetSelection(selection)
         # Windows moves the selection when rows above it come or go, but not the
-        # row the arrow keys start from.
-        if caret(self.listbox) != selection:
-            _send(self.listbox.GetHandle(), _LB_SETCARETINDEX, selection, 0)
+        # row the arrow keys start from. Selecting the row again sets both.
+        if self.listbox.GetSelection() != selection or caret(self.listbox) != selection:
+            self.listbox.SetSelection(selection)
 
     def rows_without(self, payloads):
         """The rows as text, leaving out those that carry one of ``payloads``."""
