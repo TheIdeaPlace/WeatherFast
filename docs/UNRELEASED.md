@@ -10,6 +10,16 @@ Last released: 3.2.4.
 
 Nothing waiting.
 
+- Detailed Forecast: for places in the United States and Canada, Full Weather has the weather service's own forecast in sentences, one line for each day and each night. It's from the National Weather Service or Environment Canada. It comes after Today's Outlook. The first line names the source, the unit and the update time. Press Enter on "Press Enter here to show the whole week." for the rest. To turn it off, clear Detailed Forecast on the Current tab of Configure.
+- In Full Weather, a slow alert check can no longer replace the answer from a newer one.
+- When alerts or other parts of Full Weather arrive while you're reading, your place in the report stays put.
+
+Guide change for `docs/user-guide.md`:
+- In the list of sections under "Full Weather View", after Today's Outlook: "**Detailed Forecast** — for places in the United States and Canada, the weather service's own forecast in sentences. See below."
+- In the same place, and in the table of buttons, Full Weather opens "the full report" instead of "the detailed forecast", so the name means one thing.
+- A new section after "Alerts in the report", "### Detailed Forecast in the report": "For places in the United States and Canada, the report has the weather service's own forecast in sentences: one line for each day and each night, about a week ahead. It's from the National Weather Service in the U.S. and Environment Canada in Canada. The first line gives the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated. Today and tonight show first. Press Enter on the line after them to show the whole week. In the U.S. the text follows your temperature unit. In Canada it's for the nearest place that has one, which is named first, and it's always in Celsius; if you use Fahrenheit, WeatherFast adds the temperatures in Fahrenheit at the end of each line. If it can't be loaded, the report says so, and Enter on the last line of the section tries again. Its numbers can differ a little from the rest of the report, which comes from Open-Meteo. It shows for today only. To turn it off, clear Detailed Forecast on the Current tab of Configure."
+- Under the data sources: written text from the National Weather Service and Environment Canada, and "Contains information licenced under the [Data Server End-use Licence](https://eccc-msc.github.io/open-data/licence/readme_en/) of Environment and Climate Change Canada."
+
 ## Web
 
 Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
