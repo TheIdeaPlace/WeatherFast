@@ -1,6 +1,6 @@
 New in 1.6.3 build 7: Written Forecast is now called Detailed Forecast
 
-The section with the weather service's own forecast in sentences has a new name, Detailed Forecast. It's the same name the Windows and web versions use. Nothing else about it changed, and if you moved it or turned it off, it stays that way.
+The section with the weather service's own forecast in sentences has a new name, Detailed Forecast. The Windows and web versions will use the same name when they get this section. Nothing else about it changed, and if you moved it or turned it off, it stays that way.
 
 What to test
 - Open a U.S. or Canadian city. The heading after Today's Forecast should be Detailed Forecast.

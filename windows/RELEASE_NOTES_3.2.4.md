@@ -9,3 +9,4 @@ WeatherFast 3.2.4 for Windows adds the weather service's own forecast in sentenc
 ## Fixed
 
 - **Your place in Full Weather stays put.** When alerts or other parts of the report arrive while you're reading, or you press F5, you stay on the line you were on.
+- **Alerts always come from the newest check.** If you refreshed Full Weather while an earlier alert check was still running, the earlier one could replace the newer answer.

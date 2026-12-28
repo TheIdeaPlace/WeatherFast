@@ -15,7 +15,7 @@ Nothing waiting.
 Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
 
 - Detailed Forecast: for places in the United States and Canada, Full Weather Details has the weather service's own forecast in sentences, with a heading for each day and each night. It's from the National Weather Service or Environment Canada. Show Whole Week shows the rest. To turn it off, clear Detailed Forecast on the Current tab of Configure.
-- Cities found by search or by your location are saved with English names, whatever the browser's language.
+- Cities found by search or by your location are saved with English names, whatever the browser's language. Cities already saved keep their names.
 
 This release has a new file to upload, `detailed-forecast.js`, and `.htaccess` changed: without it, browsers block Environment Canada. Raise `CACHE_NAME` and `RUNTIME_CACHE` in `service-worker.js`, and the `?v=` on the scripts in `index.html`.
 

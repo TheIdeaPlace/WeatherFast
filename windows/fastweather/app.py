@@ -86,6 +86,7 @@ class MainFrame(wx.Frame):
         self.detailed_message = ""
         self.detailed_show_week = False
         self._detailed_seq = 0        # only the newest load may show its result
+        self._full_alerts_seq = 0     # and only the newest alert check
 
         self.cities.load()
         # First run only: seed units from the user's Windows region (matches
@@ -894,6 +895,7 @@ class MainFrame(wx.Frame):
 
         ``keep`` leaves alerts already showing until the new check answers, so a
         refresh doesn't take away the one someone is reading."""
+        self._full_alerts_seq += 1
         keep = keep and self.full_alert_state == "ok"
         if not keep:
             self.full_alerts = []
@@ -910,13 +912,12 @@ class MainFrame(wx.Frame):
             except alert_service.NoAlertCoverage:
                 return None  # near the US, but not in it: no section, as elsewhere
 
-        self.fetch.submit("full_alerts", check, request_id=city)
+        self.fetch.submit("full_alerts", check, request_id=self._full_alerts_seq)
 
-    def _on_full_alerts(self, city, alerts, error):
-        # Ignore results for a city the user has already navigated away from.
-        if (not hasattr(self, "current_full_city")
-                or self.current_full_city[0] != city):
-            return
+    def _on_full_alerts(self, seq, alerts, error):
+        if seq != self._full_alerts_seq:
+            return  # for another city, or superseded by a newer check
+        city = self.current_full_city[0]
         if error:
             self.full_alerts = []
             self.full_alert_state = "error"
