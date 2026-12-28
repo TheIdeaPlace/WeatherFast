@@ -1,7 +1,7 @@
 name: Duo walk (temporary)
-on: {push: {branches: [probe/duo-27-3]}}
+on: {push: {branches: [probe/duo-27-3-short]}}
 permissions: {contents: read}
-concurrency: {group: duo-27-3, cancel-in-progress: true}
+concurrency: {group: duo-27-3-short, cancel-in-progress: true}
 jobs:
   walk:
     name: ${{ matrix.name }}
@@ -35,7 +35,7 @@ jobs:
           git worktree add -q "$RUNNER_TEMP/before" origin/main || exit 1
           cp iOS/FastWeather/Services/Secrets.swift "$RUNNER_TEMP/before/iOS/FastWeather/Services/Secrets.swift"
           build() { xcodebuild -project "$1/iOS/FastWeather.xcodeproj" -scheme FastWeather -configuration Release -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/dd-$2" CODE_SIGNING_ALLOWED=NO build > "$2.log" 2>&1 || { grep -E "error:" "$2.log"; tail -30 "$2.log"; exit 1; }; }
-          build "$PWD" after; [ "$BOTH" = yes ] && build "$RUNNER_TEMP/before" before
+          build "$RUNNER_TEMP/before" before
           wait
           xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" CODE_SIGNING_ALLOWED=NO build-for-testing > ui.log 2>&1 || { tail -30 ui.log; exit 1; }
           walk() {
@@ -43,9 +43,7 @@ jobs:
             xcrun simctl install "$device" "$(find "$RUNNER_TEMP/dd-$1/Build/Products" -maxdepth 2 -name WeatherFast.app | head -1)"
             xcrun simctl privacy "$device" grant location com.weatherfast.app
             xcrun simctl location "$device" set 43.07,-89.38
-            TEST_RUNNER_WALK_OUT="$RUNNER_TEMP/$1" TEST_RUNNER_WALK_POSE="$1" xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | grep -E "^WALK|^OCR|error:|Test Case.*(passed|failed)|TEST" | sed "s/^OCR/OCR|$1/"
+            TEST_RUNNER_WALK_OUT="$RUNNER_TEMP/$1" TEST_RUNNER_WALK_POSE="$1" xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -only-testing:Walk/WalkTests/test7Short test-without-building 2>&1 | grep -E "^WALK|^OCR|error:|Test Case.*(passed|failed)|TEST" | sed "s/^OCR/OCR|$1/"
           }
           [ "$BOTH" = yes ] && walk before
-          walk after
-          [ "$BOTH" = yes ] && xcrun swift probe/compare.swift "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
           exit 0

@@ -219,6 +219,21 @@ final class WalkTests: XCTestCase {
             press("Done")
         }
     }
+    func test7Short() {
+        start(); guard tap("Madison") else { return }
+        if action("Weather Around Me") {
+            record("City, Weather Around Me", wait: 8)
+            if press("Weather Around Me Settings") { record("Weather Around Me Settings"); press("Done"); sleep(2) }
+            if tap("View Full Detail") || tap("North") { record("Weather Around Me, a city", wait: 6); back() }
+            press("Done"); sleep(2)
+        }
+        if tap("Tomorrow,", swipes: 12) { record("Day details", wait: 3); back(); record("City, after Back") }
+        start(); guard tap("Madison"), action("Radar") else { return }
+        sleep(8)
+        if press("About Radar") { sleep(3); record("About Radar"); press("Done"); sleep(3); record("Radar, after About's Done") }
+        if tap("Weather for Madison") { record("Radar, weather page", wait: 6); back(); record("Radar, after Back") }
+        press("Done"); sleep(2); record("City, after Radar's Done")
+    }
     /// The same bars in an app with none of WeatherFast's code.
     func test6Sample() {
         app = XCUIApplication(bundleIdentifier: "com.probe.BarSample")
