@@ -48,6 +48,9 @@ class ListBox:
     def __init__(self):
         self.rows, self.sel, self.selections_set = [], wx.NOT_FOUND, 0
 
+    def GetHandle(self):
+        return 0  # no window, so messages to it do nothing
+
     def GetStrings(self):
         return list(self.rows)
 

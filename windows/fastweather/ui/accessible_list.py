@@ -5,9 +5,23 @@ list items so screen-reader users navigate datum-by-datum with the arrow keys.
 Empty and separator (---/===) lines are filtered out, matching the monolith.
 """
 
+import ctypes
+from ctypes import wintypes
+
 import wx
 
 from .line_changes import plan
+
+_LB_GETCARETINDEX = 0x019F
+_LB_SETCARETINDEX = 0x019E
+_send = ctypes.WinDLL("user32").SendMessageW
+_send.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+_send.restype = wintypes.LPARAM
+
+
+def caret(listbox):
+    """The row the arrow keys start from, which Windows keeps apart from the selection."""
+    return _send(listbox.GetHandle(), _LB_GETCARETINDEX, 0, 0)
 
 
 def _is_visible_line(line):
@@ -119,6 +133,10 @@ class AccessibleLinesPanel(wx.Panel):
                 self.listbox.Delete(i)
         if self.listbox.GetSelection() != selection:
             self.listbox.SetSelection(selection)
+        # Windows moves the selection when rows above it come or go, but not the
+        # row the arrow keys start from.
+        if caret(self.listbox) != selection:
+            _send(self.listbox.GetHandle(), _LB_SETCARETINDEX, selection, 0)
 
     def rows_without(self, payloads):
         """The rows as text, leaving out those that carry one of ``payloads``."""
