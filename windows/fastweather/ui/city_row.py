@@ -6,14 +6,7 @@ its first daily entry is a week ago. Reading that as today put last week's
 high and low on the row after you opened Full Weather.
 """
 
-from ..models.weather import condition_summary
-
-
-def _today_index(data):
-    """Index of today in the daily arrays: the day the current reading is in."""
-    days = (data.get("daily") or {}).get("time") or []
-    today = str((data.get("current") or {}).get("time", ""))[:10]
-    return days.index(today) if today and today in days else 0
+from ..models.weather import condition_summary, today_index
 
 
 def city_row_text(city, data, fmt):
@@ -42,7 +35,7 @@ def city_row_text(city, data, fmt):
 
     daily = data.get("daily") or {}
     highs, lows = daily.get("temperature_2m_max"), daily.get("temperature_2m_min")
-    i = _today_index(data)
+    i = today_index(data)
     if (highs and lows and i < len(highs) and i < len(lows)
             and highs[i] is not None and lows[i] is not None):
         text += (f" (High: {fmt.temperature_short(highs[i])}, "

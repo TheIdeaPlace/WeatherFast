@@ -8,6 +8,10 @@ Don't bump versions or edit `docs/user-guide.md` ahead of a Windows release: eit
 
 Last released: 3.2.2.
 
+- Full Weather's daily forecast starts today. It listed the past seven days first, because the report gets them for Prev Day.
+- Today's Outlook uses today's UV and wind. "High UV today" and "Breezy today" came from the day a week ago.
+- My Data, and the UV Index line in Full Weather, use the current hour. Unless the latest reading was exactly on the hour, My Data showed midnight's values and UV Index showed 0.
+
 ## Web
 
 Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
