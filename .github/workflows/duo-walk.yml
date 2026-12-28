@@ -1,7 +1,7 @@
 name: Duo walk (temporary)
-on: {push: {branches: [probe/duo-fix]}}
+on: {push: {branches: [probe/duo-27-3]}}
 permissions: {contents: read}
-concurrency: {group: duo-fix, cancel-in-progress: true}
+concurrency: {group: duo-27-3, cancel-in-progress: true}
 jobs:
   walk:
     name: ${{ matrix.name }}
@@ -11,9 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: Duo closed, device: "iPhone Duo", both: "yes"}
-          - {name: iPhone 17, device: "iPhone 17 ", both: "yes"}
-          - {name: iPad, device: "iPad Air 11", both: "yes"}
+          - {name: Duo closed iOS 27.3, device: "iPhone Duo", both: "yes"}
     steps:
       - uses: actions/checkout@v7
         with: {fetch-depth: 0}
@@ -29,6 +27,8 @@ jobs:
           for try in 1 2 3 4 5; do command -v xcodegen > /dev/null && break; HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen 2>&1 | tail -3; done
           command -v xcodegen || exit 1
           printf 'enum Secrets {\n    static let airNowAPIKey: String? = nil\n}\n' > iOS/FastWeather/Services/Secrets.swift
+          xcodebuild -downloadPlatform iOS 2>&1 | tail -c 80
+          xcrun simctl list devices available | grep -E "^--|Duo"
           device=$(xcrun simctl list devices available | grep "$DEVICE" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
           (xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" | tail -1) &
           (cd probe && xcodegen generate)
@@ -43,7 +43,7 @@ jobs:
             xcrun simctl install "$device" "$(find "$RUNNER_TEMP/dd-$1/Build/Products" -maxdepth 2 -name WeatherFast.app | head -1)"
             xcrun simctl privacy "$device" grant location com.weatherfast.app
             xcrun simctl location "$device" set 43.07,-89.38
-            TEST_RUNNER_WALK_OUT="$RUNNER_TEMP/$1" TEST_RUNNER_WALK_POSE="$1" xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -skip-testing:Walk/WalkTests/test6Sample test-without-building 2>&1 | grep -E "^WALK|^OCR|error:|Test Case.*(passed|failed)|TEST" | sed "s/^OCR/OCR|$1/"
+            TEST_RUNNER_WALK_OUT="$RUNNER_TEMP/$1" TEST_RUNNER_WALK_POSE="$1" xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | grep -E "^WALK|^OCR|error:|Test Case.*(passed|failed)|TEST" | sed "s/^OCR/OCR|$1/"
           }
           [ "$BOTH" = yes ] && walk before
           walk after
