@@ -190,6 +190,7 @@ struct MyDataConfigView: View {
                 await loadPreviewWeather()
             }
         }
+        .barsAcrossTheTopAndBottom()
     }
     
     // MARK: - Parameter Row

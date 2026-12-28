@@ -953,6 +953,7 @@ struct CityDetailView: View {
                         }
                     }
             }
+            .barsAcrossTheTopAndBottom()
         }
         .sheet(isPresented: $showingRadar) {
             NavigationView {
@@ -966,6 +967,7 @@ struct CityDetailView: View {
                         }
                     }
             }
+            .barsAcrossTheTopAndBottom()
         }
         .sheet(isPresented: $showingRadarLoop) {
             NavigationView {
@@ -979,6 +981,7 @@ struct CityDetailView: View {
                         }
                     }
             }
+            .barsAcrossTheTopAndBottom()
         }
         .sheet(isPresented: $showingWeatherAroundMe) {
             NavigationView {
@@ -993,6 +996,7 @@ struct CityDetailView: View {
                         }
                     }
             }
+            .barsAcrossTheTopAndBottom()
         }
         .sheet(item: $selectedAlert) { alert in
             AlertDetailView(alert: alert)

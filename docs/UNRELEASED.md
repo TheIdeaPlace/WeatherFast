@@ -16,6 +16,9 @@ Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
 
 Last released: 1.6.2 (store label 1.6.2.4), 2026-12-16, with the bridges and beaches alert change (#169).
 
+In no build yet:
+- On an iPhone Duo, the Back button has its name again, so VoiceOver says where it goes. The buttons and tabs are across the top and bottom, as on other iPhones, instead of down the side.
+
 For internal TestFlight only so far, in 1.6.3:
 - Text that used to end in "..." now shows whole, at every text size: conditions in the 16-Day Forecast, the summary and city names in My Cities, the date at the top of My Cities, alert summaries, conditions in Browse, and the widgets (build 6).
 - Written Forecast covers Canada too, with Environment Canada's text for the nearest place, and Fahrenheit added for people who use it (build 5).

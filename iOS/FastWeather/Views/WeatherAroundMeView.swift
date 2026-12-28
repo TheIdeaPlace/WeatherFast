@@ -1058,6 +1058,7 @@ struct WeatherAroundMeSettingsSheet: View {
                 }
             }
         }
+        .barsAcrossTheTopAndBottom()
     }
 }
 

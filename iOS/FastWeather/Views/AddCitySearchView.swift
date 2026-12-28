@@ -212,6 +212,7 @@ struct AddCitySearchView: View {
                 }
             }
         }
+        .barsAcrossTheTopAndBottom()
     }
     
     private func performSearch() {

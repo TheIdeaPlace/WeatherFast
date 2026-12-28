@@ -673,6 +673,7 @@ struct DatePickerSheet: View {
                 }
             }
         }
+        .barsAcrossTheTopAndBottom()
     }
     
     private func monthName(_ month: Int) -> String {
