@@ -12,6 +12,7 @@ jobs:
       matrix:
         include:
           - {name: Duo closed, device: "iPhone Duo", poses: "closed"}
+          - {name: iPhone 17, device: "iPhone 17 ", poses: "as-is"}
           - {name: iPad, device: "iPad Air 11", poses: "as-is"}
     steps:
       - uses: actions/checkout@v7
@@ -24,6 +25,8 @@ jobs:
         run: |
           set +e -uo pipefail
           xcodebuild -version
+          for try in 1 2 3 4 5; do command -v xcodegen > /dev/null && break; HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen 2>&1 | tail -3; done
+          command -v xcodegen || exit 1
           printf 'enum Secrets {\n    static let airNowAPIKey: String? = nil\n}\n' > iOS/FastWeather/Services/Secrets.swift
           xcrun simctl list devices available | grep "$DEVICE"
           device=$(xcrun simctl list devices available | grep "$DEVICE" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
@@ -33,7 +36,7 @@ jobs:
           xcrun simctl install "$device" "$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name WeatherFast.app | head -1)"
           xcrun simctl privacy "$device" grant location com.weatherfast.app
           xcrun simctl location "$device" set 43.07,-89.38
-          brew install xcodegen > /dev/null 2>&1; (cd probe && xcodegen generate)
+          (cd probe && xcodegen generate)
           for pose in $POSES; do
             TEST_RUNNER_WALK_POSE=$pose xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "^WALK|error:|Test Case.*(passed|failed)|TEST"
           done
