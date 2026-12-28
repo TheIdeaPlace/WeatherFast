@@ -1,35 +1,25 @@
-name: WeatherFast (Windows) check of the built app
+name: WeatherFast (Windows) check of the released files
 
-# Starts a built WeatherFast.exe, opens Full Weather, and reads the forecast the
-# way a screen reader does (windows/tests/smoke_full_weather.py). It downloads
-# builds that already exist, so it builds, signs and publishes nothing.
+# Temporary, on this branch only: checks the published 3.2.3 files. It builds,
+# signs and publishes nothing.
 
 on:
   push:
     branches: [claude/windows-daily-starts-today]
-    paths:
-      - 'windows/tests/smoke_full_weather.py'
-      - '.github/workflows/windows-smoke.yml'
+    paths: ['.github/workflows/windows-smoke.yml']
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   check:
-    name: ${{ matrix.name }}
+    name: Released 3.2.3, ${{ matrix.kind }}
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Test build with the fix
-            download: gh run download 52196292148 --name WeatherFast-3.2.2 --dir build
-            args: ''
-          - name: Released 3.2.2, to show the check catches the bug
-            download: gh release download windows-v3.2.2 --pattern WeatherFast-portable.zip --dir build
-            args: '--expect-old-bug'
+        kind: [portable, installer]
 
     steps:
       - uses: actions/checkout@v7
@@ -38,21 +28,35 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Get the app
+      - name: Get the released file and check its signature
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          ${{ matrix.download }}
+          gh release download windows-v3.2.3 --dir build
           if ($LASTEXITCODE -ne 0) { throw "Download failed" }
-          $zip = Get-ChildItem build -Recurse -Filter WeatherFast-portable.zip | Select-Object -First 1
-          Expand-Archive $zip.FullName -DestinationPath app
-          Get-AuthenticodeSignature app\WeatherFast\WeatherFast.exe | Format-List Status, SignerCertificate
-
-      - name: Install the tools that drive and read the app
-        run: pip install pywinauto tzdata
+          if ('${{ matrix.kind }}' -eq 'portable') {
+            Expand-Archive build\WeatherFast-portable.zip -DestinationPath app
+            $exe = "$pwd\app\WeatherFast\WeatherFast.exe"
+          } else {
+            $setup = "$pwd\build\WeatherFast-3.2.3-Setup.exe"
+            $s = Get-AuthenticodeSignature $setup
+            Write-Host "SIGN setup: $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "Setup isn't validly signed" }
+            $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+            Write-Host "Setup exit code $($p.ExitCode)"
+            $exe = "$env:LOCALAPPDATA\Programs\WeatherFast\WeatherFast.exe"
+          }
+          $s = Get-AuthenticodeSignature $exe
+          Write-Host "SIGN app: $($s.Status) $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { throw "The app isn't validly signed" }
+          Get-Process WeatherFast -ErrorAction SilentlyContinue | Stop-Process
+          "EXE=$exe" >> $env:GITHUB_ENV
 
       - name: Open the app and read the forecast
         env:
           PYTHONUTF8: '1'
-        run: python windows/tests/smoke_full_weather.py app\WeatherFast\WeatherFast.exe ${{ matrix.args }}
+        run: |
+          pip install pywinauto tzdata
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python windows/tests/smoke_full_weather.py $env:EXE
