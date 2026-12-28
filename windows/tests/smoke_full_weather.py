@@ -2,7 +2,8 @@
 
 Starts the app with a throwaway settings folder, opens Full Weather with the
 keyboard, and reads the lists through UI Automation, which is what a screen
-reader is given. Needs Windows, a desktop and the internet, so the unit test run
+reader is given. The Windows build workflow runs it on every
+build. It needs Windows, a desktop and the internet, so the unit test run
 doesn't pick it up (its name doesn't start with "test").
 
     python smoke_full_weather.py path\\to\\WeatherFast.exe
