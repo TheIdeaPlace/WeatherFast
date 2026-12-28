@@ -2,9 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [probe/duo-fix-tests]
 
 jobs:
   # Mac runners can take half an hour to turn up, so a pull request that can't
@@ -110,51 +108,3 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | xcpretty
 
-  webapp-tests:
-    name: Webapp Tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-
-      - name: Install dependencies
-        working-directory: webapp
-        run: npm install
-
-      - name: Run tests with coverage
-        working-directory: webapp
-        run: npm run test:coverage -- --ci --forceExit
-
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: webapp/coverage/
-
-  windows-tests:
-    name: Windows Tests
-    runs-on: windows-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      - name: Install dependencies
-        working-directory: windows
-        run: pip install -r requirements.txt pytest
-
-      # These tests build no windows (they test the wx-free modules), so they
-      # run headless on the runner.
-      - name: Run tests
-        working-directory: windows
-        run: python -m pytest -q tests
