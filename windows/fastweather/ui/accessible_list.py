@@ -102,8 +102,8 @@ class AccessibleLinesPanel(wx.Panel):
         registered with set_activate_handler().
 
         ``keep_selection`` changes only the rows that differ, so a background
-        update around the reading position neither moves the user nor makes the
-        screen reader read the current line again.
+        update doesn't move the user. A screen reader reads the current line
+        again only when rows above it changed.
         """
         visible, data = [], {}
         for i, line in enumerate(lines):

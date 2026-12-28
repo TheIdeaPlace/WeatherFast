@@ -114,7 +114,7 @@ class Window:
         self.SetTitle = mock.Mock()
         self.full_display = Lines()
         self.full_display.set_activate_handler(self._open_row)
-        self._detailed_seq = 0
+        self._detailed_seq = self._full_alerts_seq = 0
         self.full_alert_state, self.full_alerts, self.full_alert_error = "off", [], ""
         self.open(city)
 
@@ -166,8 +166,8 @@ class Window:
     def detailed(self, result=None, error=None, seq=None):
         self._on_detailed(seq or self.asked()[-1], result, error)
 
-    def alerts(self, *found, error=None):
-        self._on_full_alerts(self.current_full_city[0], list(found), error)
+    def alerts(self, *found, error=None, seq=None):
+        self._on_full_alerts(seq or self.asked("full_alerts")[-1], list(found), error)
 
 
 class FullWeatherUpdateTests(unittest.TestCase):
@@ -251,6 +251,27 @@ class FullWeatherUpdateTests(unittest.TestCase):
         self.assertEqual(self.w.full_alerts, [])
         self.assertFalse([r for r in self.w.rows if "Wind Advisory" in r])
         self.assertIn("Press Enter here to check again.", self.w.rows)
+
+    def test_an_older_alert_check_never_replaces_a_newer_one(self):
+        self.w.weather()
+        old = self.w.asked("full_alerts")[-1]
+        self.w.on_refresh(None)
+        self.w.alerts(alert("Tornado Warning"))
+        self.w.alerts(error="Timed out", seq=old)
+        self.w.alerts(seq=old)
+        self.assertEqual([a.event for a in self.w.full_alerts], ["Tornado Warning"])
+        self.assertEqual(self.w.full_alert_state, "ok")
+
+        old = self.w.asked("full_alerts")[-1]
+        self.w.on_refresh(None)
+        self.w.alerts(error="No connection")
+        self.w.alerts(alert("Wind Advisory"), seq=old)
+        self.assertEqual(self.w.full_alert_state, "error")
+
+        old = self.w.asked("full_alerts")[-1]
+        self.w.open(TORONTO)  # no check there
+        self.w.alerts(alert("Wind Advisory"), seq=old)
+        self.assertEqual(self.w.full_alerts, [])
 
     def test_opening_a_city_starts_without_the_last_ones_alerts(self):
         self.w.alerts(alert("Wind Advisory"))

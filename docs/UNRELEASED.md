@@ -9,6 +9,7 @@ Don't bump versions or edit `docs/user-guide.md` ahead of a Windows release: eit
 Last released: 3.2.3.
 
 - Detailed Forecast: for places in the United States and Canada, Full Weather has the weather service's own forecast in sentences, one line for each day and each night. It's from the National Weather Service or Environment Canada. It comes after Today's Outlook. The first line names the source, the unit and the update time. Press Enter on "Press Enter here to show the whole week." for the rest. To turn it off, clear Detailed Forecast on the Current tab of Configure.
+- In Full Weather, a slow alert check can no longer replace the answer from a newer one.
 - When alerts or other parts of Full Weather arrive while you're reading, your place in the report stays put.
 
 Guide change for `docs/user-guide.md`:
@@ -22,7 +23,7 @@ Guide change for `docs/user-guide.md`:
 Last released: 2.4.5 (2026-12-05), with the bridges and beaches alert change.
 
 - Detailed Forecast: for places in the United States and Canada, Full Weather Details has the weather service's own forecast in sentences, with a heading for each day and each night. It's from the National Weather Service or Environment Canada. Show Whole Week shows the rest. To turn it off, clear Detailed Forecast on the Current tab of Configure.
-- Cities found by search or by your location are saved with English names, whatever the browser's language.
+- Cities found by search or by your location are saved with English names, whatever the browser's language. Cities already saved keep their names.
 
 This release has a new file to upload, `detailed-forecast.js`, and `.htaccess` changed: without it, browsers block Environment Canada. Raise `CACHE_NAME` and `RUNTIME_CACHE` in `service-worker.js`, and the `?v=` on the scripts in `index.html`.
 
