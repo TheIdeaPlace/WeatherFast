@@ -1,0 +1,51 @@
+name: Duo walk (temporary)
+on: {push: {branches: [probe/duo-fix]}}
+permissions: {contents: read}
+concurrency: {group: duo-fix, cancel-in-progress: true}
+jobs:
+  walk:
+    name: ${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Duo closed, device: "iPhone Duo", both: "no"}
+          - {name: iPhone 17, device: "iPhone 17 ", both: "yes"}
+          - {name: iPad, device: "iPad Air 11", both: "yes"}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: {xcode-version: latest-stable}
+      - name: Walk
+        env:
+          DEVICE: ${{ matrix.device }}
+          BOTH: ${{ matrix.both }}
+        run: |
+          set +e -uo pipefail
+          xcodebuild -version
+          for try in 1 2 3 4 5; do command -v xcodegen > /dev/null && break; HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen 2>&1 | tail -3; done
+          command -v xcodegen || exit 1
+          printf 'enum Secrets {\n    static let airNowAPIKey: String? = nil\n}\n' > iOS/FastWeather/Services/Secrets.swift
+          device=$(xcrun simctl list devices available | grep "$DEVICE" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
+          (xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" | tail -1) &
+          (cd probe && xcodegen generate)
+          git worktree add -q "$RUNNER_TEMP/before" origin/main || exit 1
+          cp iOS/FastWeather/Services/Secrets.swift "$RUNNER_TEMP/before/iOS/FastWeather/Services/Secrets.swift"
+          build() { xcodebuild -project "$1/iOS/FastWeather.xcodeproj" -scheme FastWeather -configuration Release -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/dd-$2" CODE_SIGNING_ALLOWED=NO build > "$2.log" 2>&1 || { grep -E "error:" "$2.log"; tail -30 "$2.log"; exit 1; }; }
+          build "$PWD" after; [ "$BOTH" = yes ] && build "$RUNNER_TEMP/before" before
+          wait
+          xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" CODE_SIGNING_ALLOWED=NO build-for-testing > ui.log 2>&1 || { tail -30 ui.log; exit 1; }
+          walk() {
+            xcrun simctl uninstall "$device" com.weatherfast.app
+            xcrun simctl install "$device" "$(find "$RUNNER_TEMP/dd-$1/Build/Products" -maxdepth 2 -name WeatherFast.app | head -1)"
+            xcrun simctl privacy "$device" grant location com.weatherfast.app
+            xcrun simctl location "$device" set 43.07,-89.38
+            TEST_RUNNER_WALK_OUT="$RUNNER_TEMP/$1" TEST_RUNNER_WALK_POSE="$1" xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -skip-testing:Walk/WalkTests/test6Sample test-without-building 2>&1 | grep -E "^WALK|^OCR|error:|Test Case.*(passed|failed)|TEST" | sed "s/^OCR/OCR|$1/"
+          }
+          [ "$BOTH" = yes ] && walk before
+          walk after
+          [ "$BOTH" = yes ] && xcrun swift probe/compare.swift "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+          exit 0
