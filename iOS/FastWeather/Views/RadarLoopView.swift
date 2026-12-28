@@ -780,6 +780,7 @@ struct RadarInfoView: View {
                 }
             }
         }
+        .barsAcrossTheTopAndBottom()
     }
 }
 

@@ -232,6 +232,7 @@ struct DeveloperSettingsView: View {
                     .environmentObject(weatherService)
             }
         }
+        .barsAcrossTheTopAndBottom()
     }
 }
 

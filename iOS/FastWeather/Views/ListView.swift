@@ -54,6 +54,7 @@ struct ListView: View {
                         }
                     }
             }
+            .barsAcrossTheTopAndBottom()
         }
     }
 

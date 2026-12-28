@@ -130,6 +130,7 @@ struct AlertDetailView: View {
             }
         }
         } // End NavigationStack
+        .barsAcrossTheTopAndBottom()
     } // End body
     
     private func formatFullDate(_ date: Date) -> String {

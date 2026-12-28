@@ -44,6 +44,7 @@ struct ContentView: View {
                 .accessibilityAddTraits(.isButton)
         }
         .accessibilityElement(children: .contain)
+        .barsAcrossTheTopAndBottom()
         .task {
             // Start weather fetch as early as possible - don't wait for MyCitiesView
             guard !hasStartedWeatherFetch else { return }
@@ -58,6 +59,20 @@ struct ContentView: View {
             Task {
                 await weatherService.refreshAllWeather()
             }
+        }
+    }
+}
+
+extension View {
+    /// Built with Xcode 27.1 or later, iOS puts a bar's buttons down the side of an iPhone Duo, where the
+    /// Back button has no accessibility label, so VoiceOver can't name it. Across the top it has one.
+    /// A sheet doesn't take this from the screen under it, so each sheet with a bar needs its own.
+    @ViewBuilder
+    func barsAcrossTheTopAndBottom() -> some View {
+        if #available(iOS 27.1, *) {
+            toolbarVerticalBehavior(.disabled)
+        } else {
+            self
         }
     }
 }
