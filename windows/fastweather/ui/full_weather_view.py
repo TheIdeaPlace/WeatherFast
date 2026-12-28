@@ -125,7 +125,9 @@ def build_day_lines(city, data, settings, fmt, target_date, offset_label):
     return lines
 
 
-def build_full_weather_lines(city, data, settings, fmt):
+def build_full_weather_lines(city, data, settings, fmt, detailed=()):
+    """The whole report. ``detailed`` is the DETAILED FORECAST block's lines, if any,
+    which go after what the report says about now and today."""
     lines = []
     lines.append(f"Report for {city}")
     lines.append("=" * 40)
@@ -253,6 +255,8 @@ def build_full_weather_lines(city, data, settings, fmt):
                 lines.append("TODAY'S OUTLOOK")
                 lines.extend(outlook)
                 lines.append("")
+
+    lines.extend(detailed)
 
     cfg_hourly = settings["hourly"]
     if hourly and any(cfg_hourly.values()):

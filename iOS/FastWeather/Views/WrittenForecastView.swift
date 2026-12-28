@@ -2,7 +2,7 @@
 //  WrittenForecastView.swift
 //  Fast Weather
 //
-//  The Written Forecast section of a city's details: the National Weather Service's or
+//  The Detailed Forecast section of a city's details: the National Weather Service's or
 //  Environment Canada's forecast in its own words. Each day or night is one VoiceOver stop. The
 //  unit, the source and the update time are said once, first.
 //
@@ -57,14 +57,14 @@ struct WrittenForecastSection: View {
             VStack(alignment: .leading, spacing: 12) {
                 switch phase {
                 case .loading:
-                    ProgressView("Loading the written forecast...")
+                    ProgressView("Loading the detailed forecast...")
                         .frame(maxWidth: .infinity, minHeight: 60)
                 case .failed:
                     failure
                 case .notCovered:
                     Text(WrittenForecastService.isCanadian(city)
-                         ? "Environment Canada has no current written forecast near \(city.name)."
-                         : "The National Weather Service has no written forecast for \(city.name).")
+                         ? "Environment Canada has no current detailed forecast near \(city.name)."
+                         : "The National Weather Service has no detailed forecast for \(city.name).")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .accessibilityFocused($focus, equals: .source)
@@ -75,9 +75,9 @@ struct WrittenForecastSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 8)
         } label: {
-            Label("Written Forecast", systemImage: "text.alignleft")
+            Label("Detailed Forecast", systemImage: "text.alignleft")
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Written Forecast")
+                .accessibilityLabel("Detailed Forecast")
                 .accessibilityAddTraits(.isHeader)
         }
         .padding(.horizontal)
@@ -95,7 +95,7 @@ struct WrittenForecastSection: View {
 
     private var failure: some View {
         VStack(spacing: 8) {
-            Text("Couldn't load the written forecast")
+            Text("Couldn't load the detailed forecast")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
             // The button stays while it tries, so VoiceOver keeps its place.
@@ -104,7 +104,7 @@ struct WrittenForecastSection: View {
                 isRetrying = true
                 loadCount += 1
             }
-            .accessibilityHint("Retries loading the written forecast")
+            .accessibilityHint("Retries loading the detailed forecast")
         }
         .frame(maxWidth: .infinity, minHeight: 60)
     }
@@ -188,7 +188,7 @@ struct WrittenForecastSection: View {
     private func finishRetry() {
         isRetrying = false
         if case .failed = phase {
-            UIAccessibility.post(notification: .announcement, argument: "Still couldn't load the written forecast")
+            UIAccessibility.post(notification: .announcement, argument: "Still couldn't load the detailed forecast")
         } else {
             moveFocus(to: .source)
         }

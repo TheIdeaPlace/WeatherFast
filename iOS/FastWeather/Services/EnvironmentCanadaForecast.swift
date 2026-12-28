@@ -2,7 +2,7 @@
 //  EnvironmentCanadaForecast.swift
 //  Fast Weather
 //
-//  Environment Canada's written forecast, for a place in Canada. Its City Page Weather service
+//  Environment Canada's detailed forecast, for a place in Canada. Its City Page Weather service
 //  has one for each of about 840 places, so a city gets the nearest place's, named. Free, no key.
 //
 //  What its replies are like (read December 23, 2026):
