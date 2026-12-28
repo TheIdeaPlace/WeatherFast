@@ -1,0 +1,42 @@
+name: Duo walk (temporary)
+on: {push: {branches: [probe/duo-walk]}}
+permissions: {contents: read}
+concurrency: {group: duo-walk, cancel-in-progress: true}
+jobs:
+  walk:
+    name: ${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Duo closed, device: "iPhone Duo", poses: "closed"}
+          - {name: Duo open, device: "iPhone Duo", poses: "open-wide open-tall"}
+          - {name: iPhone 17, device: "iPhone 17 ", poses: "as-is"}
+          - {name: iPad, device: "iPad Air 11", poses: "as-is"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: {xcode-version: latest-stable}
+      - name: Walk
+        env:
+          DEVICE: ${{ matrix.device }}
+          POSES: ${{ matrix.poses }}
+        run: |
+          set +e -uo pipefail
+          xcodebuild -version
+          printf 'enum Secrets {\n    static let airNowAPIKey: String? = nil\n}\n' > iOS/FastWeather/Services/Secrets.swift
+          xcrun simctl list devices available | grep "$DEVICE"
+          device=$(xcrun simctl list devices available | grep "$DEVICE" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
+          (xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" | tail -1) &
+          xcodebuild -project iOS/FastWeather.xcodeproj -scheme FastWeather -configuration Release -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build > b.log 2>&1 || { grep -E "error:" b.log; tail -30 b.log; exit 1; }
+          wait
+          xcrun simctl install "$device" "$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name WeatherFast.app | head -1)"
+          xcrun simctl privacy "$device" grant location com.weatherfast.app
+          xcrun simctl location "$device" set 43.07,-89.38
+          brew install xcodegen > /dev/null 2>&1; (cd probe && xcodegen generate)
+          for pose in $POSES; do
+            TEST_RUNNER_WALK_POSE=$pose xcodebuild -project probe/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/ui" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "^WALK|error:|Test Case.*(passed|failed)|TEST"
+          done
+          exit 0
