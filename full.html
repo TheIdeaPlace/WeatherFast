@@ -328,7 +328,7 @@ to read the alert itself.</p>
 </tr>
 <tr>
 <td>Full Weather</td>
-<td>Open the detailed forecast for the selected city.</td>
+<td>Open the full report for the selected city.</td>
 </tr>
 <tr>
 <td>Configure</td>
@@ -438,7 +438,7 @@ is added to your list and selected. If your location cannot be
 determined, the app says so rather than adding anything.</p>
 <h2 id="full-weather-view">Full Weather View</h2>
 <p>Open <strong>Full Weather</strong> (button, Cities menu, or Enter on
-a selected city) to see the detailed forecast for a place. The view is a
+a selected city) to see the full report for a place. The view is a
 readable text report with these sections, depending on what you have
 enabled:</p>
 <ul>
@@ -449,6 +449,9 @@ and any other current fields you have turned on).</li>
 <li><strong>Today's Outlook</strong> — plain-language highlights for the
 rest of today, such as when precipitation is most likely, high UV, or
 breezy conditions.</li>
+<li><strong>Detailed Forecast</strong> — for places in the United States
+and Canada, the weather service's own forecast in sentences. See
+<strong>Detailed Forecast in the report</strong>, below.</li>
 <li><strong>Hourly</strong> — an hour-by-hour list starting from the
 current hour, covering the next 24 hours.</li>
 <li><strong>Daily</strong> — a multi-day forecast, one line per
@@ -522,6 +525,25 @@ forecast.</p>
 the National Weather Service covers only US locations. For alerts
 elsewhere, see <strong>Browse Weather Alerts</strong>, which also covers
 Canada.</p>
+<h3 id="detailed-forecast-in-the-report">Detailed Forecast in the
+report</h3>
+<p>For places in the United States and Canada, the report has the
+weather service's own forecast in sentences: one line for each day and
+each night, about a week ahead. It's from the National Weather Service
+in the U.S. and Environment Canada in Canada. The first line gives the
+source, whether temperatures are Fahrenheit or Celsius, and when the
+text was updated.</p>
+<p>Today and tonight show first. Press Enter on the line after them to
+show the whole week.</p>
+<p>In the U.S. the text follows your temperature unit. In Canada it's
+for the nearest place that has one, which is named first, and it's
+always in Celsius; if you use Fahrenheit, WeatherFast adds the
+temperatures in Fahrenheit at the end of each line.</p>
+<p>If it can't be loaded, the report says so, and Enter on the last line
+of the section tries again.</p>
+<p>Its numbers can differ a little from the rest of the report, which
+comes from Open-Meteo. It shows for today only. To turn it off, clear
+Detailed Forecast on the Current tab of Configure.</p>
 <h2 id="configure-display-and-units">Configure Display and Units</h2>
 <p>Open <strong>Configure</strong> (a button on the main window or Full
 Weather view, or <strong>Configure Display &amp; Units...</strong> on
@@ -533,10 +555,10 @@ The dialog has tabs.</p>
 Check a field to include it, uncheck it to hide it. Available fields
 include:</p>
 <ul>
-<li><strong>Current</strong>: Today's Outlook, condition, temperature,
-feels-like, humidity, dew point, wind speed and direction, wind gusts,
-pressure, visibility, UV index, precipitation, cloud cover, snowfall,
-snow depth, rain, showers.</li>
+<li><strong>Current</strong>: Today's Outlook, Detailed Forecast,
+condition, temperature, feels-like, humidity, dew point, wind speed and
+direction, wind gusts, pressure, visibility, UV index, precipitation,
+cloud cover, snowfall, snow depth, rain, showers.</li>
 <li><strong>Hourly</strong>: condition, temperature, feels-like,
 humidity, dew point, precipitation chance, precipitation amount, wind
 speed and direction, wind gusts, cloud cover, snowfall, rain,
@@ -823,7 +845,11 @@ for:</p>
 precipitation nowcast, historical archive, marine data, and air-quality
 and pollen data.</li>
 <li><strong>US National Weather Service</strong> and <strong>Environment
-Canada</strong> — active weather alerts.</li>
+Canada</strong> — active weather alerts and the Detailed Forecast.
+Contains information licenced under the <a
+href="https://eccc-msc.github.io/open-data/licence/readme_en/">Data
+Server End-use Licence</a> of Environment and Climate Change
+Canada.</li>
 <li><strong>OpenStreetMap / Nominatim</strong> — place search and
 reverse geocoding.</li>
 <li><strong>ipapi.co</strong> — only when you use Add My Location and
