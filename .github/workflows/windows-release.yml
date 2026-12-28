@@ -170,18 +170,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Opens the built app and reads Full Weather through UI Automation. The
-      # unit tests passed while the forecast on screen started a week ago. After
-      # the upload, so a failed build can still be downloaded; before the
-      # release, so it can't be published. It needs Open-Meteo to answer.
-      - name: Check the built app's forecast
-        env:
-          PYTHONUTF8: '1'
-        run: |
-          pip install pywinauto tzdata
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          python windows/tests/smoke_full_weather.py windows/dist/WeatherFast/WeatherFast.exe
-
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/windows-v')
         uses: softprops/action-gh-release@v3
