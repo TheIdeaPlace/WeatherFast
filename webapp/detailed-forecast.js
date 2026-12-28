@@ -14,7 +14,7 @@
 // read as a failed load, never as "none here".
 //
 // The iOS app (WrittenForecastService.swift) and the Windows app
-// (detailed_forecast_service.py) do the same. No DOM access here, so it can be
+// (detailed_forecast_service.py) read the services the same way. No DOM access here, so it can be
 // tested; app.js shows it.
 
 const CANADA_CREDIT = 'Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada.';
@@ -52,7 +52,8 @@ function keptValue(cache, key) {
 }
 
 // Which service writes for a city: 'us', 'canada' or null. A saved city is only
-// a name and coordinates, and its name ends with the country. Places of the World
+// a name and coordinates, and this app always ends the name with the country, in
+// English (the Windows app also allows for names without one). Places of the World
 // names have no country, so those come from the places file. The National Weather
 // Service has nothing for American Samoa.
 function detailedForecastSource(name, placeCategories) {

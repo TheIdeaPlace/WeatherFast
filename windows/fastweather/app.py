@@ -855,7 +855,7 @@ class MainFrame(wx.Frame):
                 city, lat, lon = self.current_full_city
                 self.current_full_error = None
                 self._fetch_weather(city, lat, lon, "full")
-                self._fetch_full_alerts(city, lat, lon)
+                self._fetch_full_alerts(city, lat, lon, keep=True)
             return
         sel = self.city_list.GetSelection()
         if sel != wx.NOT_FOUND:
@@ -888,15 +888,21 @@ class MainFrame(wx.Frame):
         self._fetch_weather(city, lat, lon, "full")
         self._fetch_full_alerts(city, lat, lon)
 
-    def _fetch_full_alerts(self, city, lat, lon):
+    def _fetch_full_alerts(self, city, lat, lon, keep=False):
         """Load the detailed view's ALERTS section (US only - NWS has no
-        coverage elsewhere, so the section is omitted rather than empty)."""
-        self.full_alerts = []
+        coverage elsewhere, so the section is omitted rather than empty).
+
+        ``keep`` leaves alerts already showing until the new check answers, so a
+        refresh doesn't take away the one someone is reading."""
+        keep = keep and self.full_alert_state == "ok"
+        if not keep:
+            self.full_alerts = []
         self.full_alert_error = ""
         if not self._is_us_coord(lat, lon):
             self.full_alert_state = "off"
             return
-        self.full_alert_state = "loading"
+        if not keep:
+            self.full_alert_state = "loading"
 
         def check():
             try:
@@ -912,6 +918,7 @@ class MainFrame(wx.Frame):
                 or self.current_full_city[0] != city):
             return
         if error:
+            self.full_alerts = []
             self.full_alert_state = "error"
             self.full_alert_error = error
             self.statusbar.SetStatusText(f"Couldn't check alerts for {city}", 0)

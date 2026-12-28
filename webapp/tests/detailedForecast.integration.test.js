@@ -73,6 +73,14 @@ async function open(city) {
     await until(() => !section() || section().hidden || !texts().includes('Loading the detailed forecast...'));
 }
 
+test('places are looked up in English, because the country name picks the source', async () => {
+    global.fetch = window.fetch = jest.fn(async () => ({ ok: true, json: async () => [] }));
+    await window.__t.geocodeCity('Madison');
+    await window.__t.reverseGeocode(43.07, -89.4);
+    const languages = global.fetch.mock.calls.map(([url]) => new URL(url).searchParams.get('accept-language'));
+    expect(languages).toEqual(['en', 'en']);
+});
+
 describe('the section', () => {
     test('comes after Current Conditions, with two periods and the source first', async () => {
         await open(MONONA);

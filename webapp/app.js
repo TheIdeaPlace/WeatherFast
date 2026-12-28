@@ -770,7 +770,8 @@ async function reverseGeocode(lat, lon) {
         lat: lat.toString(),
         lon: lon.toString(),
         format: 'json',
-        addressdetails: '1'
+        addressdetails: '1',
+        'accept-language': 'en'  // the country's name picks the detailed forecast's source
     });
     
     // Rate limit: wait 1 second before request (Nominatim requirement)
@@ -883,6 +884,7 @@ async function geocodeCity(cityName, countryCode = '') {
         q: cityName,
         format: 'json',
         addressdetails: '1',
+        'accept-language': 'en',  // the country's name picks the detailed forecast's source
         limit: '5'
     });
     

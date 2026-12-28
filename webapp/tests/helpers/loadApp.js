@@ -109,6 +109,8 @@ export function loadApp() {
             get currentConfig() { return currentConfig; },
             fetchWeatherAlerts,
             fetchWeatherForCity,
+            geocodeCity,
+            reverseGeocode,
             switchView,
             showFullWeather,
             loadConfigFromStorage,
