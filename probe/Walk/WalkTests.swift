@@ -9,11 +9,12 @@ final class WalkTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        if #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge {
-            hinge.angle = pose.hasPrefix("open") ? .pi : 0
+        // Only the iOS 27.3 simulator can be opened; older ones start closed, so a closed walk leaves it alone.
+        if pose.hasPrefix("open"), #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge {
+            hinge.angle = .pi
             sleep(8)
             say("hinge \(hinge.angle)")
-        } else { say("no hinge") }
+        }
         if pose == "open-tall" { XCUIDevice.shared.orientation = .portrait }
         if pose == "open-wide" { XCUIDevice.shared.orientation = .landscapeLeft }
         sleep(3)
