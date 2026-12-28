@@ -1,7 +1,7 @@
 name: Duo walk (temporary)
-on: {push: {branches: [probe/duo-walk]}}
+on: {push: {branches: [probe/duo-walk-closed]}}
 permissions: {contents: read}
-concurrency: {group: duo-walk, cancel-in-progress: true}
+concurrency: {group: duo-walk-closed, cancel-in-progress: true}
 jobs:
   walk:
     name: ${{ matrix.name }}
@@ -12,8 +12,6 @@ jobs:
       matrix:
         include:
           - {name: Duo closed, device: "iPhone Duo", poses: "closed"}
-          - {name: Duo open, device: "iPhone Duo", poses: "open-wide open-tall"}
-          - {name: iPhone 17, device: "iPhone 17 ", poses: "as-is"}
           - {name: iPad, device: "iPad Air 11", poses: "as-is"}
     steps:
       - uses: actions/checkout@v7
