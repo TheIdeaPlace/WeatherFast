@@ -178,7 +178,7 @@ Places outside the United States have no Alerts section at all, since the Nation
 
 For places in the United States and Canada, the report has the weather service's own forecast in sentences: one line for each day and each night, about a week ahead. It's from the National Weather Service in the U.S. and Environment Canada in Canada. The first line gives the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated.
 
-Today and tonight show first. Press Enter on the line after them to show the whole week.
+The next two periods show first. Press Enter on the line after them to show the whole week.
 
 In the U.S. the text follows your temperature unit. In Canada it's for the nearest place that has one, which is named first, and it's always in Celsius; if you use Fahrenheit, WeatherFast adds the temperatures in Fahrenheit at the end of each line.
 
