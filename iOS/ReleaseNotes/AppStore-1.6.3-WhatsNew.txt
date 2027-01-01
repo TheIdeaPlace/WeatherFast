@@ -1,0 +1,13 @@
+***New***
+
+Written Forecast: A city's details now have the weather service's own forecast in sentences, one paragraph for each day and each night. It comes after Today's Forecast, and Show Whole Week opens the rest. U.S. places get the National Weather Service's forecast. Canadian places get Environment Canada's, for the nearest place it covers, with Fahrenheit added if you use it. You can move the section or turn it off in Settings, under Current Weather Detail View.
+
+***Improved***
+
+- Text that used to end in "..." now shows whole at every text size in My Cities, the 16-Day Forecast, alerts, Browse Cities and the widgets.
+- A day's low is now for the night that follows. A day with both rain and snow gives both amounts.
+- Restructured weather queries. A city that can't load now says so, instead of staying on "Loading...".
+
+***Fixed***
+
+- Wind in Current Conditions is now in the unit you chose. In miles per hour, it used to read too high.

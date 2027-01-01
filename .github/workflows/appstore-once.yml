@@ -1,0 +1,38 @@
+name: WeatherFast 1.6.3 build 6 to the App Store (one-off)
+
+on:
+  push:
+    branches: [release/1.6.3-6-appstore]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appstore-once
+  cancel-in-progress: false
+
+env:
+  STAGE: look
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stop on a re-run, so nothing is sent twice
+        if: github.run_attempt != '1'
+        run: exit 1
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography==51.0.1
+      - env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc-api-key.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          (umask 077; printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_PATH")
+          "$RUNNER_TEMP/venv/bin/python" iOS/scripts/appstore_once.py "$STAGE"
