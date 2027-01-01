@@ -6,19 +6,19 @@ Each endpoint failure is isolated so a marine outage doesn't hide forecast data.
 """
 
 from ..constants import OPEN_METEO_API_URL
+from ..models.weather import hour_index, local_now
 from . import air_quality_service, http, marine_service
 from .errors import plain
 
 
 def _extract(data, keys, ref_time, results, errors, group):
+    """Take each key's value for the hour ref_time is in. Marine and air
+    quality can be asked for alone, with no reading to take the time from."""
     hourly = data.get("hourly", {})
-    times = hourly.get("time", [])
-    idx = 0
-    if ref_time and ref_time in times:
-        idx = times.index(ref_time)
+    idx = hour_index(hourly.get("time", []), ref_time or local_now(data))
     for k in keys:
         arr = hourly.get(k)
-        results[k] = arr[idx] if arr and idx < len(arr) else None
+        results[k] = arr[idx] if arr and idx is not None and idx < len(arr) else None
 
 
 def fetch_mydata(lat, lon, params):

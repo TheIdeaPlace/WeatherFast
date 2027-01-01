@@ -212,23 +212,23 @@ struct UserGuideView: View {
                     BulletPoint("**Same time each day** - See consistent comparisons across dates")
                 }
                 
-                // Written Forecast
+                // Detailed Forecast
                 GuideSection(
                     icon: "text.alignleft",
-                    title: "Written Forecast",
+                    title: "Detailed Forecast",
                     color: .indigo
                 ) {
                     Text("For places in the United States and Canada, read the weather service's own forecast in sentences: one paragraph for each day and each night, about a week ahead. It's from the National Weather Service in the U.S. and Environment Canada in Canada.")
                         .padding(.bottom, 4)
 
-                    BulletPoint("Open a city and go to the **Written Forecast** section, after Today's Forecast")
+                    BulletPoint("Open a city and go to the **Detailed Forecast** section, after Today's Forecast")
                     BulletPoint("It starts with the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated")
-                    BulletPoint("**VoiceOver users:** Each day or night is one stop, and Written Forecast is a heading")
+                    BulletPoint("**VoiceOver users:** Each day or night is one stop, and Detailed Forecast is a heading")
                     BulletPoint("Activate **Show Whole Week** for the rest of the week")
                     BulletPoint("**In Canada:** The text is for the nearest place that has one, which is named first. It's always in Celsius. If you use Fahrenheit, WeatherFast adds the temperatures in Fahrenheit after each day or night")
                     BulletPoint("**In the U.S.:** It follows your temperature unit setting")
                     BulletPoint("Its numbers can differ a little from the rest of the page, which comes from Open-Meteo")
-                    BulletPoint("In the app's other forecasts too, a day's low is for the night that follows it, as in the written forecast")
+                    BulletPoint("In the app's other forecasts too, a day's low is for the night that follows it, as in the detailed forecast")
                     BulletPoint("Move it or turn it off in Settings, under Current Weather Detail View")
                 }
 

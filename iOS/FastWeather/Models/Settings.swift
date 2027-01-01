@@ -231,6 +231,10 @@ enum DetailCategory: String, CaseIterable, Codable {
     case location = "Location"
     case myData = "My Data"
     case astronomy = "Astronomy"
+
+    /// What the section is called. The raw values are saved in people's settings, so a section
+    /// that's renamed keeps its raw value and changes only this.
+    var title: String { self == .writtenForecast ? "Detailed Forecast" : rawValue }
 }
 
 struct DetailCategoryField: Codable, Identifiable, Equatable {
@@ -1038,7 +1042,7 @@ struct AppSettings: Codable {
             
             for defaultCategory in defaultCategories {
                 if !existingCategoryTypes.contains(defaultCategory.category) {
-                    // The written forecast goes with Today's Forecast, wherever that was moved to
+                    // The detailed forecast goes with Today's Forecast, wherever that was moved to
                     if defaultCategory.category == .writtenForecast,
                        let todayIndex = mergedCategories.firstIndex(where: { $0.category == .todaysForecast }) {
                         mergedCategories.insert(defaultCategory, at: todayIndex + 1)

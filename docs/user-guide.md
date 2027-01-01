@@ -69,7 +69,7 @@ Below the list are buttons that act on the selected city:
 | Move Down | Move the selected city one place later in the list. |
 | Remove | Remove the selected city (asks for confirmation). |
 | Refresh | Re-fetch current weather for the selected city. |
-| Full Weather | Open the detailed forecast for the selected city. |
+| Full Weather | Open the full report for the selected city. |
 | Configure | Open the display and units settings. |
 
 Selecting a row and pressing Enter also opens Full Weather.
@@ -129,11 +129,12 @@ Everything else works as it does for a state or country. Sort the list, check pl
 
 ## Full Weather View
 
-Open **Full Weather** (button, Cities menu, or Enter on a selected city) to see the detailed forecast for a place. The view is a readable text report with these sections, depending on what you have enabled:
+Open **Full Weather** (button, Cities menu, or Enter on a selected city) to see the full report for a place. The view is a readable text report with these sections, depending on what you have enabled:
 
 - **Alerts** — any active weather warnings for this place, shown first, immediately below the city heading. See below.
 - **Current** — the conditions right now (temperature, and any other current fields you have turned on).
 - **Today's Outlook** — plain-language highlights for the rest of today, such as when precipitation is most likely, high UV, or breezy conditions.
+- **Detailed Forecast** — for places in the United States and Canada, the weather service's own forecast in sentences. See **Detailed Forecast in the report**, below.
 - **Hourly** — an hour-by-hour list starting from the current hour, covering the next 24 hours.
 - **Daily** — a multi-day forecast, one line per day.
 
@@ -173,6 +174,18 @@ Alerts are shown for today only. Moving to another day with **Prev Day** or **Ne
 
 Places outside the United States have no Alerts section at all, since the National Weather Service covers only US locations. For alerts elsewhere, see **Browse Weather Alerts**, which also covers Canada.
 
+### Detailed Forecast in the report
+
+For places in the United States and Canada, the report has the weather service's own forecast in sentences: one line for each day and each night, about a week ahead. It's from the National Weather Service in the U.S. and Environment Canada in Canada. The first line gives the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated.
+
+The next two periods show first. Press Enter on the line after them to show the whole week.
+
+In the U.S. the text follows your temperature unit. In Canada it's for the nearest place that has one, which is named first, and it's always in Celsius; if you use Fahrenheit, WeatherFast adds the temperatures in Fahrenheit at the end of each line.
+
+If it can't be loaded, the report says so, and Enter on the last line of the section tries again.
+
+Its numbers can differ a little from the rest of the report, which comes from Open-Meteo. It shows for today only. To turn it off, clear Detailed Forecast on the Current tab of Configure.
+
 ## Configure Display and Units
 
 Open **Configure** (a button on the main window or Full Weather view, or **Configure Display & Units...** on the Settings menu) to control what WeatherFast shows and in which units. The dialog has tabs.
@@ -181,7 +194,7 @@ Open **Configure** (a button on the main window or Full Weather view, or **Confi
 
 Three tabs — **Current**, **Hourly**, and **Daily** — each list the fields available in that section. Check a field to include it, uncheck it to hide it. Available fields include:
 
-- **Current**: Today's Outlook, condition, temperature, feels-like, humidity, dew point, wind speed and direction, wind gusts, pressure, visibility, UV index, precipitation, cloud cover, snowfall, snow depth, rain, showers.
+- **Current**: Today's Outlook, Detailed Forecast, condition, temperature, feels-like, humidity, dew point, wind speed and direction, wind gusts, pressure, visibility, UV index, precipitation, cloud cover, snowfall, snow depth, rain, showers.
 - **Hourly**: condition, temperature, feels-like, humidity, dew point, precipitation chance, precipitation amount, wind speed and direction, wind gusts, cloud cover, snowfall, rain, showers.
 - **Daily**: condition, high and low temperature, feels-like high and low, sunrise, sunset, daylight and sunshine duration, UV maximum, precipitation total, precipitation chance, precipitation hours, maximum wind, dominant wind direction, snowfall, rain, and showers totals.
 
@@ -307,7 +320,7 @@ WeatherFast needs no account, sign-in, or API key. It stores its data locally un
 The app contacts these services only to fetch the data you ask for:
 
 - **Open-Meteo** — forecasts, hourly and daily data, the precipitation nowcast, historical archive, marine data, and air-quality and pollen data.
-- **US National Weather Service** and **Environment Canada** — active weather alerts.
+- **US National Weather Service** and **Environment Canada** — active weather alerts and the Detailed Forecast. Contains information licenced under the [Data Server End-use Licence](https://eccc-msc.github.io/open-data/licence/readme_en/) of Environment and Climate Change Canada.
 - **OpenStreetMap / Nominatim** — place search and reverse geocoding.
 - **ipapi.co** — only when you use Add My Location and precise device location is unavailable, to estimate your city from your IP address.
 - **GitHub** — only when checking for or downloading an app update.

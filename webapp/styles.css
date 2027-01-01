@@ -1134,6 +1134,12 @@ legend {
     margin-bottom: var(--spacing-md);
 }
 
+#detailed-forecast h5 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
 .hourly-forecast {
     display: flex;
     gap: var(--spacing-md);
