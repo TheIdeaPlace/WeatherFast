@@ -41,7 +41,8 @@ Source of truth for the version is `windows/fastweather/__init__.py`
 
 The `windows-release` workflow (triggered by `windows-v*`) verifies the tag
 matches `__version__`, runs the tests, builds the PyInstaller exe and the Inno
-Setup installer, and publishes a GitHub Release with both assets. The in-app
+Setup installer, opens the built app to check that its forecast starts today
+(`windows/tests/smoke_full_weather.py`), and publishes a GitHub Release with both assets. The in-app
 auto-updater only considers `windows-v*` releases, compares against
 `__version__`, and offers the `*-Setup.exe` asset.
 
