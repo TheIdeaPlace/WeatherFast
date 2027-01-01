@@ -1,17 +1,19 @@
 """Per-city Weather Alerts sheet: browsable list -> single-alert detail.
 
-Three clearly separated states on the list page: active alerts (severity-
-sorted, selectable), no active alerts, and "couldn't check" (a fetch failure is
-never shown as "no alerts").
+Four clearly separated states on the list page: active alerts (severity-
+sorted, selectable), no active alerts, "couldn't check", and no alert service
+for this place (neither of the last two is ever shown as "no alerts").
 """
 
 import threading
 
 import wx
 
+from ...places import is_named_us
 from ...services import alert_service
+from ...services.errors import plain
 from ..accessible_list import AccessibleLinesPanel
-from ..alert_format import detail_lines, summary_row
+from ..alert_format import detail_lines, failed_check_text, no_coverage_text, summary_row
 
 
 class AlertsDialog(wx.Dialog):
@@ -79,9 +81,12 @@ class AlertsDialog(wx.Dialog):
 
         def work():
             try:
-                alerts = alert_service.fetch_alerts(lat, lon)
+                alerts = alert_service.check_alerts(lat, lon, is_named_us(name))
+            except alert_service.NoAlertCoverage:
+                wx.CallAfter(self._not_covered)
+                return
             except Exception as e:  # noqa: BLE001
-                wx.CallAfter(self._error, str(e))
+                wx.CallAfter(self._error, plain(e))
                 return
             wx.CallAfter(self._ready, alerts)
 
@@ -90,12 +95,19 @@ class AlertsDialog(wx.Dialog):
     def _error(self, err):
         if not self._alive:
             return
-        self.status.SetLabel("Could not check alerts.")
+        self.status.SetLabel("Couldn't check alerts.")
         self.list_box.Clear()
         # Safety invariant: a failure is NOT "no alerts".
-        self.list_box.Append("Could not check for weather alerts.")
+        self.list_box.Append(failed_check_text(self.center[0]))
         self.list_box.Append(f"Reason: {err}")
-        self.list_box.Append("This does NOT mean there are no alerts - try again.")
+        self.list_box.SetSelection(0)
+
+    def _not_covered(self):
+        if not self._alive:
+            return
+        self.status.SetLabel("No alert service for this place.")
+        self.list_box.Clear()
+        self.list_box.Append(no_coverage_text(self.center[0]))
         self.list_box.SetSelection(0)
 
     def _ready(self, alerts):

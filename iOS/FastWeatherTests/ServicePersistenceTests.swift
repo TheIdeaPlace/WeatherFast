@@ -314,6 +314,192 @@ final class AlertFetchTests: XCTestCase {
     }
 }
 
+// MARK: - Alert Coverage Tests
+
+/// A city no alert service covers must throw notCovered, never return an empty "no alerts" list.
+final class AlertCoverageTests: XCTestCase {
+
+    override func tearDown() {
+        StubURLProtocol.handler = nil
+        super.tearDown()
+    }
+
+    private func city(_ name: String, _ country: String) -> City {
+        City(name: name, state: nil, country: country, latitude: 0, longitude: 0)
+    }
+
+    @MainActor
+    private func assertNotCovered(_ city: City, line: UInt = #line) async {
+        do {
+            _ = try await WeatherService().fetchNWSAlerts(for: city)
+            XCTFail("\(city.name) has no alert service and must not resolve to 'no alerts'", line: line)
+        } catch WeatherService.AlertFetchError.notCovered {
+            // expected
+        } catch {
+            XCTFail("Expected notCovered, got \(error)", line: line)
+        }
+    }
+
+    // An empty WeatherKit list is "no alerts" only where WeatherKit says it has alert data.
+    func testEmptyWeatherKitAnswerDependsOnAvailability() {
+        XCTAssertNil(WeatherService.meaningOfNoAlerts(.available))
+        guard case .notCovered? = WeatherService.meaningOfNoAlerts(.unsupported) else {
+            return XCTFail("unsupported must be notCovered")
+        }
+        guard case .unavailable? = WeatherService.meaningOfNoAlerts(.temporarilyUnavailable) else {
+            return XCTFail("temporarilyUnavailable must be a failed check")
+        }
+        guard case .unavailable? = WeatherService.meaningOfNoAlerts(.unknown) else {
+            return XCTFail("unknown must be a failed check")
+        }
+    }
+
+    @MainActor
+    func testInternationalAlertsTurnedOffThrowsNotCovered() async {
+        let flags = FeatureFlags.shared
+        let saved = flags.weatherKitAlertsEnabled
+        defer { flags.weatherKitAlertsEnabled = saved }
+        flags.weatherKitAlertsEnabled = false
+        await assertNotCovered(city("London", "United Kingdom"))
+    }
+
+    @MainActor
+    func testUSTerritoriesAreCheckedWithNWS() async throws {
+        StubURLProtocol.handler = { req in
+            XCTAssertEqual(req.url?.host, "api.weather.gov")
+            return (HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+                    Data(#"{"features":[]}"#.utf8))
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        let service = WeatherService()
+        service.alertsURLSession = URLSession(configuration: config)
+        let alerts = try await service.fetchNWSAlerts(for: city("San Juan", "Puerto Rico"))
+        XCTAssertTrue(alerts.isEmpty)
+    }
+
+    /// checkAlerts with an empty alert list and the given number of land zones at the point.
+    @MainActor
+    private func checkAlerts(landZones: String, zoneStatus: Int = 200) async throws -> [WeatherAlert] {
+        StubURLProtocol.handler = { req in
+            let isZones = req.url!.path == "/zones"
+            return (HTTPURLResponse(url: req.url!, statusCode: isZones ? zoneStatus : 200,
+                                    httpVersion: nil, headerFields: nil)!,
+                    Data((isZones ? "{\"features\":\(landZones)}" : "{\"features\":[]}").utf8))
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        let service = WeatherService()
+        service.alertsURLSession = URLSession(configuration: config)
+        return try await service.checkAlerts(for: city("South Beach", "United States"))
+    }
+
+    /// Alerts over the water and on land are both shown, one at both only once, and either
+    /// request failing is a failed check.
+    @MainActor
+    func testPlacePinnedOverWaterIsCheckedThereAndOnLand() async throws {
+        let bridge = try XCTUnwrap(CityDataService().placeCategories.flatMap(\.places)
+            .first { $0.name == "Brooklyn Bridge" })
+        let pin = "\(bridge.latitude),\(bridge.longitude)"
+        let landLatitude = try XCTUnwrap(bridge.alertLatitude)
+        let landLongitude = try XCTUnwrap(bridge.alertLongitude)
+        let land = "\(landLatitude),\(landLongitude)"
+        func alert(_ id: String) -> String {
+            "{\"properties\":{\"id\":\"\(id)\",\"event\":\"\(id)\",\"severity\":\"Severe\",\"headline\":\"\(id)\","
+                + "\"description\":\"d\",\"instruction\":null,\"areaDesc\":\"A\"}}"
+        }
+        let lists = [pin: [alert("Gale"), alert("Flood")], land: [alert("Flood"), alert("Heat")]]
+        func service(failing: String?) -> WeatherService {
+            StubURLProtocol.handler = { req in
+                let point = URLComponents(url: req.url!, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first { $0.name == "point" }?.value ?? ""
+                let features = (lists[point] ?? []).joined(separator: ",")
+                return (HTTPURLResponse(url: req.url!, statusCode: point == failing ? 503 : 200,
+                                        httpVersion: nil, headerFields: nil)!,
+                        Data("{\"features\":[\(features)]}".utf8))
+            }
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [StubURLProtocol.self]
+            let service = WeatherService()
+            service.alertsURLSession = URLSession(configuration: config)
+            return service
+        }
+
+        let alerts = try await service(failing: nil).checkAlerts(for: bridge.toCity())
+        XCTAssertEqual(alerts.map(\.id), ["Gale", "Flood", "Heat"])
+
+        for down in [pin, land] {
+            do {
+                _ = try await service(failing: down).checkAlerts(for: bridge.toCity())
+                XCTFail("A failed request for \(down) must be a failed check")
+            } catch WeatherService.AlertFetchError.badStatus(let status) {
+                XCTAssertEqual(status, 503)
+            }
+        }
+    }
+
+    @MainActor
+    func testEmptyAnswerOverLandIsNoAlerts() async throws {
+        let alerts = try await checkAlerts(landZones: #"[{"id":"zone"}]"#)
+        XCTAssertTrue(alerts.isEmpty)
+    }
+
+    @MainActor
+    func testEmptyAnswerOverSeaOnlyIsAFailedCheck() async {
+        do {
+            _ = try await checkAlerts(landZones: "[]")
+            XCTFail("Only the sea was checked, so this must not resolve to 'no alerts'")
+        } catch {
+            // expected
+        }
+    }
+
+    @MainActor
+    func testFailedLandCheckIsAFailedCheck() async {
+        do {
+            _ = try await checkAlerts(landZones: "[]", zoneStatus: 503)
+            XCTFail("A failed land check must not resolve to 'no alerts'")
+        } catch {
+            // expected
+        }
+    }
+}
+
+// MARK: - Wind-Derived Movement Tests
+
+/// Wind direction is where the wind blows FROM. These pin that down: movement was once reversed.
+final class WeatherMovementTests: XCTestCase {
+
+    private func movement(wind: Double, bearing: Double, speed: Double = 20)
+        -> WeatherMovementAnalyzer.MovementDirection {
+        WeatherMovementAnalyzer.analyzeMovement(
+            windDirection: wind, windSpeed: speed, bearingToLocation: bearing).direction
+    }
+
+    func testWeatherUpwindApproachesAndDownwindRecedes() {
+        for bearing in stride(from: 0.0, to: 360.0, by: 45.0) {
+            let opposite = (bearing + 180).truncatingRemainder(dividingBy: 360)
+            XCTAssertEqual(movement(wind: bearing, bearing: bearing), .approaching, "bearing \(bearing)")
+            XCTAssertEqual(movement(wind: opposite, bearing: bearing), .receding, "bearing \(bearing)")
+        }
+    }
+
+    func testAcrossNorthCrosswindAndCalm() {
+        XCTAssertEqual(movement(wind: 350, bearing: 10), .approaching)
+        XCTAssertEqual(movement(wind: 10, bearing: 350), .approaching)
+        XCTAssertEqual(movement(wind: 360, bearing: 0), .approaching)
+        XCTAssertEqual(movement(wind: 0, bearing: 270), .parallel)
+        XCTAssertEqual(movement(wind: 270, bearing: 270, speed: 4), .calm)
+    }
+
+    func testPrecipitationComesFromUpwindAndMovesDownwind() {
+        XCTAssertEqual(RadarService.upwindDirection(windFrom: 270), "west")
+        XCTAssertEqual(RadarService.downwindDirection(windFrom: 270), "East")
+        XCTAssertEqual(RadarService.upwindDirection(windFrom: 350), "north")
+        XCTAssertEqual(RadarService.downwindDirection(windFrom: 350), "South")
+    }
+}
+
 // MARK: - BrowseSortOrder Model Tests
 
 final class BrowseSortOrderModelTests: XCTestCase {

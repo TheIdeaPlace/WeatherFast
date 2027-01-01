@@ -136,7 +136,7 @@ struct DeveloperSettingsView: View {
                         .foregroundColor(.secondary)
                 }
                 
-                Section(header: Text("Alert Sources"), footer: Text("US cities always use National Weather Service for detailed alerts. When enabled, international cities use Apple WeatherKit for government weather warnings. Note: WeatherKit alert coverage is limited to select countries (Canada, parts of Europe, Japan, Australia, etc.). Not all countries are supported.")) {
+                Section(header: Text("Alert Sources"), footer: Text("US cities always use National Weather Service for detailed alerts. When enabled, international cities use Apple WeatherKit for government weather warnings. WeatherKit covers only some countries. Where it doesn't cover a place, the city's details say so.")) {
                     HStack {
                         Text("US Cities")
                         Spacer()
@@ -156,7 +156,7 @@ struct DeveloperSettingsView: View {
                             Text("* Limited Coverage")
                                 .font(.caption)
                                 .foregroundColor(.orange)
-                            Text("WeatherKit alerts work in: Canada, UK, Germany, France, Spain, Italy, Japan, Australia, and other select countries. Russia, many Asian countries, and Africa have limited/no coverage.")
+                            Text("Apple lists its alert sources as the U.S., Canada, Mexico and MeteoAlarm (Europe). Japan and Australia aren't covered.")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }

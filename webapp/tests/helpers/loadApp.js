@@ -1,5 +1,5 @@
 /**
- * Loads the real app (index.html, places.js, app.js) into the jsdom test
+ * Loads the real app (index.html and its scripts) into the jsdom test
  * page: JSON files are read from disk, Open-Meteo and NWS are mocked.
  * Script-scoped variables are reached through window.__t.
  */
@@ -61,7 +61,8 @@ export function meteoAnswer(url) {
 export const state = {
     meteoCalls: [],
     holdMeteo: null,     // when set, Open-Meteo answers wait for it
-    alertsFor: () => []  // (url) => NWS features for that point
+    alertsFor: () => [], // (url) => NWS features for that point
+    landZones: [{}]      // NWS land zones for any point; [] means only sea is covered
 };
 
 export function installFetch() {
@@ -77,6 +78,9 @@ export function installFetch() {
             state.meteoCalls.push(u);
             if (state.holdMeteo) await state.holdMeteo;
             return { ok: true, status: 200, json: async () => meteoAnswer(u) };
+        }
+        if (u.includes('api.weather.gov/zones')) {
+            return { ok: true, status: 200, json: async () => ({ features: state.landZones }) };
         }
         if (u.includes('api.weather.gov')) {
             return { ok: true, status: 200, json: async () => ({ features: state.alertsFor(u) }) };
@@ -94,7 +98,9 @@ export function loadApp() {
     window.confirm = jest.fn(() => true);
     installFetch();
     window.eval(read('places.js'));
-    window.eval(read('app.js') + `
+    window.eval(read('historical-dates.js'));
+    // In one go with app.js, which uses its constants: eval keeps those to itself
+    window.eval(read('detailed-forecast.js') + '\n' + read('app.js') + `
         window.__t = {
             get currentStateCities() { return currentStateCities; },
             get currentLocationType() { return currentLocationType; },
@@ -103,7 +109,15 @@ export function loadApp() {
             get currentConfig() { return currentConfig; },
             fetchWeatherAlerts,
             fetchWeatherForCity,
+            geocodeCity,
+            reverseGeocode,
             switchView,
+            showFullWeather,
+            loadConfigFromStorage,
+            detailedAreas,
+            detailedForecasts,
+            DETAILED_FORECAST,
+            NoDetailedForecastError,
             showYourCities,
             renderCityList,
             alertsCache

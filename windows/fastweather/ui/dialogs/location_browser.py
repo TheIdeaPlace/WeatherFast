@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import wx
 
-from ... import browse_favorites, places as world_places
+from ... import browse_favorites, browse_handoff, places as world_places
 from ...services import alert_service, weather_service
 from ..accessible_list import name_list
 from ..alert_format import city_row_badge
@@ -76,6 +76,20 @@ def add_summary(added, skipped, places=False):
     return None
 
 
+def fill_choice(choice, prompt, items):
+    """Replace a drop-down's rows with a prompt row and then ``items``, and
+    select the prompt.
+
+    The whole list goes in one call. On Windows a wx.Choice resizes its
+    drop-down after every Append, which cost 8-14 ms a row here (measured
+    with JAWS running), so the 200-odd states, countries and lists added
+    row by row froze the window for seconds before Browse appeared or took
+    focus.
+    """
+    choice.Set([prompt] + list(items))
+    choice.SetSelection(0)
+
+
 def _deliver(state, gen, fn, *args):
     """Run a background result on the UI thread, if it's still wanted.
 
@@ -102,6 +116,7 @@ class _CheckList(wx.ListCtrl):
         self.EnableCheckBoxes(True)
         self.InsertColumn(0, "City")
         self._data = []
+        self._rows = {}     # id(data) -> row, so a weather result finds its row at once
         self.Bind(wx.EVT_SIZE, self._on_size)
 
     def _on_size(self, event):
@@ -111,10 +126,12 @@ class _CheckList(wx.ListCtrl):
     def Clear(self):
         self.DeleteAllItems()
         self._data = []
+        self._rows = {}
 
     def Append(self, label, data=None):
         i = self.InsertItem(self.GetItemCount(), label)
         self._data.append(data)
+        self._rows[id(data)] = i
         if i == 0:
             # Select and focus the first row, so arriving in the list reads a
             # city rather than an empty list.
@@ -127,11 +144,11 @@ class _CheckList(wx.ListCtrl):
 
     def SetLabelFor(self, data, label):
         """Change the text of the row holding ``data``, in place."""
-        for i, d in enumerate(self._data):
-            if d is data:
-                if self.GetItemText(i) != label:
-                    self.SetItemText(i, label)
-                return
+        i = self._rows.get(id(data))
+        if i is None or self._data[i] is not data:
+            return
+        if self.GetItemText(i) != label:
+            self.SetItemText(i, label)
 
     def GetClientData(self, i):
         return self._data[i]
@@ -189,6 +206,7 @@ class LocationBrowserDialog(wx.Dialog):
         self.favorites = list(favorites or [])
         self.fmt = fmt
         self.selected_cities = []
+        self.handoff = {}
         self.loaded_cities = []           # list of dicts for the current region
         self.loaded_region = None         # (kind, region_name)
         # alive, and gen (bumped on each load and on close, so stale work stops).
@@ -262,10 +280,8 @@ class LocationBrowserDialog(wx.Dialog):
         s.Add(wx.StaticText(us_panel, label="Select a U.S. State:"), 0, wx.ALL, 10)
         self.state_choice = wx.Choice(us_panel)
         if self.us_cities_cache:
-            self.state_choice.Append("-- Select a State --")
-            for state in sorted(self.us_cities_cache.keys()):
-                self.state_choice.Append(state)
-            self.state_choice.SetSelection(0)
+            fill_choice(self.state_choice, "-- Select a State --",
+                        sorted(self.us_cities_cache.keys()))
         s.Add(self.state_choice, 0, wx.EXPAND | wx.ALL, 10)
         self.load_state_btn = wx.Button(us_panel, label="Load Cities")
         s.Add(self.load_state_btn, 0, wx.ALIGN_CENTER | wx.ALL, 10)
@@ -279,10 +295,8 @@ class LocationBrowserDialog(wx.Dialog):
         s.Add(wx.StaticText(intl_panel, label="Select a Country:"), 0, wx.ALL, 10)
         self.country_choice = wx.Choice(intl_panel)
         if self.intl_cities_cache:
-            self.country_choice.Append("-- Select a Country --")
-            for country in sorted(self.intl_cities_cache.keys()):
-                self.country_choice.Append(country)
-            self.country_choice.SetSelection(0)
+            fill_choice(self.country_choice, "-- Select a Country --",
+                        sorted(self.intl_cities_cache.keys()))
         s.Add(self.country_choice, 0, wx.EXPAND | wx.ALL, 10)
         self.load_country_btn = wx.Button(intl_panel, label="Load Cities")
         s.Add(self.load_country_btn, 0, wx.ALIGN_CENTER | wx.ALL, 10)
@@ -295,10 +309,8 @@ class LocationBrowserDialog(wx.Dialog):
         s = wx.BoxSizer(wx.VERTICAL)
         s.Add(wx.StaticText(p, label="Select a list of places:"), 0, wx.ALL, 10)
         self.places_choice = wx.Choice(p)
-        self.places_choice.Append("-- Select a List --")
-        for cat in self.place_categories:
-            self.places_choice.Append(world_places.category_label(cat))
-        self.places_choice.SetSelection(0)
+        fill_choice(self.places_choice, "-- Select a List --",
+                    [world_places.category_label(cat) for cat in self.place_categories])
         s.Add(self.places_choice, 0, wx.EXPAND | wx.ALL, 10)
         # What the chosen list is; read-only text, so a screen reader can
         # review it with Tab rather than only seeing it.
@@ -337,9 +349,10 @@ class LocationBrowserDialog(wx.Dialog):
 
     def _refresh_fav_list(self):
         self.fav_list.Clear()
-        for f in self.favorites:
-            label = f"{_KIND_PREFIX.get(f.get('kind'), 'Intl')}: {f.get('region', '')}"
-            self.fav_list.Append(label)
+        labels = [f"{_KIND_PREFIX.get(f.get('kind'), 'Intl')}: {f.get('region', '')}"
+                  for f in self.favorites]
+        if labels:
+            self.fav_list.Append(labels)
 
     # -- loading regions ------------------------------------------------------
     def on_load_state(self, event):
@@ -556,6 +569,10 @@ class LocationBrowserDialog(wx.Dialog):
                 row = city_row_text(c["display"], data, self.fmt) if data and self.fmt else None
                 if data:
                     c["temp"] = (data.get("current") or {}).get("temperature_2m")
+                    # Kept, so adding the city hands its weather to the main
+                    # list instead of asking Open-Meteo again (browse_handoff).
+                    c["data"] = data
+                    c["fetched"] = time.monotonic()
                 c["row"] = row
                 c["failed"] = not row
                 self.cities_list.SetLabelFor(c, self._label(c))
@@ -567,6 +584,7 @@ class LocationBrowserDialog(wx.Dialog):
 
     def _badge_ready(self, c, alerts):
         c["alerts_checked"] = True
+        c["alerts_at"] = time.monotonic()
         c["badge"] = city_row_badge(alerts)
         if c["badge"]:
             self.cities_list.SetLabelFor(c, self._label(c))
@@ -582,13 +600,18 @@ class LocationBrowserDialog(wx.Dialog):
 
     def on_add_cities(self, event):
         self.selected_cities = []
+        self.handoff = {}
+        now = time.monotonic()
         for i in range(self.cities_list.GetCount()):
             if self.cities_list.IsChecked(i):
                 c = self.cities_list.GetClientData(i)
                 if c:
                     # A place is saved as "Golden Gate Bridge, San Francisco"
-                    self.selected_cities.append((c.get("saved") or c["display"],
-                                                 c["lat"], c["lon"]))
+                    name = c.get("saved") or c["display"]
+                    self.selected_cities.append((name, c["lat"], c["lon"]))
+                    e = browse_handoff.entry(c, now)
+                    if e:
+                        self.handoff[name] = e
         if not self.selected_cities:
             what = ("place" if self.loaded_region and self.loaded_region[0] == "places"
                     else "city")
@@ -599,6 +622,11 @@ class LocationBrowserDialog(wx.Dialog):
 
     def get_selected_cities(self):
         return self.selected_cities
+
+    def get_handoff(self):
+        """Saved name -> what Browse already has for that chosen city (its
+        weather, and its alert marker if checked); see browse_handoff."""
+        return self.handoff
 
     def selected_are_places(self):
         """Whether the cities chosen came from a Places of the World list."""

@@ -8,6 +8,7 @@ Environment Canada (ECCC). Results and counts are cached 5 minutes.
 from ..cache.memory_cache import TTLCache
 from ..models.alert import WeatherAlert
 from . import http, nws
+from .alert_service import features
 
 NWS_ACTIVE_URL = "https://api.weather.gov/alerts/active"
 ECCC_URL = "https://api.weather.gc.ca/collections/weather-alerts/items"
@@ -33,7 +34,7 @@ def region_by_id(region_id):
 def _fetch_nws():
     # NWS rejects a `limit` param with HTTP 400; use status=actual only.
     data = http.get_json(NWS_ACTIVE_URL, params={"status": "actual"})
-    alerts = [nws.parse_feature(f) for f in data.get("features", [])]
+    alerts = [nws.parse_feature(f) for f in features(data)]
     return [a for a in alerts if a.ends and not a.is_expired()]
 
 
@@ -84,7 +85,7 @@ def _eccc_alert(feature):
 def _fetch_eccc():
     data = http.get_json(ECCC_URL, params={"f": "json", "limit": 500})
     alerts = []
-    for feature in data.get("features", []):
+    for feature in features(data, "Environment Canada"):
         p = feature.get("properties", {})
         status = (p.get("status_en") or p.get("display_status") or "").lower()
         if "ended" in status or "expired" in status:

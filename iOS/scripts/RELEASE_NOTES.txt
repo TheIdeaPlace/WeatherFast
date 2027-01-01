@@ -1,19 +1,16 @@
-New in this build: Places of the World
+New in 1.6.3: a change to how WeatherFast gets weather
 
-The Browse tab has a new entry next to United States and International. Places of the World opens lists of famous places around the world, and you can check the weather at any of them, the same way you browse a state or a country.
-
-There are three lists to start:
-- Famous Bridges: 153 bridges, from the Golden Gate to the Millau Viaduct.
-- Extreme Weather: 150 places known for record heat, cold, wind, rain, snow and lightning, including mountain summits and Antarctic research stations.
-- Beaches of the World: 144 famous beaches on every continent.
-
-Each place shows its current weather, where it is, and a short note on why it's known. Open a place for the full forecast, or use the Add to My Cities action to save it. A saved place keeps its name, for example "Golden Gate Bridge, San Francisco". You can sort a list, search it by name or by country or state, and star it to keep it at the top of Browse.
+WeatherFast now gets its forecasts from Open-Meteo's public service instead of a paid one. The forecasts are the same. The app also limits how many requests it sends at once, and tries again after a short wait if the service is busy.
 
 What to test
-- In Browse, open Places of the World, then each of the three lists, and check that the weather loads.
-- With VoiceOver, check that each place reads its name, weather, location and note, and that the Add to My Cities action works.
-- Search a list by a country or state, such as Japan or Hawaii.
-- Open a few places and check that the forecast makes sense for where they are. Summits and polar stations should be very cold.
-- Star a list, then check that it appears under Favorites in Browse.
-- If a place seems to be in the wrong spot, or its note is wrong, please tell us which one.
-- What other lists would you like to see? Send us your ideas through TestFlight feedback.
+- Open the app with all your saved cities and check that every city shows its weather.
+- Open a city's details, including Expected Precipitation, Weather Around Me, air quality and historical weather.
+- In Browse, open a state with many cities, and a large Places of the World category such as Famous Bridges.
+- Check the Home Screen widget.
+- Please report any city or screen that says weather couldn't be loaded, or that is slower than before.
+
+Fixed in build 2
+- A city whose weather couldn't be loaded kept saying "Loading...". It now says "Unable to load weather. Pull to refresh." If the weather service's limit for your network has been reached, it says "Weather service is busy on this network. Pull to refresh later."
+
+Known
+- Weather Around Me can be slow to show cities on a slow connection.

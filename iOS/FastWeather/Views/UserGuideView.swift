@@ -212,6 +212,26 @@ struct UserGuideView: View {
                     BulletPoint("**Same time each day** - See consistent comparisons across dates")
                 }
                 
+                // Detailed Forecast
+                GuideSection(
+                    icon: "text.alignleft",
+                    title: "Detailed Forecast",
+                    color: .indigo
+                ) {
+                    Text("For places in the United States and Canada, read the weather service's own forecast in sentences: one paragraph for each day and each night, about a week ahead. It's from the National Weather Service in the U.S. and Environment Canada in Canada.")
+                        .padding(.bottom, 4)
+
+                    BulletPoint("Open a city and go to the **Detailed Forecast** section, after Today's Forecast")
+                    BulletPoint("It starts with the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated")
+                    BulletPoint("**VoiceOver users:** Each day or night is one stop, and Detailed Forecast is a heading")
+                    BulletPoint("Activate **Show Whole Week** for the rest of the week")
+                    BulletPoint("**In Canada:** The text is for the nearest place that has one, which is named first. It's always in Celsius. If you use Fahrenheit, WeatherFast adds the temperatures in Fahrenheit after each day or night")
+                    BulletPoint("**In the U.S.:** It follows your temperature unit setting")
+                    BulletPoint("Its numbers can differ a little from the rest of the page, which comes from Open-Meteo")
+                    BulletPoint("In the app's other forecasts too, a day's low is for the night that follows it, as in the detailed forecast")
+                    BulletPoint("Move it or turn it off in Settings, under Current Weather Detail View")
+                }
+
                 // Marine Forecast
                 GuideSection(
                     icon: "water.waves",
@@ -592,8 +612,8 @@ struct UserGuideView: View {
                 ) {
                     Text("Explore weather from the past:")
                     BulletPoint("**Single Day** - View specific date's weather")
-                    BulletPoint("**Multi-Year** - Compare across years")
-                    BulletPoint("**Daily Browse** - Scroll through month view")
+                    BulletPoint("**History** - Compare the same date across years")
+                    BulletPoint("**Browse Days** - 30 days in a row; Previous Year and Next Year show the same days in another year")
                     BulletPoint("Data available back to 1940 for most locations")
                 }
                 
@@ -850,12 +870,12 @@ struct UserGuideView: View {
                         }
                         .frame(width: 64)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Clear sky / Mainly clear")
+                            Text("Clear / Mostly clear")
                                 .fontWeight(.semibold)
                             Text("Sun during the day; moon with stars at night")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
-                            Text("VoiceOver: \"Clear sky\" or \"Mainly clear\"")
+                            Text("VoiceOver: \"Clear\", \"Mostly clear\", \"Clear sky\", or \"Mainly clear\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -894,9 +914,9 @@ struct UserGuideView: View {
                             .frame(width: 32)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Overcast")
+                            Text("Mostly cloudy / Cloudy / Overcast")
                                 .fontWeight(.semibold)
-                            Text("VoiceOver: \"Overcast\"")
+                            Text("VoiceOver: \"Mostly cloudy\", \"Cloudy\", or \"Overcast\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -958,9 +978,9 @@ struct UserGuideView: View {
                             .frame(width: 32)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Slight / Moderate / Heavy rain")
+                            Text("Rain / Slight / Moderate / Heavy rain")
                                 .fontWeight(.semibold)
-                            Text("VoiceOver: \"Slight rain\", \"Moderate rain\", or \"Heavy rain\"")
+                            Text("VoiceOver: \"Rain\", \"Slight rain\", \"Moderate rain\", or \"Heavy rain\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -974,9 +994,9 @@ struct UserGuideView: View {
                             .frame(width: 32)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Snow fall / Snow grains / Snow showers")
+                            Text("Snow / Snow flurries / Snow grains / Snow showers")
                                 .fontWeight(.semibold)
-                            Text("VoiceOver: \"Slight snow fall\", \"Moderate snow fall\", \"Heavy snow fall\", \"Snow grains\", \"Slight snow showers\", or \"Heavy snow showers\"")
+                            Text("VoiceOver: \"Snow\", \"Heavy snow\", \"Snow flurries\", \"Slight snow fall\", \"Moderate snow fall\", \"Heavy snow fall\", \"Snow grains\", \"Slight snow showers\", or \"Heavy snow showers\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -1008,7 +1028,7 @@ struct UserGuideView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Thunderstorm / Thunderstorm with hail")
                                 .fontWeight(.semibold)
-                            Text("VoiceOver: \"Thunderstorm\", \"Thunderstorm with slight hail\", or \"Thunderstorm with heavy hail\"")
+                            Text("VoiceOver: \"Thunderstorm\", \"Thunderstorms\", \"Isolated thunderstorms\", \"Scattered thunderstorms\", \"Strong storms\", \"Thunderstorm with slight hail\", or \"Thunderstorm with heavy hail\"")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }

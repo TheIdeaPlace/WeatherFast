@@ -65,3 +65,18 @@ Finder wrappers: `Test Live Radar.command`, `Capture Radar Images.command`
 Note: the AI/radar-image features these scripts supported were deliberately
 NOT ported to the app (see `docs/NOWCASTING_AND_SHORT_TERM_FORECAST_PROPOSAL.md`).
 The lab is kept for data-gathering and future reference.
+
+## tools/apibudget — free-tier request simulator
+
+`simulate.py` replays the iOS app's Open-Meteo request patterns (app opens,
+detail views, Browse, Places of the World, Weather Around Me, Historical
+Weather, the widget) for a typical and a heavy user, in several versions of
+the app's request code, against the free API. Costs come from each
+response's `X-RateLimit-Cost` header; refusals, retries and their reasons are
+recorded. Results go to `<output-root>/apibudget/run-<timestamp>/`
+(`summary.md`, `requests.csv`, `actions.json`). See issue #195.
+
+- `python3 tools/apibudget/simulate.py` — live run, about 1,500 calls, paced
+  under 300 a minute. Leave an hour between runs (5,000 an hour per address).
+- `python3 tools/apibudget/simulate.py --dry-run` — cost formula only.
+- `python3 -m unittest tools/apibudget/simulate_test.py` — offline tests.

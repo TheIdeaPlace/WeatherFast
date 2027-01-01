@@ -357,6 +357,40 @@ struct CountryCitiesView: View {
     }
 }
 
+/// Icon, temperature and conditions, as shown in the browse lists. The conditions go
+/// under the temperature when the two don't fit side by side, and are never cut short.
+struct CurrentConditionsLine: View {
+    let current: WeatherData.CurrentWeather
+    let temperature: String
+    
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let weatherCode = current.weatherCodeEnum {
+                Image(systemName: weatherCode.systemImageName(isDay: (current.isDay ?? 1) == 1))
+                    .foregroundColor(.blue)
+                    .accessibilityHidden(true)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { words }
+                VStack(alignment: .leading, spacing: 2) { words }
+            }
+        }
+    }
+    
+    @ViewBuilder
+    private var words: some View {
+        Text(temperature)
+            .font(.headline)
+            .foregroundColor(.primary)
+        if let weatherCode = current.weatherCodeEnum {
+            Text(weatherCode.description)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 // Optimized row that uses pre-loaded weather data
 struct CityLocationRowOptimized: View {
     let cityLocation: CityLocation
@@ -372,22 +406,7 @@ struct CityLocationRowOptimized: View {
                     .font(.body)
                 
                 if let weatherData = weatherData {
-                    HStack(spacing: 8) {
-                        if let weatherCode = weatherData.current.weatherCodeEnum {
-                            Image(systemName: weatherCode.systemImageName(isDay: (weatherData.current.isDay ?? 1) == 1))
-                                .foregroundColor(.blue)
-                        }
-                        Text(formatTemperature(weatherData.current.temperature2m))
-                            .font(.headline)
-                            .foregroundColor(.primary)
-                        if let weatherCode = weatherData.current.weatherCodeEnum {
-                            Text(weatherCode.description)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
+                    CurrentConditionsLine(current: weatherData.current, temperature: formatTemperature(weatherData.current.temperature2m))
                 } else if isLoading {
                     HStack(spacing: 4) {
                         ProgressView()
@@ -471,22 +490,7 @@ struct CityLocationRow: View {
                             .foregroundColor(.secondary)
                     }
                 } else if let weatherData = weatherData {
-                    HStack(spacing: 8) {
-                        if let weatherCode = weatherData.current.weatherCodeEnum {
-                            Image(systemName: weatherCode.systemImageName(isDay: (weatherData.current.isDay ?? 1) == 1))
-                                .foregroundColor(.blue)
-                        }
-                        Text(formatTemperature(weatherData.current.temperature2m))
-                            .font(.headline)
-                            .foregroundColor(.primary)
-                        if let weatherCode = weatherData.current.weatherCodeEnum {
-                            Text(weatherCode.description)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                    }
+                    CurrentConditionsLine(current: weatherData.current, temperature: formatTemperature(weatherData.current.temperature2m))
                 } else {
                     Text("Tap to view details")
                         .font(.caption)

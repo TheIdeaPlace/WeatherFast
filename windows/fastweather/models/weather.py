@@ -3,7 +3,12 @@
 The WMO code table was defined in the original monolith but not used for
 display (the code fell back to cloud-cover buckets). It is preserved here so
 Phase 1 can wire it into condition text without behavior change in Phase 0.
+
+Also finds "today" and "this hour" in a forecast. The Full Weather fetch starts
+seven days back, so the first entry of its arrays is a week ago, not today.
 """
+
+from datetime import datetime, timedelta, timezone
 
 # WMO Weather interpretation codes (WW)
 WEATHER_CODE_DESCRIPTION = {
@@ -50,3 +55,35 @@ def describe_cloud_cover(cc):
     elif cc <= 87:
         return "mostly cloudy"
     return "cloudy"
+
+
+def today_index(data):
+    """Index of today in the daily arrays: the day the current reading is in.
+
+    That reading's time is local to the city, so this is the city's own date
+    even when it's already tomorrow, or still yesterday, on this PC.
+    """
+    days = (data.get("daily") or {}).get("time") or []
+    today = str((data.get("current") or {}).get("time") or "")[:10]
+    return days.index(today) if today and today in days else 0
+
+
+def hour_index(times, now):
+    """Index in hourly ``times`` of the hour ``now`` is in, or None.
+
+    Current readings come every 15 minutes ("2026-12-27T18:45") and hourly
+    entries on the hour, so the two only match exactly on the hour.
+    """
+    hour = f"{now[:13]}:00" if now else None
+    return times.index(hour) if hour in times else None
+
+
+def local_now(data, now_utc=None):
+    """The time where the forecast is, as "YYYY-MM-DDTHH:MM": the current
+    reading's time, or the clock and the place's UTC offset without one."""
+    reading = (data.get("current") or {}).get("time")
+    if reading:
+        return reading
+    now_utc = now_utc or datetime.now(timezone.utc)
+    local = now_utc + timedelta(seconds=data.get("utc_offset_seconds") or 0)
+    return local.strftime("%Y-%m-%dT%H:%M")

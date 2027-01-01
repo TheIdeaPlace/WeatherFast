@@ -106,17 +106,19 @@ struct FlatView: View {
             let cacheKey = WeatherCacheKey(cityId: city.id, dateOffset: dateOffset)
             if let weather = weatherService.weatherCache[cacheKey] {
                 weatherDetailRows(for: weather)
-            } else if weatherService.failedCacheKeys.contains(cacheKey) {
+            } else if let failure = weatherService.loadFailure(for: cacheKey) {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle")
                         .foregroundColor(.secondary)
-                    Text("Unable to load weather. Pull to refresh.")
+                        .accessibilityHidden(true)
+                    Text(failure.message)
                         .foregroundColor(.secondary)
                         .font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear)
-                .accessibilityLabel("Unable to load weather. Pull to refresh.")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(failure.message)
             } else {
                 ProgressView("Loading...")
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -224,17 +226,19 @@ struct FlatView: View {
             let cacheKey = WeatherCacheKey(cityId: city.id, dateOffset: dateOffset)
             if let weather = weatherService.weatherCache[cacheKey] {
                 weatherDetailRows(for: weather)
-            } else if weatherService.failedCacheKeys.contains(cacheKey) {
+            } else if let failure = weatherService.loadFailure(for: cacheKey) {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle")
                         .foregroundColor(.secondary)
-                    Text("Unable to load weather. Pull to refresh.")
+                        .accessibilityHidden(true)
+                    Text(failure.message)
                         .foregroundColor(.secondary)
                         .font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear)
-                .accessibilityLabel("Unable to load weather. Pull to refresh.")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(failure.message)
             } else {
                 ProgressView("Loading...")
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -386,13 +390,16 @@ struct FlatView: View {
             return (showLabel ? "Wind Gusts" : "", formatWindSpeed(windGusts))
             
         case .precipitation:
-            let snowfall = weather.daily?.snowfallSum?.first.flatMap { $0 } ?? weather.current.snowfall ?? 0
+            let snowfall = weather.listSnowfall
             let precip = weather.daily?.precipitationSum?.first.flatMap { $0 } ?? weather.current.precipitation ?? 0
             if snowfall > 0 {
+                if let rain = weather.daily?.rainBesideSnow(at: 0) {
+                    return (showLabel ? "Precipitation" : "", "\(formatPrecipitation(rain)) of rain and \(formatSnowfall(snowfall)) of snow")
+                }
                 return (showLabel ? "Snow" : "", formatSnowfall(snowfall))
             }
             guard precip > 0 else { return nil }
-            return (showLabel ? "Rain" : "", formatPrecipitation(precip))
+            return (showLabel ? weather.listPrecipitationName : "", formatPrecipitation(precip))
             
         case .precipitationProbability:
             guard let hourly = weather.hourly,
@@ -417,7 +424,7 @@ struct FlatView: View {
             return (showLabel ? "Showers" : "", formatPrecipitation(showers))
             
         case .snowfall:
-            let snow = weather.daily?.snowfallSum?.first.flatMap { $0 } ?? weather.current.snowfall ?? 0
+            let snow = weather.listSnowfall
             guard snow > 0 else { return nil }
             return (showLabel ? "Snow" : "", formatSnowfall(snow))
             
@@ -549,6 +556,7 @@ struct CitySectionHeader: View {
     let dateOffset: Int
     let onAlertTap: (WeatherAlert) -> Void
     var locationBadge: Bool = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     @State private var alerts: [WeatherAlert] = []
     
@@ -563,49 +571,26 @@ struct CitySectionHeader: View {
     
     var body: some View {
         if let weather = weather {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 4) {
-                        if locationBadge {
-                            Image(systemName: "location.fill")
-                                .font(.caption)
-                                .foregroundColor(.accentColor)
-                                .accessibilityHidden(true)
+            Group {
+                if dynamicTypeSize >= .xxxLarge {
+                    // No room for two columns at these sizes, so the temperature goes underneath
+                    VStack(alignment: .leading, spacing: 4) {
+                        title(weather)
+                        HStack(spacing: 8) {
+                            temperature(weather)
+                            alertBadge
                         }
-                        Text(city.displayName)
-                            .font(.headline)
-                            .lineLimit(2)
-                            .truncationMode(.tail)
                     }
-                    
-                    // UV Index badge (only during daytime)
-                    if settingsManager.settings.showUVIndexInCityList,
-                       let isDay = weather.current.isDay, isDay == 1,
-                       let uvIndex = weather.current.uvIndex {
-                        UVBadge(uvIndex: uvIndex)
-                    }
-                }
-                
-                Spacer()
-                
-                HStack(spacing: 8) {
-                    // Alert badge (if any)
-                    if let alert = highestSeverityAlert {
-                        Button(action: {
-                            onAlertTap(alert)
-                        }) {
-                            Image(systemName: alert.severity.iconName)
-                                .foregroundColor(alert.severity.color)
-                                .font(.title3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        title(weather)
+                        Spacer()
+                        HStack(spacing: 8) {
+                            alertBadge
+                            temperature(weather)
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Weather alert: \(alert.event)")
-                        .accessibilityHint("Double tap to view alert details")
-                        .transition(.scale.combined(with: .opacity))
                     }
-                    
-                    Text(formatTemperature(weather.current.temperature2m))
-                        .font(.title2.weight(.semibold))
                 }
             }
             .textCase(nil)
@@ -628,6 +613,8 @@ struct CitySectionHeader: View {
                 
                 do {
                     alerts = try await weatherService.fetchNWSAlerts(for: city)
+                } catch WeatherService.AlertFetchError.notCovered {
+                    alerts = []  // don't keep another place's alerts on this row
                 } catch {
                     // Silently fail - alerts are optional
                 }
@@ -638,6 +625,8 @@ struct CitySectionHeader: View {
                 
                 do {
                     alerts = try await weatherService.fetchNWSAlerts(for: city)
+                } catch WeatherService.AlertFetchError.notCovered {
+                    alerts = []  // don't keep another place's alerts on this row
                 } catch {
                     // Silently fail - alerts are optional
                 }
@@ -646,6 +635,55 @@ struct CitySectionHeader: View {
             Text(city.displayName)
                 .font(.headline)
                 .textCase(nil)
+        }
+    }
+    
+    // MARK: Pieces of the header
+    
+    private func title(_ weather: WeatherData) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                if locationBadge {
+                    Image(systemName: "location.fill")
+                        .font(.caption)
+                        .foregroundColor(.accentColor)
+                        .accessibilityHidden(true)
+                }
+                Text(city.displayName)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            
+            // UV Index badge (only during daytime)
+            if settingsManager.settings.showUVIndexInCityList,
+               let isDay = weather.current.isDay, isDay == 1,
+               let uvIndex = weather.current.uvIndex {
+                UVBadge(uvIndex: uvIndex)
+            }
+        }
+    }
+    
+    private func temperature(_ weather: WeatherData) -> some View {
+        Text(formatTemperature(weather.current.temperature2m))
+            .font(.title2.weight(.semibold))
+            .fixedSize(horizontal: true, vertical: false)
+    }
+    
+    @ViewBuilder
+    private var alertBadge: some View {
+        // Alert badge (if any)
+        if let alert = highestSeverityAlert {
+            Button(action: {
+                onAlertTap(alert)
+            }) {
+                Image(systemName: alert.severity.iconName)
+                    .foregroundColor(alert.severity.color)
+                    .font(.title3)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Weather alert: \(alert.event)")
+            .accessibilityHint("Double tap to view alert details")
+            .transition(.scale.combined(with: .opacity))
         }
     }
     

@@ -413,7 +413,6 @@ struct AlertGroupDetailView: View {
                                     Text(alert.headline)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
-                                        .lineLimit(2)
                                 }
                             }
                             Spacer()

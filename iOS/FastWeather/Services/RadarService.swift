@@ -165,10 +165,10 @@ class RadarService {
                 let desc = describePrecipitation(minute.precipitation, mm: mm)
                 return NearestPrecipitation(
                     distanceMiles: distanceMiles,
-                    direction: getOppositeDirection(windDegrees),
+                    direction: Self.upwindDirection(windFrom: windDegrees),
                     type: desc,
                     intensity: desc,
-                    movementDirection: getCardinalDirection(windDegrees),
+                    movementDirection: Self.downwindDirection(windFrom: windDegrees),
                     speedMph: Int(windSpeedMph),
                     arrivalEstimate: arrival
                 )
@@ -268,14 +268,8 @@ class RadarService {
     /// Fetches 15-minute NWP precipitation forecast from Open-Meteo.
     /// Used when WeatherKit is unavailable or for cities outside WK coverage.
     private func fetchOpenMeteoNowcast(for city: City) async throws -> RadarData {
-        // Use the customer endpoint when a paid API key is configured,
-        // identical to the pattern used in WeatherService.apiRequest(for:).
-        let baseURL = Secrets.openMeteoAPIKey != nil
-            ? "https://customer-api.open-meteo.com/v1/forecast"
-            : "https://api.open-meteo.com/v1/forecast"
-
-        var components = URLComponents(string: baseURL)!
-        var queryItems: [URLQueryItem] = [
+        var components = URLComponents(string: OpenMeteo.forecastURL)!
+        components.queryItems = [
             URLQueryItem(name: "latitude", value: String(city.latitude)),
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "minutely_15", value: "precipitation"),
@@ -284,17 +278,11 @@ class RadarService {
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "1")
         ]
-        if let key = Secrets.openMeteoAPIKey, !key.isEmpty {
-            queryItems.append(URLQueryItem(name: "apikey", value: key))
-        }
-        components.queryItems = queryItems
 
-        var radarRequest = URLRequest(url: components.url!)
-        radarRequest.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: radarRequest)
-        
-        guard let httpResponse = response as? HTTPURLResponse,
-              httpResponse.statusCode == 200 else {
+        let data: Data
+        do {
+            data = try await OpenMeteo.data(for: components.url!)
+        } catch {
             throw RadarError.networkError
         }
         
@@ -457,7 +445,7 @@ class RadarService {
                 // Get current wind direction to determine where precipitation is coming from
                 let currentHourIndex = min(index / 4, (hourly?.windDirection10m?.count ?? 1) - 1)
                 let windDir = (hourly?.windDirection10m?[currentHourIndex] ?? nil) ?? 0
-                let fromDirection = getOppositeDirection(windDir)
+                let fromDirection = Self.upwindDirection(windFrom: windDir)
 
                 // Use actual wind speed for distance estimate (km/h → mph conversion).
                 // Falls back to 15 mph if wind speed data is unavailable.
@@ -474,7 +462,7 @@ class RadarService {
                     direction: fromDirection,
                     type: intensity,
                     intensity: intensity,
-                    movementDirection: getCardinalDirection(windDir),
+                    movementDirection: Self.downwindDirection(windFrom: windDir),
                     speedMph: speedMph,
                     arrivalEstimate: arrival
                 )
@@ -500,16 +488,23 @@ class RadarService {
         }
     }
     
-    private func getCardinalDirection(_ degrees: Int) -> String {
+    private static func cardinalDirection(_ degrees: Int) -> String {
         let directions = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"]
         let index = Int((Double(degrees) / 45.0).rounded()) % 8
         return directions[index]
     }
     
-    private func getOppositeDirection(_ degrees: Int) -> String {
-        // Precipitation comes FROM the opposite of wind direction
-        let opposite = (degrees + 180) % 360
-        return getCardinalDirection(opposite).lowercased()
+    // Wind direction is where the wind blows FROM, so approaching precipitation is
+    // upwind (that same direction) and moves downwind (the opposite one).
+
+    /// Where approaching precipitation is, e.g. "west" in a west wind.
+    static func upwindDirection(windFrom degrees: Int) -> String {
+        cardinalDirection(degrees).lowercased()
+    }
+
+    /// Which way it's moving, e.g. "East" in a west wind.
+    static func downwindDirection(windFrom degrees: Int) -> String {
+        cardinalDirection((degrees + 180) % 360)
     }
 }
 

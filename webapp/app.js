@@ -32,6 +32,7 @@ const WEATHER_CODES = {
 // Default configuration - intelligent defaults for best user experience
 const DEFAULT_CONFIG = {
     current: {
+        detailed_forecast: true,
         temperature: true,
         feels_like: true,
         humidity: true,
@@ -113,6 +114,7 @@ let cachedCityCoordinates = null; // Cache for pre-geocoded US city coordinates
 let cachedInternationalCoordinates = null; // Cache for pre-geocoded international city coordinates
 let cachedPlaceCategories = []; // Places of the World lists (see places.js)
 let nwsPlaceNames = new Set();  // saved names of Places of the World places NWS covers
+let alertPointPlaces = [];      // places pinned over water, with a point on land for alerts
 let placesReady = Promise.resolve(); // settles once Places of the World has loaded (or failed)
 let currentStateCities = null; // Store current state cities being viewed
 let currentStateName = null; // Store current state name
@@ -223,7 +225,9 @@ async function loadCachedInternationalCoordinates() {
 // tab says so rather than offering an empty list.
 async function loadPlacesOfTheWorld() {
     try {
-        const response = await fetch('places-of-the-world.json');
+        // Alert checks wait for this file, so it mustn't hang
+        const response = await fetch('places-of-the-world.json',
+            AbortSignal.timeout ? { signal: AbortSignal.timeout(10000) } : {});
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         cachedPlaceCategories = parsePlaceCategories(await response.json());
     } catch (error) {
@@ -231,6 +235,7 @@ async function loadPlacesOfTheWorld() {
         cachedPlaceCategories = [];
     }
     nwsPlaceNames = nwsPlaceSavedNames(cachedPlaceCategories);
+    alertPointPlaces = placeAlertPoints(cachedPlaceCategories);
     populatePlacesDropdown();
 }
 
@@ -270,32 +275,50 @@ function populateCountryDropdown() {
         return;
     }
     
-    // Get sorted list of countries
-    const countries = Object.keys(cachedInternationalCoordinates).sort();
+    // Alphabetical, with accented letters beside plain ones (Côte d'Ivoire before Croatia)
+    const byName = (a, b) => a.localeCompare(b, 'en');
+    const countries = Object.keys(cachedInternationalCoordinates).sort(byName);
     
-    // Country name to ISO code mapping (needed for Add City filter)
+    // Country name to ISO code, for the Add City filter. Every country in the
+    // data needs one, and a test checks them all, except Antarctica: Nominatim gives
+    // places there no country code, so limiting a search to it never finds anything.
     const countryCodeMap = {
-        'Algeria': 'dz', 'Angola': 'ao', 'Argentina': 'ar', 'Armenia': 'am', 'Australia': 'au',
-        'Austria': 'at', 'Azerbaijan': 'az', 'Bahrain': 'bh', 'Bangladesh': 'bd', 'Belgium': 'be',
-        'Bolivia': 'bo', 'Brazil': 'br', 'Bulgaria': 'bg', 'Cambodia': 'kh', 'Cameroon': 'cm',
-        'Canada': 'ca', 'Chile': 'cl', 'China': 'cn', 'Colombia': 'co', 'Costa Rica': 'cr',
-        'Croatia': 'hr', "Côte d'Ivoire": 'ci', 'Cuba': 'cu', 'Czech Republic': 'cz', 'Denmark': 'dk',
-        'Dominican Republic': 'do', 'Ecuador': 'ec', 'Egypt': 'eg', 'El Salvador': 'sv', 'Ethiopia': 'et',
-        'Finland': 'fi', 'France': 'fr', 'Georgia': 'ge', 'Germany': 'de', 'Ghana': 'gh',
-        'Greece': 'gr', 'Greenland': 'gl', 'Guatemala': 'gt', 'Honduras': 'hn', 'Hungary': 'hu',
-        'India': 'in', 'Indonesia': 'id', 'Iran': 'ir', 'Iraq': 'iq', 'Ireland': 'ie',
-        'Israel': 'il', 'Italy': 'it', 'Jamaica': 'jm', 'Japan': 'jp', 'Jordan': 'jo',
-        'Kazakhstan': 'kz', 'Kenya': 'ke', 'Kuwait': 'kw', 'Laos': 'la', 'Lebanon': 'lb',
-        'Malaysia': 'my', 'Mexico': 'mx', 'Morocco': 'ma', 'Mozambique': 'mz', 'Myanmar': 'mm',
-        'Netherlands': 'nl', 'New Zealand': 'nz', 'Nigeria': 'ng', 'Norway': 'no', 'Oman': 'om',
-        'Pakistan': 'pk', 'Panama': 'pa', 'Paraguay': 'py', 'Peru': 'pe', 'Philippines': 'ph',
-        'Poland': 'pl', 'Portugal': 'pt', 'Qatar': 'qa', 'Romania': 'ro', 'Russia': 'ru',
-        'Saudi Arabia': 'sa', 'Senegal': 'sn', 'Serbia': 'rs', 'Singapore': 'sg', 'Slovakia': 'sk',
-        'Slovenia': 'si', 'South Africa': 'za', 'South Korea': 'kr', 'Spain': 'es', 'Sweden': 'se',
-        'Switzerland': 'ch', 'Taiwan': 'tw', 'Tanzania': 'tz', 'Thailand': 'th', 'Trinidad and Tobago': 'tt',
-        'Tunisia': 'tn', 'Turkey': 'tr', 'Uganda': 'ug', 'Ukraine': 'ua', 'United Arab Emirates': 'ae',
-        'United Kingdom': 'gb', 'United States': 'us', 'Uruguay': 'uy', 'Uzbekistan': 'uz',
-        'Venezuela': 've', 'Vietnam': 'vn', 'Zimbabwe': 'zw'
+        'Afghanistan': 'af', 'Albania': 'al', 'Algeria': 'dz', 'Andorra': 'ad', 'Angola': 'ao',
+        'Argentina': 'ar', 'Armenia': 'am', 'Australia': 'au', 'Austria': 'at',
+        'Azerbaijan': 'az', 'Bahamas': 'bs', 'Bahrain': 'bh', 'Bangladesh': 'bd', 'Barbados': 'bb',
+        'Belarus': 'by', 'Belgium': 'be', 'Belize': 'bz', 'Benin': 'bj', 'Bhutan': 'bt', 'Bolivia': 'bo',
+        'Bosnia and Herzegovina': 'ba', 'Botswana': 'bw', 'Brazil': 'br', 'Brunei': 'bn', 'Bulgaria': 'bg',
+        'Burkina Faso': 'bf', 'Burundi': 'bi', 'Cambodia': 'kh', 'Cameroon': 'cm', 'Canada': 'ca',
+        'Cape Verde': 'cv', 'Central African Republic': 'cf', 'Chad': 'td', 'Chile': 'cl', 'China': 'cn',
+        'Colombia': 'co', 'Comoros': 'km', 'Costa Rica': 'cr', 'Croatia': 'hr', 'Cuba': 'cu',
+        'Czech Republic': 'cz', "Côte d'Ivoire": 'ci', 'Democratic Republic of the Congo': 'cd',
+        'Denmark': 'dk', 'Djibouti': 'dj', 'Dominican Republic': 'do', 'Ecuador': 'ec', 'Egypt': 'eg',
+        'El Salvador': 'sv', 'Equatorial Guinea': 'gq', 'Eritrea': 'er', 'Estonia': 'ee', 'Eswatini': 'sz',
+        'Ethiopia': 'et', 'Fiji': 'fj', 'Finland': 'fi', 'France': 'fr', 'Gabon': 'ga', 'Gambia': 'gm',
+        'Georgia': 'ge', 'Germany': 'de', 'Ghana': 'gh', 'Greece': 'gr', 'Greenland': 'gl', 'Guatemala': 'gt',
+        'Guinea': 'gn', 'Guinea-Bissau': 'gw', 'Guyana': 'gy', 'Haiti': 'ht', 'Honduras': 'hn',
+        'Hungary': 'hu', 'Iceland': 'is', 'India': 'in', 'Indonesia': 'id', 'Iran': 'ir', 'Iraq': 'iq',
+        'Ireland': 'ie', 'Israel': 'il', 'Italy': 'it', 'Jamaica': 'jm', 'Japan': 'jp', 'Jordan': 'jo',
+        'Kazakhstan': 'kz', 'Kenya': 'ke', 'Kosovo': 'xk', 'Kuwait': 'kw', 'Kyrgyzstan': 'kg', 'Laos': 'la',
+        'Latvia': 'lv', 'Lebanon': 'lb', 'Lesotho': 'ls', 'Liberia': 'lr', 'Libya': 'ly',
+        'Liechtenstein': 'li', 'Lithuania': 'lt', 'Luxembourg': 'lu', 'Madagascar': 'mg', 'Malawi': 'mw',
+        'Malaysia': 'my', 'Maldives': 'mv', 'Mali': 'ml', 'Malta': 'mt', 'Mauritania': 'mr',
+        'Mauritius': 'mu', 'Mexico': 'mx', 'Moldova': 'md', 'Monaco': 'mc', 'Mongolia': 'mn',
+        'Montenegro': 'me', 'Morocco': 'ma', 'Mozambique': 'mz', 'Myanmar': 'mm', 'Namibia': 'na',
+        'Nepal': 'np', 'Netherlands': 'nl', 'New Zealand': 'nz', 'Nicaragua': 'ni', 'Niger': 'ne',
+        'Nigeria': 'ng', 'North Macedonia': 'mk', 'Norway': 'no', 'Oman': 'om', 'Pakistan': 'pk',
+        'Panama': 'pa', 'Papua New Guinea': 'pg', 'Paraguay': 'py', 'Peru': 'pe', 'Philippines': 'ph',
+        'Poland': 'pl', 'Portugal': 'pt', 'Qatar': 'qa', 'Republic of the Congo': 'cg', 'Romania': 'ro',
+        'Russia': 'ru', 'Rwanda': 'rw', 'Saint Lucia': 'lc', 'Samoa': 'ws', 'San Marino': 'sm',
+        'Saudi Arabia': 'sa', 'Senegal': 'sn', 'Serbia': 'rs', 'Sierra Leone': 'sl', 'Singapore': 'sg',
+        'Slovakia': 'sk', 'Slovenia': 'si', 'Solomon Islands': 'sb', 'Somalia': 'so', 'South Africa': 'za',
+        'South Korea': 'kr', 'South Sudan': 'ss', 'Spain': 'es', 'Sri Lanka': 'lk', 'Sudan': 'sd',
+        'Suriname': 'sr', 'Sweden': 'se', 'Switzerland': 'ch', 'Syria': 'sy', 'São Tomé and Príncipe': 'st',
+        'Taiwan': 'tw', 'Tajikistan': 'tj', 'Tanzania': 'tz', 'Thailand': 'th', 'Timor-Leste': 'tl',
+        'Togo': 'tg', 'Tonga': 'to', 'Trinidad and Tobago': 'tt', 'Tunisia': 'tn', 'Turkey': 'tr',
+        'Turkmenistan': 'tm', 'Uganda': 'ug', 'Ukraine': 'ua', 'United Arab Emirates': 'ae',
+        'United Kingdom': 'gb', 'United States': 'us', 'Uruguay': 'uy', 'Uzbekistan': 'uz', 'Vanuatu': 'vu',
+        'Venezuela': 've', 'Vietnam': 'vn', 'Yemen': 'ye', 'Zambia': 'zm', 'Zimbabwe': 'zw'
     };
     
     // 1. Populate Browse Cities dropdown (country-select-browse) - uses country names
@@ -319,14 +342,17 @@ function populateCountryDropdown() {
         while (filterSelect.options.length > 1) {
             filterSelect.remove(1);
         }
-        countries.forEach(country => {
+        // The United States isn't in the international data, but people search it too
+        const filterCountries = [...new Set([...countries, 'United States'])].sort(byName);
+        filterCountries.forEach(country => {
             const option = document.createElement('option');
-            const code = countryCodeMap[country] || country.toLowerCase().substring(0, 2);
+            const code = countryCodeMap[country];
+            if (!code) return;  // a guessed code would search another country
             option.value = code;
             option.textContent = country;
             filterSelect.appendChild(option);
         });
-        console.log(`✓ Populated Add City filter dropdown with ${countries.length} countries`);
+        console.log(`✓ Populated Add City filter dropdown with ${filterSelect.options.length - 1} countries`);
     }
 }
 
@@ -744,7 +770,8 @@ async function reverseGeocode(lat, lon) {
         lat: lat.toString(),
         lon: lon.toString(),
         format: 'json',
-        addressdetails: '1'
+        addressdetails: '1',
+        'accept-language': 'en'  // the country's name picks the detailed forecast's source
     });
     
     // Rate limit: wait 1 second before request (Nominatim requirement)
@@ -857,6 +884,7 @@ async function geocodeCity(cityName, countryCode = '') {
         q: cityName,
         format: 'json',
         addressdetails: '1',
+        'accept-language': 'en',  // the country's name picks the detailed forecast's source
         limit: '5'
     });
     
@@ -2643,7 +2671,7 @@ function createCityCard(cityName, lat, lon, weather, index) {
         fetchWeatherAlerts(cityName, lat, lon).then(alerts => {
             const el = document.getElementById(_flatBadgeId);
             if (el) el.innerHTML = renderAlertBadge(alerts, cityName);
-        });
+        }).catch(() => {});  // no badge: the check failed or NWS doesn't cover it
     }
     
     card.appendChild(featureActions);
@@ -2814,7 +2842,7 @@ function renderTableView(container) {
                     const badgeHTML = renderAlertBadge(alerts, cityName);
                     if (badgeHTML) el.innerHTML = badgeHTML;
                 }
-            });
+            }).catch(() => {});  // no badge: the check failed or NWS doesn't cover it
         }
         cityCell.appendChild(alertSpan);
         
@@ -3256,15 +3284,18 @@ function renderListView(container) {
     make('around', s => showWeatherAroundMe(s.name, s.lat, s.lon), 'feature-btn');
     make('alerts', async s => {
         try {
-            const alerts = await fetchWeatherAlerts(s.name, s.lat, s.lon);
-            if (alerts && alerts.length) {
+            const alerts = await checkWeatherAlerts(s.name, s.lat, s.lon);
+            if (alerts.length) {
                 showAlertDetails(alerts, s.name);
             } else {
                 // Pressing the button and hearing nothing sounds broken
                 announceToScreenReader(`No active weather alerts for ${s.name}`);
             }
         } catch (error) {
-            announceToScreenReader(`Couldn't check alerts for ${s.name}`);
+            // Neither of these is "no alerts", and each says so
+            announceToScreenReader(error instanceof AlertsNotCoveredError
+                ? `WeatherFast has no alert service for ${s.name}. This does not mean there are no alerts.`
+                : `Couldn't check alerts for ${s.name}. This does not mean there are no alerts.`);
         }
     }, 'feature-btn').id = 'list-alert-btn';
     make('up', s => moveCityUp(s.name));
@@ -3432,7 +3463,7 @@ async function showFullWeather(cityName, lat, lon) {
     const content = document.getElementById('weather-details-content');
     
     title.textContent = `Full Weather Details - ${cityName}`;
-    content.innerHTML = '<p class="loading-text">Loading detailed forecast...</p>';
+    content.innerHTML = '<p class="loading-text">Loading the forecast...</p>';
     
     // Focus goes to the title, which names the city; the content is busy
     // until the forecast is in
@@ -3469,6 +3500,7 @@ async function showFullWeather(cityName, lat, lon) {
         content.removeAttribute('aria-busy');
         // Focus stays on the title, so nothing is skipped; say it's ready
         announceToScreenReader(`Forecast loaded for ${cityName}`);
+        showDetailedForecast(cityName, lat, lon, weather, gen);
     } catch (error) {
         if (gen !== fullWeatherGen || dialog.hidden) return;
         content.removeAttribute('aria-busy');
@@ -3479,6 +3511,106 @@ async function showFullWeather(cityName, lat, lon) {
         p.textContent = `Couldn't load the forecast for ${cityName}. Check your connection, then close this and try again.`;
         content.appendChild(p);
     }
+}
+
+// Days and nights shown before "Show Whole Week": today and tonight, or
+// tonight and tomorrow
+const DETAILED_FORECAST_SHORT = 2;
+
+// The Detailed Forecast section of Full Weather: the weather service's own words.
+// It loads after the rest, without an announcement, since it's further down the
+// page than where focus is.
+async function showDetailedForecast(cityName, lat, lon, weather, gen) {
+    await placesReady;  // the places file says which country a famous place is in
+    const source = detailedForecastSource(cityName, cachedPlaceCategories);
+    const section = document.getElementById('detailed-forecast');
+    if (gen !== fullWeatherGen || !section || !source || !currentConfig.current.detailed_forecast) return;
+
+    section.innerHTML = '<h4>Detailed Forecast</h4><div></div>';
+    section.hidden = false;
+    const body = section.lastElementChild;
+    const say = text => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        body.replaceChildren(p);
+        return p;
+    };
+    const load = async () => {
+        const [atLat, atLon] = alertPointFor(alertPointPlaces, lat, lon);  // land beside a pin over water
+        const forecast = await fetchDetailedForecast(source, atLat, atLon, currentConfig.units.temperature,
+            weather.utc_offset_seconds || 0);
+        if (!currentPeriods(forecast).length) throw new Error('Every day in the detailed forecast is over');
+        return forecast;
+    };
+    // Shows the result, and returns what to focus after Try Again, or null if it failed
+    const show = async () => {
+        try {
+            const forecast = await load();
+            return section.isConnected ? renderDetailedForecast(body, forecast) : null;
+        } catch (error) {
+            if (error instanceof NoDetailedForecastError) return say(noDetailedForecastText(cityName, source));
+            console.error(`Couldn't load the detailed forecast for ${cityName}:`, error);
+            return null;
+        }
+    };
+
+    say('Loading the detailed forecast...');
+    if (await show()) return;
+
+    say("Couldn't load the detailed forecast.");
+    // The button stays while it tries, so focus has somewhere to be
+    let trying = false;
+    body.appendChild(createButton('Try Again', async () => {
+        if (trying) return;
+        trying = true;
+        announceToScreenReader('Loading the detailed forecast');
+        const shown = await show();
+        trying = false;
+        if (!section.isConnected || document.getElementById('weather-details-dialog').hidden) return;
+        if (!shown) announceToScreenReader("Still couldn't load the detailed forecast");
+        // The button had focus and is gone, so it's on the page itself
+        else if (document.activeElement === document.body) focusElement(shown);
+    }));
+}
+
+function renderDetailedForecast(body, forecast) {
+    const unit = currentConfig.units.temperature;
+    const source = document.createElement('p');
+    source.textContent = detailedSourceLine(forecast, unit, currentConfig.units.distance);
+    const days = currentPeriods(forecast).map((period, i) => {
+        const day = document.createElement('div');
+        const name = document.createElement('h5');
+        const text = document.createElement('p');
+        name.textContent = period.name;
+        text.textContent = detailedPeriodText(period, unit);
+        day.append(name, text);
+        day.hidden = i >= DETAILED_FORECAST_SHORT;
+        return day;
+    });
+    body.replaceChildren(source, ...days);
+
+    const more = days.slice(DETAILED_FORECAST_SHORT);
+    if (more.length) {
+        const button = createButton('Show Whole Week', () => {
+            const showing = more[0].hidden;
+            more.forEach(day => { day.hidden = !showing; });
+            button.textContent = showing ? 'Show Less' : 'Show Whole Week';
+            // The new days come in above the button, so go to the first of them
+            if (showing) focusElement(more[0].querySelector('h5'));
+        });
+        body.appendChild(button);
+    }
+    if (forecast.source === 'canada') {  // its licence asks for this wherever its words are shown
+        const credit = document.createElement('p');
+        const link = document.createElement('a');
+        link.href = CANADA_LICENCE_URL;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = CANADA_CREDIT;
+        credit.appendChild(link);
+        body.appendChild(credit);
+    }
+    return source;
 }
 
 function renderCurrentConditions(weather) {
@@ -3591,6 +3723,9 @@ function renderFullWeatherDetails(weather) {
     
     // Current conditions with view mode support
     html += renderCurrentConditions(weather);
+    
+    // Filled in by showDetailedForecast, for places that have one
+    html += '<section id="detailed-forecast" hidden></section>';
     
     // Next 24 hours hourly forecast
     if (weather.hourly) {
@@ -4681,6 +4816,10 @@ function loadConfigFromStorage() {
         try {
             const loaded = JSON.parse(stored);
             currentConfig = loaded;
+            // On for people who saved their settings before there was one
+            if (currentConfig.current && currentConfig.current.detailed_forecast === undefined) {
+                currentConfig.current.detailed_forecast = true;
+            }
             // Ensure cityList exists for backward compatibility
             if (!currentConfig.cityList) {
                 currentConfig.cityList = DEFAULT_CONFIG.cityList;
@@ -4969,7 +5108,66 @@ const dialogClosers = {
 
 // ===== WEATHER ALERTS (NWS API for US locations) =====
 const alertsCache = {}; // Cache alerts by city key
+const outsideNws = new Set();  // "lat,lon" of points NWS said it doesn't cover
 
+// No alert service covers this place, so nothing was (or can be) checked
+class AlertsNotCoveredError extends Error {}
+
+// Rough boxes around the places NWS covers: [south, north, west, east]. They
+// take in some foreign places, which checkWeatherAlerts and NWS's own "out of
+// bounds" answer sort out.
+const NWS_AREAS = [
+    [24, 50, -125, -66],       // the lower 48
+    [51, 72, -180, -129],      // Alaska
+    [51, 56, 172, 180],        // the western Aleutians
+    [18, 23, -161, -154],      // Hawaii
+    [17.5, 18.8, -68, -64.4],  // Puerto Rico and the US Virgin Islands
+    [0, 21, 130, 173],         // Guam, the Northern Marianas, Palau, Micronesia, the Marshalls
+    [-15, -11, -171.5, -168]   // American Samoa
+];
+
+function inNwsArea(lat, lon) {
+    return NWS_AREAS.some(([s, n, w, e]) => lat >= s && lat <= n && lon >= w && lon <= e);
+}
+
+const nwsLandPoints = new Map();  // "lat,lon" -> whether NWS has a land zone there
+
+async function nwsCoversLand(point) {
+    if (nwsLandPoints.has(point)) return nwsLandPoints.get(point);
+    const response = await fetch(`https://api.weather.gov/zones?type=land&point=${point}`);
+    if (!response.ok) throw new Error(`NWS zones API returned ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data?.features)) throw new Error('NWS zones reply had no zone list');
+    nwsLandPoints.set(point, data.features.length > 0);
+    return data.features.length > 0;
+}
+
+// Whether the name says it's in the US. A saved US place from Places of the
+// World ("Golden Gate Bridge, San Francisco") names no country.
+async function isNamedUS(cityKey) {
+    if (cityKey.includes('United States')) return true;
+    await placesReady;
+    return nwsPlaceNames.has(cityKey);
+}
+
+// The check to use before saying "no alerts": an empty list from here means
+// there are none. NWS also answers for points in its ocean zones, so a Bahamian
+// town, or a bridge pinned over the water, gets an empty list that only speaks
+// for the sea. Only a land zone at the point makes it "none".
+async function checkWeatherAlerts(cityKey, lat, lon) {
+    const alerts = await fetchWeatherAlerts(cityKey, lat, lon);
+    if (alerts.length) return alerts;
+    [lat, lon] = alertPointFor(alertPointPlaces, lat, lon);
+    if (await nwsCoversLand(`${lat},${lon}`)) return alerts;
+    if (await isNamedUS(cityKey)) throw new Error('NWS answered only for the water here');
+    throw new AlertsNotCoveredError(cityKey);
+}
+
+// The alerts NWS lists for a point, for badges. An empty list is NOT "no
+// alerts" (see checkWeatherAlerts). Throws AlertsNotCoveredError where NWS has
+// no coverage, and any other error when the check failed. A place pinned over
+// water gets the alerts for the water and for the land beside it; if either
+// can't be checked, the check failed.
 async function fetchWeatherAlerts(cityKey, lat, lon) {
     console.log(`Fetching weather alerts for ${cityKey}...`);
     
@@ -4983,33 +5181,17 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
     }
     
     // NWS API only works for US locations
-    // Simple heuristic: if the city key doesn't contain "United States", skip,
-    // unless it's a saved US place from Places of the World ("Golden Gate
-    // Bridge, San Francisco" names no country)
-    if (!cityKey.includes('United States')) {
-        await placesReady;
-    }
-    if (!cityKey.includes('United States') && !nwsPlaceNames.has(cityKey)) {
-        console.log(`Skipping alerts for non-US city: ${cityKey}`);
-        return [];
-    }
-    
+    if (!inNwsArea(lat, lon) && !await isNamedUS(cityKey)) throw new AlertsNotCoveredError(cityKey);
+    await placesReady;  // the alert points come with the places
+    const points = new Set([`${lat},${lon}`, alertPointFor(alertPointPlaces, lat, lon).join(',')]);
+
     try {
-        const url = `https://api.weather.gov/alerts/active?point=${lat},${lon}`;
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'WeatherFast Web/2.3'
-            }
+        const lists = await Promise.all([...points].map(point => fetchPointAlerts(cityKey, point)));
+        const alerts = [];
+        lists.flat().forEach(alert => {
+            if (!alert.id || !alerts.some(a => a.id === alert.id)) alerts.push(alert);
         });
-        
-        if (!response.ok) {
-            console.log(`NWS alerts API returned ${response.status} for ${cityKey}`);
-            return [];
-        }
-        
-        const data = await response.json();
-        const alerts = parseNWSAlerts(data);
-        
+
         // Cache the results
         alertsCache[cityKey] = {
             alerts: alerts,
@@ -5020,9 +5202,32 @@ async function fetchWeatherAlerts(cityKey, lat, lon) {
         return alerts;
         
     } catch (error) {
-        console.error(`Error fetching alerts for ${cityKey}:`, error);
-        return [];
+        if (!(error instanceof AlertsNotCoveredError)) {
+            console.error(`Error fetching alerts for ${cityKey}:`, error);
+        }
+        throw error;
     }
+}
+
+async function fetchPointAlerts(cityKey, point) {
+    if (outsideNws.has(point)) throw new AlertsNotCoveredError(cityKey);
+    const response = await fetch(`https://api.weather.gov/alerts/active?point=${point}`, {
+        headers: {
+            'User-Agent': 'WeatherFast Web/2.3'
+        }
+    });
+    if (!response.ok) {
+        // NWS answers 400 "out of bounds" for a point it doesn't cover
+        const problem = response.status === 400 ? await response.json().catch(() => null) : null;
+        if (/out of bounds/i.test(problem?.detail || '')) {
+            outsideNws.add(point);
+            throw new AlertsNotCoveredError(cityKey);
+        }
+        throw new Error(`NWS alerts API returned ${response.status}`);
+    }
+    const data = await response.json();
+    if (!Array.isArray(data?.features)) throw new Error('NWS alerts reply had no alert list');
+    return parseNWSAlerts(data);
 }
 
 function parseNWSAlerts(nwsResponse) {
@@ -5177,144 +5382,410 @@ document.getElementById('close-alert-details-btn')?.addEventListener('click', ()
 });
 
 // ===== HISTORICAL WEATHER =====
-async function showHistoricalWeather(cityKey, lat, lon) {
+// Three views, matching the iOS and Windows apps: a single day, 30 consecutive
+// days (with Previous/Next Year to see the same days in another year), and the
+// same calendar day across a window of years. Date math is in historical-dates.js.
+const HIST_MODES = {
+    singleDay: { name: 'Single Day' },
+    dailyBrowse: { name: 'Browse Days' },
+    multiYear: { name: 'Same Day Across Years' }
+};
+
+const historicalState = {
+    city: null,          // { key, lat, lon }
+    mode: 'multiYear',
+    date: null,          // ISO yyyy-mm-dd; the start date in Browse Days
+    endYear: null,       // last year shown in Same Day Across Years
+    requestId: 0         // ignores responses from loads that were superseded
+};
+
+function showHistoricalWeather(cityKey, lat, lon) {
     const dialog = document.getElementById('historical-weather-dialog');
     const content = document.getElementById('historical-weather-content');
     const title = document.getElementById('historical-weather-title');
-    
-    // Reset to current date when opening
-    currentHistoricalDate = new Date();
-    currentHistoricalCity = { key: cityKey, lat: lat, lon: lon };
-    historicalYearOffset = 0; // Reset offset
-    
-    title.textContent = `Historical Weather - ${cityKey.split(',')[0]}`;
-    
-    const dateStr = currentHistoricalDate.toLocaleDateString('en-US', { 
-        month: 'long', 
-        day: 'numeric' 
-    });
-    
+    const cityName = cityKey.split(',')[0];
+    const today = HistoricalDates.todayISO();
+
+    historicalState.city = { key: cityKey, lat: lat, lon: lon };
+    historicalState.mode = 'multiYear';
+    historicalState.date = today;
+    historicalState.endYear = HistoricalDates.yearOf(today);
+
+    title.textContent = `Historical Weather - ${cityName}`;
+
+    const modeRadios = Object.entries(HIST_MODES).map(([value, mode]) => `
+                <label><input type="radio" name="hist-mode" value="${value}"${value === historicalState.mode ? ' checked' : ''}> ${mode.name}</label>`).join('');
+
     content.innerHTML = `
         <div class="historical-controls">
+            <fieldset class="historical-view-modes">
+                <legend>View</legend>${modeRadios}
+            </fieldset>
+            <div class="historical-date-picker">
+                <label for="hist-date-input">Date</label>
+                <input type="date" id="hist-date-input" min="${HistoricalDates.ARCHIVE_START}" max="${today}" value="${today}">
+                <button type="button" id="hist-load-btn">Load</button>
+                <button type="button" id="hist-today-btn">Today</button>
+            </div>
             <div class="historical-date-nav">
-                <button type="button" id="hist-prev-btn"><span aria-hidden="true">← </span>Previous 20 Years</button>
-                <div class="historical-date-display" id="historical-current-date">${dateStr}</div>
-                <button type="button" id="hist-next-btn" disabled>Next 20 Years<span aria-hidden="true"> →</span></button>
+                <button type="button" id="hist-prev-btn"></button>
+                <div class="historical-date-display" id="historical-current-date"></div>
+                <button type="button" id="hist-next-btn"></button>
+            </div>
+            <div class="historical-date-nav" id="hist-year-nav" hidden>
+                <button type="button" id="hist-prev-year-btn" aria-describedby="hist-prev-year-hint">Previous Year</button>
+                <button type="button" id="hist-next-year-btn" aria-describedby="hist-next-year-hint">Next Year</button>
+                <!-- The buttons' descriptions. Fixed text: one that changed on the
+                     focused button was spoken before the new dates loaded. Hidden,
+                     so they're reached only as descriptions, never read on their own. -->
+                <span id="hist-prev-year-hint" hidden>Shows the same ${HistoricalDates.BROWSE_DAYS} days a year earlier</span>
+                <span id="hist-next-year-hint" hidden>Shows the same ${HistoricalDates.BROWSE_DAYS} days a year later</span>
             </div>
         </div>
         <div id="historical-data-container">
             <p>Loading historical weather data...</p>
         </div>
     `;
-    // Next is off until you've gone back: there are no later years than now
-    document.getElementById('hist-prev-btn').addEventListener('click', () => adjustHistoricalYear(20));
-    document.getElementById('hist-next-btn').addEventListener('click', () => adjustHistoricalYear(-20));
+
+    content.querySelectorAll('input[name="hist-mode"]').forEach(radio => {
+        radio.addEventListener('change', () => setHistoricalMode(radio.value));
+    });
+    document.getElementById('hist-load-btn').addEventListener('click', loadHistoricalDateFromInput);
+    document.getElementById('hist-date-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            loadHistoricalDateFromInput();
+        }
+    });
+    document.getElementById('hist-today-btn').addEventListener('click', () => {
+        const now = HistoricalDates.todayISO();
+        historicalState.endYear = HistoricalDates.yearOf(now);
+        setHistoricalDate(historicalState.mode === 'dailyBrowse' ? browseStartEndingToday(now) : now);
+        loadHistoricalData();
+    });
+    bindHistoricalNav('hist-prev-btn', () => stepHistorical(-1));
+    bindHistoricalNav('hist-next-btn', () => stepHistorical(1));
+    bindHistoricalNav('hist-prev-year-btn', () => shiftHistoricalYear(-1));
+    bindHistoricalNav('hist-next-year-btn', () => shiftHistoricalYear(1));
 
     // Focus goes to the title, which names the city
     openDialog(dialog, title);
 
-    // Automatically load data
     loadHistoricalData();
 }
 
-let currentHistoricalDate = new Date();
-let currentHistoricalCity = null;
-let historicalYearOffset = 0; // Tracks how many years to shift the 20-year window
+// Navigation buttons use aria-disabled rather than disabled, so a button that
+// reaches the end of the archive keeps keyboard and screen reader focus.
+function bindHistoricalNav(id, action) {
+    document.getElementById(id).addEventListener('click', (e) => {
+        if (e.currentTarget.getAttribute('aria-disabled') === 'true') return;
+        action();
+    });
+}
 
-let historicalLoadGen = 0;   // only the newest page of years may render
+function setHistoricalNavEnabled(id, enabled) {
+    const button = document.getElementById(id);
+    if (button) button.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+}
+
+function setHistoricalDate(iso) {
+    historicalState.date = iso;
+    const input = document.getElementById('hist-date-input');
+    if (input) input.value = iso;
+}
+
+// Browse Days from today would show a single day; start far enough back that the range ends today
+function browseStartEndingToday(today) {
+    return HistoricalDates.addDays(today, -(HistoricalDates.BROWSE_DAYS - 1));
+}
+
+function setHistoricalMode(mode) {
+    if (!HIST_MODES[mode]) return;
+    historicalState.mode = mode;
+    const today = HistoricalDates.todayISO();
+    if (mode === 'dailyBrowse' && !HistoricalDates.canShiftYear(historicalState.date, 0, today)) {
+        setHistoricalDate(browseStartEndingToday(today));
+    }
+    if (mode === 'multiYear') {
+        historicalState.endYear = HistoricalDates.yearOf(historicalState.date);
+    }
+    loadHistoricalData();
+}
+
+function loadHistoricalDateFromInput() {
+    const input = document.getElementById('hist-date-input');
+    const value = input ? input.value : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !HistoricalDates.inArchive(value)) {
+        announceToScreenReader(`Choose a date from January 1, 1940 through ${HistoricalDates.formatLong(HistoricalDates.todayISO())}.`);
+        if (input) input.focus();
+        return;
+    }
+    setHistoricalDate(value);
+    historicalState.endYear = HistoricalDates.yearOf(value);
+    if (historicalState.mode === 'dailyBrowse' && value === HistoricalDates.todayISO()) {
+        setHistoricalDate(browseStartEndingToday(value));
+    }
+    loadHistoricalData();
+}
+
+function stepHistorical(direction) {
+    const { mode, date } = historicalState;
+    if (mode === 'multiYear') {
+        if (!HistoricalDates.canShiftYearWindow(historicalState.endYear, direction)) return;
+        historicalState.endYear = Math.min(
+            historicalState.endYear + direction * HistoricalDates.YEAR_WINDOW,
+            HistoricalDates.yearOf(HistoricalDates.todayISO()));
+    } else {
+        const days = mode === 'dailyBrowse' ? HistoricalDates.BROWSE_DAYS : 1;
+        if (!HistoricalDates.canStepDays(date, direction * days)) return;
+        setHistoricalDate(HistoricalDates.addDays(date, direction * days));
+    }
+    loadHistoricalData();
+}
+
+function shiftHistoricalYear(years) {
+    if (historicalState.mode !== 'dailyBrowse') return;
+    if (!HistoricalDates.canShiftYear(historicalState.date, years)) return;
+    setHistoricalDate(HistoricalDates.addYears(historicalState.date, years));
+    loadHistoricalData();
+}
+
+// What is on screen, e.g. "November 1 to November 30, 2025"
+function describeHistoricalSelection() {
+    const { mode, date, endYear } = historicalState;
+    if (mode === 'singleDay') {
+        return HistoricalDates.formatLong(date);
+    }
+    if (mode === 'dailyBrowse') {
+        const range = HistoricalDates.browseRange(date);
+        return `${HistoricalDates.formatLong(range.start)} to ${HistoricalDates.formatLong(range.end)}`;
+    }
+    const years = HistoricalDates.yearWindow(endYear);
+    return `${HistoricalDates.formatLong(date, { withYear: false })}, ${years[years.length - 1]} to ${years[0]}`;
+}
+
+function updateHistoricalControls() {
+    const { mode, date, endYear } = historicalState;
+    const prev = document.getElementById('hist-prev-btn');
+    const next = document.getElementById('hist-next-btn');
+    const display = document.getElementById('historical-current-date');
+    const yearNav = document.getElementById('hist-year-nav');
+    if (!prev || !next) return;
+
+    // The arrows are decoration, hidden so they aren't read as part of the name
+    const setNavText = (button, text, arrowFirst) => {
+        button.innerHTML = arrowFirst
+            ? `<span aria-hidden="true">← </span>${text}`
+            : `${text}<span aria-hidden="true"> →</span>`;
+    };
+    if (mode === 'multiYear') {
+        setNavText(prev, `Previous ${HistoricalDates.YEAR_WINDOW} Years`, true);
+        setNavText(next, `Next ${HistoricalDates.YEAR_WINDOW} Years`, false);
+        setHistoricalNavEnabled('hist-prev-btn', HistoricalDates.canShiftYearWindow(endYear, -1));
+        setHistoricalNavEnabled('hist-next-btn', HistoricalDates.canShiftYearWindow(endYear, 1));
+    } else {
+        const days = mode === 'dailyBrowse' ? HistoricalDates.BROWSE_DAYS : 1;
+        setNavText(prev, days === 1 ? 'Previous Day' : `Previous ${days} Days`, true);
+        setNavText(next, days === 1 ? 'Next Day' : `Next ${days} Days`, false);
+        setHistoricalNavEnabled('hist-prev-btn', HistoricalDates.canStepDays(date, -days));
+        setHistoricalNavEnabled('hist-next-btn', HistoricalDates.canStepDays(date, days));
+    }
+
+    if (yearNav) yearNav.hidden = mode !== 'dailyBrowse';
+    if (mode === 'dailyBrowse') {
+        setHistoricalNavEnabled('hist-prev-year-btn', HistoricalDates.canShiftYear(date, -1));
+        setHistoricalNavEnabled('hist-next-year-btn', HistoricalDates.canShiftYear(date, 1));
+    }
+
+    if (display) display.textContent = describeHistoricalSelection();
+}
 
 async function loadHistoricalData() {
-    if (!currentHistoricalCity) return;
-    const gen = ++historicalLoadGen;
+    const { city, mode, date, endYear } = historicalState;
+    if (!city) return;
+
+    const requestId = ++historicalState.requestId;
+    updateHistoricalControls();
+
     const dialog = document.getElementById('historical-weather-dialog');
     const container = document.getElementById('historical-data-container');
+    // Not a list box while loading or after an error; List view makes it one again
+    resetHistoricalContainer(container);
+    container.parentElement?.querySelectorAll('.historical-missing-note').forEach(n => n.remove());
     container.innerHTML = '<p>Loading historical data...</p>';
     container.setAttribute('aria-busy', 'true');
 
-    try {
-        // Fetch the same month/day for 20 years, starting from offset
-        const data = await fetchHistoricalWeatherMultiYear(
-            currentHistoricalCity.lat,
-            currentHistoricalCity.lon,
-            currentHistoricalDate,
-            20, // 20 years
-            historicalYearOffset // Year offset for the window
-        );
-        if (gen !== historicalLoadGen || dialog.hidden) return;
-        container.removeAttribute('aria-busy');
-        renderHistoricalData(data);
+    // Still the load on screen: not replaced by a newer one, dialog still open
+    const isCurrent = () => requestId === historicalState.requestId && !dialog.hidden;
 
+    try {
+        let data;
+        if (mode === 'multiYear') {
+            data = await fetchHistoricalWeatherMultiYear(city.lat, city.lon, date, endYear, isCurrent);
+        } else {
+            const range = mode === 'dailyBrowse'
+                ? HistoricalDates.browseRange(date)
+                : { start: date, end: date };
+            data = await fetchHistoricalRange(city.lat, city.lon, range.start, range.end);
+        }
+        // Superseded by a newer load, or the dialog was closed while loading
+        if (!isCurrent()) return;
+        container.removeAttribute('aria-busy');
+
+        renderHistoricalData(data);
+        // Years that couldn't be loaded are said, not silently left out
+        const missing = data && data.failedYears && data.failedYears.length
+            ? ` Couldn't load ${listYears(data.failedYears)}.`
+            : '';
+        if (missing && data.length) {
+            // After the results, not in them: in List view they're a list box
+            const note = document.createElement('p');
+            note.className = 'historical-missing-note';
+            note.textContent = missing.trim();
+            container.after(note);
+        }
+        // Say what's shown, once: paging otherwise replaces the data silently
+        if (data && data.length) {
+            const unit = mode === 'multiYear' ? 'years' : 'days';
+            const count = mode === 'singleDay' ? '' : ` ${data.length} ${unit} loaded.`;
+            announceToScreenReader(`${describeHistoricalSelection()}.${count}${missing}`);
+        }
     } catch (error) {
-        if (gen !== historicalLoadGen) return;
+        if (!isCurrent()) return;
         container.removeAttribute('aria-busy');
         container.innerHTML = `<p class="error-message" role="alert">Couldn't load the historical weather. Check your connection, then try again.</p>`;
     }
 }
 
-async function fetchHistoricalWeatherSingleDay(lat, lon, date) {
-    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${date}&end_date=${date}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode&timezone=auto`;
-    
+async function fetchHistoricalRange(lat, lon, startDate, endDate) {
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startDate}&end_date=${endDate}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode&timezone=auto`;
+
     const response = await fetch(url);
-    if (!response.ok) throw new Error('Failed to fetch historical data');
-    
-    return await response.json();
+    if (!response.ok) {
+        const error = new Error('Failed to fetch historical data');
+        error.status = response.status;
+        throw error;
+    }
+
+    const json = await response.json();
+    const daily = json.daily;
+    if (!daily || !daily.time) return [];
+
+    return daily.time.map((iso, i) => ({
+        label: HistoricalDates.formatShort(iso),
+        date: iso,
+        temperature_2m_max: daily.temperature_2m_max[i],
+        temperature_2m_min: daily.temperature_2m_min[i],
+        precipitation_sum: daily.precipitation_sum[i],
+        weathercode: daily.weathercode[i]
+    }));
 }
 
-async function fetchHistoricalWeatherMultiYear(lat, lon, date, yearCount = 20, yearOffset = 0) {
-    // Fetch the same month/day for N years, starting from offset
-    const results = [];
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    
-    for (let i = 0; i < yearCount; i++) {
-        const year = date.getFullYear() - i - yearOffset;
-        const dateStr = `${year}-${month}-${day}`;
-        
-        try {
-            const data = await fetchHistoricalWeatherSingleDay(lat, lon, dateStr);
-            if (data.daily) {
-                results.push({
-                    year: year,
-                    date: dateStr,
-                    temperature_2m_max: data.daily.temperature_2m_max[0],
-                    temperature_2m_min: data.daily.temperature_2m_min[0],
-                    precipitation_sum: data.daily.precipitation_sum[0],
-                    weathercode: data.daily.weathercode[0]
-                });
-            }
-        } catch (e) {
-            console.error(`Failed to fetch data for ${dateStr}:`, e);
+// Same Day Across Years needs one archive request per year. All twenty at
+// once got some turned away by Open-Meteo, and those years silently went
+// missing, so a few run at a time and a refused one is tried again.
+const HISTORICAL_PARALLEL_REQUESTS = 4;
+const HISTORICAL_RETRY_DELAYS_MS = [400, 1200];
+
+// fn(item) for each item, at most `limit` at a time; results stay in order.
+// Stops taking new items once isCurrent() is false; items not run are left
+// undefined. fn must not throw: catch inside it and return a value instead.
+async function mapLimited(items, limit, fn, isCurrent = () => true) {
+    const results = new Array(items.length);
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length && isCurrent()) {
+            const i = next++;
+            results[i] = await fn(items[i], i);
         }
-    }
-    
+    };
+    const workers = Math.max(1, Math.min(limit, items.length));
+    await Promise.all(Array.from({ length: workers }, worker));
     return results;
 }
 
-function renderHistoricalData(data) {
-    const container = document.getElementById('historical-data-container');
-    // A list box only in List view; otherwise a plain container again
+// The server turned it away or failed: worth asking again. Offline (no
+// status) or a bad request isn't, so those fail at once.
+const isRetryable = error => error && (error.status === 429 || error.status >= 500);
+
+// fn(), tried again after each delay while it fails retryably and the load is
+// still wanted; the last error is thrown. Each wait is spread by up to a
+// quarter, so requests refused together don't all come back together.
+async function withRetries(fn, isCurrent = () => true, delays = HISTORICAL_RETRY_DELAYS_MS) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (error) {
+            if (attempt >= delays.length || !isRetryable(error) || !isCurrent()) throw error;
+            const wait = delays[attempt] * (1 + Math.random() * 0.25);
+            await new Promise(resolve => setTimeout(resolve, wait));
+            if (!isCurrent()) throw error;
+        }
+    }
+}
+
+// "2003", "2003 and 2011", "1999, 2003 and 2011"
+function listYears(years) {
+    return years.length < 2 ? String(years[0])
+        : `${years.slice(0, -1).join(', ')} and ${years[years.length - 1]}`;
+}
+
+// The same calendar day in each year of the window, newest first. The array
+// carries failedYears: years that couldn't be loaded even after retrying.
+async function fetchHistoricalWeatherMultiYear(lat, lon, date, endYear, isCurrent = () => true) {
+    const monthDay = date.slice(5);
+    const today = HistoricalDates.todayISO();
+    const dates = HistoricalDates.yearWindow(endYear)
+        .map(year => HistoricalDates.addYears(`${year}-${monthDay}`, 0))
+        .filter(iso => iso <= today);
+
+    const results = await mapLimited(dates, HISTORICAL_PARALLEL_REQUESTS, async (iso) => {
+        try {
+            const [day] = await withRetries(() => fetchHistoricalRange(lat, lon, iso, iso), isCurrent);
+            if (!day) return null;
+            // Feb 29 falls back to Feb 28 in non-leap years; name the day when it differs
+            const year = String(HistoricalDates.yearOf(iso));
+            const label = iso.slice(5) === monthDay
+                ? year
+                : `${year} (${HistoricalDates.formatLong(iso, { withYear: false })})`;
+            return { ...day, label };
+        } catch (e) {
+            console.error(`Failed to fetch data for ${iso}:`, e);
+            return { failed: true, year: HistoricalDates.yearOf(iso) };
+        }
+    }, isCurrent);
+
+    // If no year returned data and any failed, it's a connection problem,
+    // not missing data: let the caller show the error
+    const days = results.filter(r => r && !r.failed);
+    const failedYears = results.filter(r => r && r.failed).map(r => r.year);
+    if (!days.length && failedYears.length) {
+        throw new Error('Failed to fetch historical data');
+    }
+    days.failedYears = failedYears;
+    return days;
+}
+
+// A list box only in List view; otherwise a plain container again
+function resetHistoricalContainer(container) {
     ['role', 'tabindex', 'aria-label', 'aria-activedescendant'].forEach(a => container.removeAttribute(a));
     if (container._histNavHandler) {
         container.removeEventListener('keydown', container._histNavHandler);
         container._histNavHandler = null;
     }
+}
+
+function renderHistoricalData(data) {
+    const container = document.getElementById('historical-data-container');
+    resetHistoricalContainer(container);
 
     if (!data || data.length === 0) {
-        container.innerHTML = '<p>No historical data available for this date.</p>';
-        announceToScreenReader('No historical data for these years');
+        const message = `No historical data for ${describeHistoricalSelection()}.`;
+        container.innerHTML = `<p>${escapeHtml(message)}</p>`;
+        announceToScreenReader(message);
         return;
     }
     container.innerHTML = '';
-
-    // Say which years are shown, on screen and once out loud: paging used
-    // to replace the data silently
-    const years = data.map(d => d.year);
-    const range = `${Math.min(...years)} to ${Math.max(...years)}`;
-    const dateDisplay = document.getElementById('historical-current-date');
-    if (dateDisplay) {
-        const dateStr = currentHistoricalDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-        dateDisplay.textContent = `${dateStr}, ${range}`;
-    }
 
     // Render based on main page's current view mode
     if (currentView === 'table') {
@@ -5324,17 +5795,17 @@ function renderHistoricalData(data) {
     } else {
         renderHistoricalFlatView(container, data);
     }
-    announceToScreenReader(`Historical weather loaded, ${range}`);
 }
 
 function renderHistoricalTableView(container, data) {
     const table = document.createElement('table');
     table.className = 'weather-table historical-table';
-    
+
     // Table header
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
-    ['Year', 'High', 'Low', 'Precipitation', 'Conditions'].forEach(text => {
+    const firstColumn = historicalState.mode === 'multiYear' ? 'Year' : 'Date';
+    [firstColumn, 'High', 'Low', 'Precipitation', 'Conditions'].forEach(text => {
         const th = document.createElement('th');
         th.textContent = text;
         th.scope = 'col';
@@ -5342,61 +5813,61 @@ function renderHistoricalTableView(container, data) {
     });
     thead.appendChild(headerRow);
     table.appendChild(thead);
-    
+
     // Table body
     const tbody = document.createElement('tbody');
-    data.forEach(yearData => {
+    data.forEach(dayData => {
         const row = document.createElement('tr');
-        
-        // Year
-        const yearCell = document.createElement('th');
-        yearCell.scope = 'row';
-        yearCell.textContent = yearData.year;
-        row.appendChild(yearCell);
-        
+
+        // Year or date
+        const labelCell = document.createElement('th');
+        labelCell.scope = 'row';
+        labelCell.textContent = dayData.label;
+        row.appendChild(labelCell);
+
         // High
         const highCell = document.createElement('td');
-        highCell.textContent = `${convertTemperature(yearData.temperature_2m_max)}°${currentConfig.units.temperature}`;
+        highCell.textContent = `${convertTemperature(dayData.temperature_2m_max)}°${currentConfig.units.temperature}`;
         row.appendChild(highCell);
-        
+
         // Low
         const lowCell = document.createElement('td');
-        lowCell.textContent = `${convertTemperature(yearData.temperature_2m_min)}°${currentConfig.units.temperature}`;
+        lowCell.textContent = `${convertTemperature(dayData.temperature_2m_min)}°${currentConfig.units.temperature}`;
         row.appendChild(lowCell);
-        
+
         // Precipitation
         const precipCell = document.createElement('td');
-        precipCell.textContent = `${convertPrecipitation(yearData.precipitation_sum)} ${currentConfig.units.precipitation}`;
+        precipCell.textContent = `${convertPrecipitation(dayData.precipitation_sum)} ${currentConfig.units.precipitation}`;
         row.appendChild(precipCell);
-        
+
         // Conditions
         const condCell = document.createElement('td');
-        condCell.textContent = WEATHER_CODES[yearData.weathercode] || 'Unknown';
+        condCell.textContent = WEATHER_CODES[dayData.weathercode] || 'Unknown';
         row.appendChild(condCell);
-        
+
         tbody.appendChild(row);
     });
     table.appendChild(tbody);
-    
+
     container.appendChild(table);
 }
 
 function renderHistoricalFlatView(container, data) {
     const grid = document.createElement('div');
     grid.className = 'city-grid';
-    
-    data.forEach(yearData => {
+
+    data.forEach(dayData => {
         const card = document.createElement('div');
         card.className = 'city-card historical-card';
-        
-        const high = convertTemperature(yearData.temperature_2m_max);
-        const low = convertTemperature(yearData.temperature_2m_min);
-        const precip = convertPrecipitation(yearData.precipitation_sum);
-        const condition = WEATHER_CODES[yearData.weathercode] || 'Unknown';
-        
+
+        const high = convertTemperature(dayData.temperature_2m_max);
+        const low = convertTemperature(dayData.temperature_2m_min);
+        const precip = convertPrecipitation(dayData.precipitation_sum);
+        const condition = WEATHER_CODES[dayData.weathercode] || 'Unknown';
+
         card.innerHTML = `
             <div class="city-card-header">
-                <h3>${yearData.year}</h3>
+                <h3>${escapeHtml(dayData.label)}</h3>
             </div>
             <div class="city-card-body">
                 <div class="weather-main">
@@ -5414,12 +5885,12 @@ function renderHistoricalFlatView(container, data) {
                 </div>
             </div>
         `;
-        
+
         // No aria-label: on a div with no role it's ignored; the card's own
-        // text (year heading, high, low, conditions) is what's read
+        // text (date or year heading, high, low, conditions) is what's read
         grid.appendChild(card);
     });
-    
+
     container.appendChild(grid);
 }
 
@@ -5428,36 +5899,37 @@ function renderHistoricalListView(container, data) {
     container.setAttribute('role', 'listbox');
     container.setAttribute('tabindex', '0');
     // A name only; how to use a list box is the screen reader's job
-    container.setAttribute('aria-label', 'Historical weather by year');
+    container.setAttribute('aria-label',
+        historicalState.mode === 'multiYear' ? 'Historical weather by year' : 'Historical weather by day');
 
     const isCondensed = currentConfig.listViewStyle === 'condensed';
     const unitT = `°${currentConfig.units.temperature}`;
 
-    data.forEach((yearData, index) => {
+    data.forEach((dayData, index) => {
         const item = document.createElement('div');
         item.className = 'list-view-item historical-list-item';
         item.setAttribute('role', 'option');
         item.id = `hist-list-item-${index}`;
         item.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
 
-        const high = convertTemperature(yearData.temperature_2m_max);
-        const low = convertTemperature(yearData.temperature_2m_min);
-        const precip = convertPrecipitation(yearData.precipitation_sum);
-        const condition = WEATHER_CODES[yearData.weathercode] || 'Unknown';
+        const high = convertTemperature(dayData.temperature_2m_max);
+        const low = convertTemperature(dayData.temperature_2m_min);
+        const precip = convertPrecipitation(dayData.precipitation_sum);
+        const condition = WEATHER_CODES[dayData.weathercode] || 'Unknown';
         const parts = [
             isCondensed ? `${high}${unitT}` : `High: ${high}${unitT}`,
             isCondensed ? `${low}${unitT}` : `Low: ${low}${unitT}`,
             isCondensed ? condition : `Conditions: ${condition}`,
             isCondensed ? `${precip} ${currentConfig.units.precipitation}` : `Precipitation: ${precip} ${currentConfig.units.precipitation}`
         ];
-        item.textContent = `${yearData.year} - ${parts.join(', ')}`;
+        item.textContent = `${dayData.label} - ${parts.join(', ')}`;
         container.appendChild(item);
     });
 
     container.setAttribute('aria-activedescendant', 'hist-list-item-0');
 
     // One handler, however often you page: a new one used to be added on
-    // every page, so each arrow moved two or more years and spoke twice.
+    // every page, so each arrow moved two or more rows and spoke twice.
     // Focus mode reads the active item, so nothing is announced on top.
     const navHandler = (e) => {
         const items = [...container.querySelectorAll('.list-view-item')];
@@ -5474,39 +5946,10 @@ function renderHistoricalListView(container, data) {
         e.preventDefault();
         items.forEach((item, i) => item.setAttribute('aria-selected', i === next ? 'true' : 'false'));
         container.setAttribute('aria-activedescendant', items[next].id);
-        items[next].scrollIntoView({ block: 'nearest' });
+        if (items[next].scrollIntoView) items[next].scrollIntoView({ block: 'nearest' });
     };
     container._histNavHandler = navHandler;
     container.addEventListener('keydown', navHandler);
-}
-
-function adjustHistoricalYear(yearShift) {
-    historicalYearOffset += yearShift;
-    
-    // Prevent going into the future
-    if (historicalYearOffset < 0) {
-        historicalYearOffset = 0;
-    }
-    
-    // Update button states
-    const nextBtn = document.getElementById('hist-next-btn');
-    const prevBtn = document.getElementById('hist-prev-btn');
-    
-    // The archive starts in 1940, so Previous stops once the next page
-    // would begin before it; Next stops at the most recent years
-    const oldestShown = currentHistoricalDate.getFullYear() - historicalYearOffset - 19;
-    const hadFocus = document.activeElement;
-    if (nextBtn) nextBtn.disabled = historicalYearOffset === 0;
-    if (prevBtn) prevBtn.disabled = oldestShown - 20 < 1940;
-    // A button that turns off while you're on it would drop focus
-    if (hadFocus && hadFocus.disabled) {
-        const other = hadFocus === nextBtn ? prevBtn : nextBtn;
-        if (other && !other.disabled) other.focus();
-    }
-    
-    if (currentHistoricalCity) {
-        loadHistoricalData();
-    }
 }
 
 document.getElementById('close-historical-weather-btn')?.addEventListener('click', () => {

@@ -67,6 +67,22 @@ Weather in Time is aimed at answering the question about tomorrow's weather with
 
 ---
 
+## Detailed Forecast
+
+For places in the United States and Canada, read the weather service's own forecast in sentences: one paragraph for each day and each night, about a week ahead. It's from the National Weather Service in the U.S. and Environment Canada in Canada.
+
+- Open a city and go to the **Detailed Forecast** section, after Today's Forecast
+- It starts with the source, whether temperatures are Fahrenheit or Celsius, and when the text was updated
+- **VoiceOver users:** Each day or night is one stop, and Detailed Forecast is a heading
+- Activate **Show Whole Week** for the rest of the week
+- **In Canada:** The text is for the nearest place that has one, which is named first. It's always in Celsius. If you use Fahrenheit, WeatherFast adds the temperatures in Fahrenheit after each day or night
+- **In the U.S.:** It follows your temperature unit setting
+- Its numbers can differ a little from the rest of the page, which comes from Open-Meteo
+- In the app's other forecasts too, a day's low is for the night that follows it, as in the detailed forecast
+- Move it or turn it off in Settings, under Current Weather Detail View
+
+---
+
 ## Marine Forecast
 
 View tidal and marine conditions for coastal cities over the next 24 hours. This feature is useful for planning beach trips, boating, surfing, or understanding coastal weather patterns.
@@ -197,7 +213,7 @@ Visual icons used throughout the app with VoiceOver equivalents:
 
 - **Sun** - Clear sky (VoiceOver: condition name)
 - **Cloud with sun** - Partly cloudy
-- **Cloud** - Overcast
+- **Cloud** - Mostly cloudy, cloudy or overcast
 - **Cloud with rain** - Rain
 - **Cloud with snow** - Snow
 - **Cloud with lightning** - Thunderstorm

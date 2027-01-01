@@ -97,8 +97,8 @@ struct AirQualitySection: View {
                 Text(alert.headline)
                     .font(.caption)
                     .foregroundColor(.secondary)
-                    .lineLimit(3)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

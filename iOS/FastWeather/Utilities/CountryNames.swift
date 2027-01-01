@@ -26,6 +26,10 @@ struct CountryNames {
         "JM": "Jamaica",
         "TT": "Trinidad and Tobago",
         "PR": "Puerto Rico",
+        "VI": "United States Virgin Islands",
+        "GU": "Guam",
+        "MP": "Northern Mariana Islands",
+        "AS": "American Samoa",
         
         // South America
         "AR": "Argentina",

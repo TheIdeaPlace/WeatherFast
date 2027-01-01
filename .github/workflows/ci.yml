@@ -7,18 +7,72 @@ on:
     branches: [main]
 
 jobs:
+  # Mac runners can take half an hour to turn up, so a pull request that can't
+  # affect the iOS app doesn't wait for one. GitHub counts a skipped job as
+  # passing a required check, so this errs toward running: iOS Tests is skipped
+  # only when this job succeeds and says "false", which needs every changed file
+  # to be in a folder the iOS app doesn't use. Pushes to main always run it.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      ios: ${{ steps.check.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: See whether the iOS app could be affected
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          ios=true
+          if [ "$EVENT" = pull_request ]; then
+            # HEAD is the PR merged into main, so its first parent is main.
+            # --no-renames lists both ends of a move, such as iOS/ to docs/.
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/files"
+            cat "$RUNNER_TEMP/files"
+            # No grep: its error status is easy to mistake for "no match".
+            seen=0 other=0
+            while IFS= read -r file; do
+              seen=$((seen + 1))
+              case "$file" in
+                webapp/*|windows/*|installer/*|docs/*) ;;
+                *) other=$((other + 1)) ;;
+              esac
+            done < "$RUNNER_TEMP/files"
+            if [ "$seen" -gt 0 ] && [ "$other" -eq 0 ]; then
+              ios=false
+            fi
+          fi
+          echo "Run iOS Tests: $ios"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+
   ios-tests:
     name: iOS Tests
-    runs-on: macos-15
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios != 'false') }}
+    # Same image as ios-release.yml, so the tests build with the Xcode and
+    # iOS SDK that App Store builds use.
+    runs-on: xcode-27
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Create Secrets.swift
         run: |
           cat > iOS/FastWeather/Services/Secrets.swift << 'EOF'
           enum Secrets {
-              static let openMeteoAPIKey: String? = nil
               static let airNowAPIKey: String? = nil
           }
           EOF
@@ -99,8 +153,8 @@ jobs:
         working-directory: windows
         run: pip install -r requirements.txt pytest
 
-      # These tests build no windows (they test the wx-free modules), so they
-      # run headless on the runner.
+      # Most of these build no windows. The *_ui.py ones do, and skip themselves
+      # without a display; -rs lists any that did.
       - name: Run tests
         working-directory: windows
-        run: python -m pytest -q tests
+        run: python -m pytest -q -rs tests

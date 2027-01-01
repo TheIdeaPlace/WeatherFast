@@ -1,8 +1,12 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
+import requests
+
 from fastweather.models import alert as A
-from fastweather.services import alert_service, nws
+from fastweather.places import is_named_us, load_categories
+from fastweather.services import alert_browser_service, alert_service, nws
+from fastweather.services.errors import PlainError
 from fastweather.ui import alert_format as F
 
 
@@ -113,6 +117,9 @@ class NWSParseTests(unittest.TestCase):
 class AlertServiceTests(unittest.TestCase):
     def setUp(self):
         self._orig = alert_service.http.get_json
+        alert_service._out_of_bounds.clear()
+        alert_service._land.clear()
+        alert_service._cache.clear()
 
     def tearDown(self):
         alert_service.http.get_json = self._orig
@@ -136,6 +143,152 @@ class AlertServiceTests(unittest.TestCase):
         alert_service.http.get_json = boom
         with self.assertRaises(RuntimeError):
             alert_service.fetch_alerts(9.0, 9.0, use_cache=False)
+
+
+    def _http_error(self, status, body):
+        resp = requests.Response()
+        resp.status_code = status
+        resp._content = body
+
+        def fail(*a, **k):
+            raise requests.HTTPError("refused", response=resp)
+        alert_service.http.get_json = fail
+
+    def test_out_of_bounds_is_no_coverage(self):
+        self._http_error(400, b'{"detail": "Parameter \\"point\\" is invalid: out of bounds"}')
+        with self.assertRaises(alert_service.NoAlertCoverage):
+            alert_service.fetch_alerts(51.5, -0.12, use_cache=False)
+
+    def test_other_http_errors_are_failed_checks(self):
+        for status, body in ((400, b'{"detail": "bad request"}'), (400, b"<html>"),
+                             (400, b"[]"), (503, b"")):
+            with self.subTest(status=status, body=body):
+                self._http_error(status, body)
+                with self.assertRaises(requests.HTTPError):
+                    alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
+
+    def test_reply_without_an_alert_list_is_a_failed_check(self):
+        for reply in ({}, [], None, {"features": None}):
+            with self.subTest(reply=reply):
+                alert_service.http.get_json = lambda *a, **k: reply
+                with self.assertRaises(PlainError):
+                    alert_service.fetch_alerts(43.0, -89.0, use_cache=False)
+
+    def test_a_place_pinned_over_water_is_asked_about_on_land(self):
+        bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
+        self._answers([{}])
+        self.assertEqual(alert_service.check_alerts(bridge["lat"], bridge["lon"], True), [])
+        pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")
+        self.assertEqual(self.points, [pin, land, land])  # alerts at both, then the land zone
+
+    def test_a_point_beside_a_land_point_is_asked_about_itself(self):
+        pipeline = next(p for c in load_categories() for p in c["places"] if p["name"] == "Banzai Pipeline")
+        self._answers([{}])
+        near = (round(pipeline["alertLat"] - 0.0002, 4), round(pipeline["alertLon"] - 0.0003, 4))
+        alert_service.check_alerts(*near, True)
+        self.assertIn(f"{near[0]},{near[1]}", self.points)
+        self.assertIn(f"{pipeline['alertLat']},{pipeline['alertLon']}", self.points)
+
+    def test_alerts_over_the_water_and_on_land_are_both_shown_once(self):
+        bridge = next(p for c in load_categories() for p in c["places"] if p["name"] == "Brooklyn Bridge")
+        pin, land = (f"{bridge['lat']},{bridge['lon']}", f"{bridge['alertLat']},{bridge['alertLon']}")
+
+        def alert(name, severity):
+            return {"properties": {"id": name, "event": name, "severity": severity, "areaDesc": "A",
+                                   "ends": _future()}}
+        both = alert("Coastal Flood Warning", "Severe")
+        at = {pin: [alert("Small Craft Advisory", "Minor"), both], land: [both, alert("Tornado Warning", "Extreme")]}
+
+        def get(url, params=None, **k):
+            if at.get(params["point"]) is None:
+                raise OSError("down")
+            return {"features": at[params["point"]]}
+        alert_service.http.get_json = get
+        alerts = alert_service.check_alerts(bridge["lat"], bridge["lon"], True)
+        self.assertEqual([a.event for a in alerts],
+                         ["Tornado Warning", "Coastal Flood Warning", "Small Craft Advisory"])
+        for down in (pin, land):
+            with self.subTest(down=down):
+                alert_service._cache.clear()
+                saved, at[down] = at[down], None
+                with self.assertRaises(OSError):
+                    alert_service.check_alerts(bridge["lat"], bridge["lon"], True)
+                at[down] = saved
+
+    def _answers(self, zones, alerts=()):
+        self.asked, self.points = [], []
+
+        def get(url, params=None, **k):
+            self.asked.append(url)
+            self.points.append((params or {}).get("point"))
+            if url == alert_service.NWS_ZONES_URL:
+                if isinstance(zones, Exception):
+                    raise zones
+                return {"features": zones}
+            return {"features": list(alerts)}
+        alert_service.http.get_json = get
+
+    def test_none_needs_a_land_zone(self):
+        self._answers([{}])
+        self.assertEqual(alert_service.check_alerts(43.0, -89.0, True), [])
+        self.assertEqual(alert_service.check_alerts(43.0, -89.0, False), [])
+        self.assertEqual(self.asked.count(alert_service.NWS_ZONES_URL), 1)  # remembered
+
+    def test_sea_only_abroad_is_no_coverage_and_in_the_us_a_failed_check(self):
+        self._answers([])
+        with self.assertRaises(alert_service.NoAlertCoverage):
+            alert_service.check_alerts(26.5, -77.0, False)
+        with self.assertRaises(RuntimeError):
+            alert_service.check_alerts(43.0, -89.0, True)
+
+    def test_sea_only_place_still_gets_alerts_issued_later(self):
+        self._answers([])
+        with self.assertRaises(alert_service.NoAlertCoverage):
+            alert_service.check_alerts(26.5, -77.0, False)
+        alert_service._cache.clear()
+        self._answers([], [{"properties": {"event": "Gale Warning", "severity": "Severe",
+                                           "areaDesc": "A", "ends": _future()}}])
+        alerts = alert_service.check_alerts(26.5, -77.0, False)
+        self.assertEqual([a.event for a in alerts], ["Gale Warning"])
+
+    def test_failed_land_check_is_a_failed_check(self):
+        self._answers(OSError("down"))
+        with self.assertRaises(OSError):
+            alert_service.check_alerts(26.5, -77.0, False)
+
+    def test_badges_ask_only_for_alerts(self):
+        self._answers([])
+        self.assertEqual(alert_service.fetch_alerts(43.0, -89.0), [])
+        self.assertEqual(self.asked, [alert_service.NWS_ALERTS_URL])
+
+    def test_browser_reply_without_an_alert_list_is_a_failed_check(self):
+        for region, service in (("us", "National Weather Service"), ("ca", "Environment Canada")):
+            for reply in ({}, {"features": None}, []):
+                with self.subTest(region=region, reply=reply):
+                    alert_service.http.get_json = lambda *a, **k: reply
+                    with self.assertRaisesRegex(PlainError, service):
+                        alert_browser_service.fetch_region_alerts(region, use_cache=False)
+
+    def test_named_us_includes_saved_us_places(self):
+        self.assertTrue(is_named_us("Madison, Wisconsin, United States"))
+        self.assertTrue(is_named_us("Golden Gate Bridge, San Francisco"))
+        self.assertFalse(is_named_us("Millau Viaduct, Millau"))
+        self.assertFalse(is_named_us("Marsh Harbour, Bahamas"))
+
+    def test_no_coverage_never_reads_as_no_alerts(self):
+        self.assertEqual(
+            F.no_coverage_text("London"),
+            "WeatherFast has no alert service for London. "
+            "This does not mean there are no alerts.")
+
+    def test_no_coverage_in_canada_points_to_the_browser(self):
+        pointer = "Browse Weather Alerts covers Canada."
+        self.assertTrue(F.no_coverage_text("Toronto, Ontario, Canada").endswith(pointer))
+        for name in ("Lions Gate Bridge, Vancouver", "Hudson Bay - Canada"):
+            self.assertTrue(F.no_coverage_text(name).endswith(pointer), name)
+        for name in ("London, England, United Kingdom", "Canada, Kentucky, United States",
+                     "Golden Gate Bridge, San Francisco", "Little Canada, Minnesota, United States"):
+            self.assertNotIn(pointer, F.no_coverage_text(name))
 
 
 class CityRowBadgeTests(unittest.TestCase):
@@ -198,9 +351,10 @@ class SectionLinesTests(unittest.TestCase):
         self.assertEqual(F.section_lines("off"), ([], {}))
 
     def test_error_is_never_no_alerts(self):
-        lines, actions = F.section_lines("error", [], "down")
+        lines, actions = F.section_lines("error", [], "down", "Madison")
         text = " ".join(lines)
-        self.assertIn("Could not check", text)
+        self.assertIn("Couldn't check alerts for Madison. This does not mean there are no alerts.", lines)
+        self.assertIn("Reason: down", lines)
         self.assertNotIn("No active alerts", text)
         self.assertIn(F.RETRY, actions.values())
 

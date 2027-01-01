@@ -12,6 +12,139 @@ import CoreLocation
 import WeatherKit
 #endif
 
+// MARK: - Open-Meteo client
+
+/// Every Open-Meteo request in the app goes through `OpenMeteo.data(for:)`.
+///
+/// The free API refuses a request with HTTP 429 "Too many concurrent requests" once more
+/// than about five are in flight from one address to the same Open-Meteo server. The limit
+/// is per server: five forecast plus five archive or air-quality requests at once are all
+/// answered (measured with tools/apibudget, #195). So at most `maxInFlight` requests go to
+/// each server at a time, across the whole app. A concurrency refusal, a 5xx or a brief
+/// network failure is retried after a short backoff; a refusal for being over the minute,
+/// hour or day limit is not, since a retry seconds later can't succeed. A gate slot is held
+/// only while a request is on the wire, never while waiting to retry.
+enum OpenMeteo {
+    static let forecastURL = "https://api.open-meteo.com/v1/forecast"
+    static let marineURL = "https://marine-api.open-meteo.com/v1/marine"
+    static let airQualityURL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+    static let archiveURL = "https://archive-api.open-meteo.com/v1/archive"
+    static let userAgent = "FastWeather/1.5 (weatherfast.online)"
+    static let maxInFlight = 4
+
+    private static let gates: [String: AsyncGate] = Dictionary(uniqueKeysWithValues:
+        [forecastURL, marineURL, airQualityURL, archiveURL].map { (URL(string: $0)!.host!, AsyncGate(limit: maxInFlight)) })
+
+    /// The gate for a URL's server; any other host shares the forecast server's gate.
+    static func gate(for url: URL) -> AsyncGate {
+        gates[url.host ?? ""] ?? gates[URL(string: forecastURL)!.host!]!
+    }
+
+    /// Fetches `url` and returns the body of a 200 response.
+    /// Retries rate-limit (429) and server (5xx) responses and transient network errors up to
+    /// `maxRetries` times. Any other status throws: an NSError (domain "OpenMeteo") carrying
+    /// Open-Meteo's `reason` when the body has one, else `URLError(.badServerResponse)`.
+    static func data(for url: URL, timeout: TimeInterval = 15, maxRetries: Int = 2,
+                     session: URLSession = .shared, gate: AsyncGate? = nil) async throws -> Data {
+        let gate = gate ?? self.gate(for: url)
+        var attempt = 0
+        while true {
+            var request = URLRequest(url: url, timeoutInterval: timeout)
+            request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+            await gate.acquire()
+            let outcome: Result<(Data, URLResponse), Error>
+            do {
+                outcome = .success(try await session.data(for: request))
+            } catch {
+                outcome = .failure(error)
+            }
+            await gate.release()
+
+            switch outcome {
+            case .success(let (data, response)):
+                guard let http = response as? HTTPURLResponse, http.statusCode != 200 else { return data }
+                let body = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data)
+                if isRetryable(status: http.statusCode, reason: body?.reason), attempt < maxRetries {
+                    attempt += 1
+                    try await Task.sleep(nanoseconds: backoffNanoseconds(forAttempt: attempt))
+                    continue
+                }
+                if let body, body.error {
+                    throw NSError(domain: "OpenMeteo", code: http.statusCode,
+                                  userInfo: [NSLocalizedDescriptionKey: body.reason ?? "Unknown API error"])
+                }
+                throw URLError(.badServerResponse)
+            case .failure(let error):
+                if isTransientNetworkError(error), attempt < maxRetries {
+                    attempt += 1
+                    try await Task.sleep(nanoseconds: backoffNanoseconds(forAttempt: attempt))
+                    continue
+                }
+                throw error
+            }
+        }
+    }
+
+    /// Worth retrying: a server fault (5xx), or a 429 for too many requests in flight at once.
+    /// A 429 for being over the minute, hour or day limit ("Hourly API request limit
+    /// exceeded" and the like) is not: it won't clear in a second or two. A 429 with no
+    /// reason is retried, since the concurrency refusal is the common one.
+    static func isRetryable(status: Int, reason: String?) -> Bool {
+        if (500...599).contains(status) { return true }
+        guard status == 429 else { return false }
+        guard let reason = reason?.lowercased(), !reason.isEmpty else { return true }
+        return !reason.contains("limit exceeded")
+    }
+
+    /// Transient client-side network failures that a brief retry can clear. Excludes
+    /// `.notConnectedToInternet` (no point retrying offline) and cancellation.
+    static func isTransientNetworkError(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        switch urlError.code {
+        case .timedOut, .networkConnectionLost, .cannotConnectToHost,
+             .cannotFindHost, .dnsLookupFailed:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// About 0.5 s before the first retry and 1.5 s before the second, each stretched by up
+    /// to a quarter at random so requests refused together don't all come back together.
+    static func backoffNanoseconds(forAttempt attempt: Int) -> UInt64 {
+        let seconds = 0.5 * pow(3.0, Double(attempt - 1)) * Double.random(in: 1.0...1.25)
+        return UInt64(seconds * 1_000_000_000)
+    }
+}
+
+/// Lets at most `limit` callers hold a slot at once; the rest wait in arrival order.
+actor AsyncGate {
+    let limit: Int
+    private(set) var inUse = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(limit: Int) {
+        self.limit = max(1, limit)
+    }
+
+    func acquire() async {
+        if inUse < limit {
+            inUse += 1
+            return
+        }
+        // release() hands its slot straight to the next waiter, so inUse is unchanged.
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func release() {
+        if waiters.isEmpty {
+            inUse = max(0, inUse - 1)
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+}
+
 // MARK: - WeatherCacheKey
 /// Cache key for date-aware weather data
 /// Allows caching weather for the same city on different days
@@ -22,6 +155,33 @@ struct WeatherCacheKey: Hashable {
     init(cityId: UUID, dateOffset: Int = 0) {
         self.cityId = cityId
         self.dateOffset = dateOffset
+    }
+}
+
+/// Why a city's weather couldn't be loaded, as shown in its row on the city list.
+enum CityFetchFailure: Equatable {
+    /// Open-Meteo refused for being over a minute, hour or day limit for this network's address.
+    case limitReached
+    /// Any other failure: offline, a timeout, a server error or a bad response.
+    case failed
+
+    var message: String {
+        switch self {
+        case .limitReached: return "Weather service is busy on this network. Pull to refresh later."
+        case .failed: return "Unable to load weather. Pull to refresh."
+        }
+    }
+
+    /// Classifies a fetch error, or returns nil for a cancellation, which isn't a failure to show.
+    static func from(_ error: Error) -> CityFetchFailure? {
+        if error is CancellationError { return nil }
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled { return nil }
+        if nsError.domain == "OpenMeteo", nsError.code == 429,
+           nsError.localizedDescription.lowercased().contains("limit exceeded") {
+            return .limitReached
+        }
+        return .failed
     }
 }
 
@@ -39,118 +199,40 @@ class WeatherService: ObservableObject {
     /// Cache keys whose last fetch attempt failed (network error, timeout, bad response).
     /// Views use this to show an error state instead of an infinite spinner.
     @Published var failedCacheKeys: Set<WeatherCacheKey> = []
+    /// Why the last fetch for a cache key failed, light or full; cleared when a fetch succeeds.
+    /// City rows show its message in place of "Loading...", so a refusal isn't an endless spinner.
+    @Published var fetchFailures: [WeatherCacheKey: CityFetchFailure] = [:]
+    /// How many `fetchWeatherForDate` calls are under way for each cache key. At launch the
+    /// light refresh and a row's full fetch run together; while one is still going, an
+    /// earlier failure isn't shown, so the row keeps saying "Loading...".
+    @Published var inFlightFetches: [WeatherCacheKey: Int] = [:]
+
+    /// The failure to show for a cache key that has no weather: the last fetch's, or a
+    /// generic one when only the full fetch's failure marker is set. Nil while a fetch for
+    /// the key is still under way.
+    func loadFailure(for key: WeatherCacheKey) -> CityFetchFailure? {
+        guard inFlightFetches[key] == nil else { return nil }
+        return fetchFailures[key] ?? (failedCacheKeys.contains(key) ? .failed : nil)
+    }
     
     // DISABLED: Persistent cache is too slow (8.9s to load from UserDefaults)
     // Only using in-memory cache for now
     // private let persistentCache = WeatherCache.shared
     
-    private var baseURL: String {
-        Secrets.openMeteoAPIKey != nil
-            ? "https://customer-api.open-meteo.com/v1/forecast"
-            : "https://api.open-meteo.com/v1/forecast"
-    }
-    // Historical API is NOT included in the Standard paid plan — always use free tier.
-    private let historicalURL = "https://archive-api.open-meteo.com/v1/archive"
-    private var marineURL: String {
-        Secrets.openMeteoAPIKey != nil
-            ? "https://customer-marine-api.open-meteo.com/v1/marine"
-            : "https://marine-api.open-meteo.com/v1/marine"
-    }
-    private var airQualityURL: String {
-        Secrets.openMeteoAPIKey != nil
-            ? "https://customer-air-quality-api.open-meteo.com/v1/air-quality"
-            : "https://air-quality-api.open-meteo.com/v1/air-quality"
-    }
+    private let baseURL = OpenMeteo.forecastURL
+    private let historicalURL = OpenMeteo.archiveURL
+    private let marineURL = OpenMeteo.marineURL
+    private let airQualityURL = OpenMeteo.airQualityURL
     private let userDefaultsKey = "SavedCities"
     private var sharedDefaults: UserDefaults {
         UserDefaults(suiteName: AppGroup.suiteName) ?? .standard
     }
-    
-    /// Wraps a URL in a URLRequest with the required User-Agent header.
-    /// Appends the Open-Meteo API key when configured and applies a 15-second timeout
-    /// (suitable for current/forecast data; historical overrides this to 30s).
-    private func apiRequest(for url: URL, timeout: TimeInterval = 15) -> URLRequest {
-        var finalURL = url
-        if let key = Secrets.openMeteoAPIKey, !key.isEmpty {
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            var items = components?.queryItems ?? []
-            items.append(URLQueryItem(name: "apikey", value: key))
-            components?.queryItems = items
-            finalURL = components?.url ?? url
-        }
-        var request = URLRequest(url: finalURL, timeoutInterval: timeout)
-        request.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        return request
-    }
 
-    /// Executes an Open-Meteo API request and returns the raw response data.
-    /// Retries transient failures — request timeouts, dropped connections, and
-    /// HTTP 429/5xx rate-limit or server errors — up to `maxRetries` times with
-    /// exponential backoff before giving up. Without this, a single network blip or
-    /// rate-limit spike drops the caller back to stale/partial (light) cached data,
-    /// which is what produced the "only a few days" / "missing hourly" reports.
-    /// A non-transient non-200 status decodes the Open-Meteo error body
-    /// ({"error":true,"reason":"..."}) and throws a descriptive NSError rather than
-    /// letting the caller receive a generic DecodingError on the response body.
+    /// Fetches from Open-Meteo through the app-wide client (in-flight limit plus retries).
     private func apiData(for url: URL, timeout: TimeInterval = 15, maxRetries: Int = 2) async throws -> Data {
-        var attempt = 0
-        while true {
-            do {
-                let request = apiRequest(for: url, timeout: timeout)
-                let (data, response) = try await URLSession.shared.data(for: request)
-                if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode != 200 {
-                    // Retry rate-limit (429) and server (5xx) errors; surface everything else.
-                    if Self.isRetryableStatus(httpResponse.statusCode), attempt < maxRetries {
-                        attempt += 1
-                        try await Task.sleep(nanoseconds: Self.backoffNanoseconds(forAttempt: attempt))
-                        continue
-                    }
-                    if let errorBody = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data),
-                       errorBody.error {
-                        throw NSError(domain: "OpenMeteo", code: httpResponse.statusCode,
-                                      userInfo: [NSLocalizedDescriptionKey: errorBody.reason ?? "Unknown API error"])
-                    }
-                    throw URLError(.badServerResponse)
-                }
-                return data
-            } catch {
-                // Retry transient network errors (timeout, connection lost, DNS blip).
-                if Self.isTransientNetworkError(error), attempt < maxRetries {
-                    attempt += 1
-                    try? await Task.sleep(nanoseconds: Self.backoffNanoseconds(forAttempt: attempt))
-                    continue
-                }
-                throw error
-            }
-        }
+        try await OpenMeteo.data(for: url, timeout: timeout, maxRetries: maxRetries)
     }
 
-    /// HTTP statuses worth retrying: rate limiting and transient server-side faults.
-    private static func isRetryableStatus(_ status: Int) -> Bool {
-        status == 429 || (500...599).contains(status)
-    }
-
-    /// Transient client-side network failures that a brief retry can clear. Deliberately
-    /// excludes `.notConnectedToInternet` (no point retrying a device that's offline) and
-    /// `.badServerResponse` (already decided not to retry that status above).
-    private static func isTransientNetworkError(_ error: Error) -> Bool {
-        guard let urlError = error as? URLError else { return false }
-        switch urlError.code {
-        case .timedOut, .networkConnectionLost, .cannotConnectToHost,
-             .cannotFindHost, .dnsLookupFailed:
-            return true
-        default:
-            return false
-        }
-    }
-
-    /// Exponential backoff: ~0.5s before the first retry, ~1.5s before the second —
-    /// long enough to clear a blip, short enough not to strand the UI.
-    private static func backoffNanoseconds(forAttempt attempt: Int) -> UInt64 {
-        let seconds = 0.5 * pow(3.0, Double(attempt - 1))
-        return UInt64(seconds * 1_000_000_000)
-    }
-    
     // Cache durations
     // Current weather changes every ~10 min; future days change at most once per hour.
     private let currentWeatherCacheDuration: TimeInterval = 10 * 60       // 10 minutes
@@ -159,8 +241,8 @@ class WeatherService: ObservableObject {
     // Maximum number of in-memory weather and marine cache entries (oldest evicted first).
     private let maxWeatherCacheEntries = 50
     private let maxBrowseCacheEntries  = 100
-    // Paid tier (dedicated servers) has no concurrent limit; free tier is 1-in-flight + 5 queued.
-    private let maxConcurrentRequests = Secrets.openMeteoAPIKey != nil ? 5 : 1
+    // Batch fetches start this many at a time; OpenMeteo's per-server gate is the real limit.
+    private let maxConcurrentRequests = OpenMeteo.maxInFlight
     
     // Cache timestamp tracking
     private var cacheTimestamps: [WeatherCacheKey: Date] = [:]
@@ -310,7 +392,8 @@ class WeatherService: ObservableObject {
         // Also drop marine cache entries for this city so they don't linger (L4)
         marineCache = marineCache.filter { $0.key.cityId != city.id }
         marineCacheTimestamps = marineCacheTimestamps.filter { $0.key.cityId != city.id }
-        alertsCache.removeValue(forKey: city.id)
+        alertsCache.removeValue(forKey: alertPoint(city))
+        pointsWithoutWeatherKitAlerts.remove(alertPoint(city))
         saveCities()
     }
     
@@ -326,6 +409,7 @@ class WeatherService: ObservableObject {
         marineCache = [:]
         marineCacheTimestamps = [:]
         alertsCache = [:]
+        pointsWithoutWeatherKitAlerts = []
     }
     
     // MARK: - Weather Fetching
@@ -485,7 +569,7 @@ class WeatherService: ObservableObject {
     }
     
     // Fetch weather data for a specific date offset.
-    // includeHourly: false → skip hourly, forecast_days=3 (fast; used by list/background refresh)
+    // includeHourly: false → no hourly data kept, forecast_days=3 (fast; used by list/background refresh)
     // includeHourly: true  → full hourly + 16-day forecast on paid key, 7-day on free tier
     func fetchWeatherForDate(for city: City, dateOffset: Int, includeHourly: Bool = true) async {
         let cacheKey = WeatherCacheKey(cityId: city.id, dateOffset: dateOffset)
@@ -501,6 +585,12 @@ class WeatherService: ObservableObject {
                 return
             }
             // Cached data has no hourly — fall through to re-fetch with full params
+        }
+
+        inFlightFetches[cacheKey, default: 0] += 1
+        defer {
+            let remaining = (inFlightFetches[cacheKey] ?? 1) - 1
+            inFlightFetches[cacheKey] = remaining > 0 ? remaining : nil
         }
         
         // Calculate the target date
@@ -535,13 +625,16 @@ class WeatherService: ObservableObject {
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "current", value: currentParams),
             URLQueryItem(name: "daily", value: includeHourly
-                ? "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"
-                : "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum"),
+                ? "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"
+                : "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum"),
             URLQueryItem(name: "forecast_days", value: includeHourly ? "16" : "3"),
             URLQueryItem(name: "timezone", value: "auto")
         ]
         if includeHourly {
             queryItems.append(URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover"))
+        } else {
+            // Only to work out each night's low; it isn't kept (see below).
+            queryItems.append(URLQueryItem(name: "hourly", value: "temperature_2m"))
         }
         
         var components = URLComponents(string: baseURL)!
@@ -561,13 +654,15 @@ class WeatherService: ObservableObject {
             let data = try await apiData(for: url, timeout: includeHourly ? 30 : 15)
 
             let decoder = JSONDecoder()
-            let response = try decoder.decode(WeatherResponse.self, from: data)
+            let response = try decoder.decode(WeatherResponse.self, from: data).withNightLows()
+            // A cache entry with hourly data counts as a full fetch, so the light one keeps none.
+            let responseHourly = includeHourly ? response.hourly : nil
 
             // For dateOffset = 0 (today), use the current weather directly
             // For dateOffset > 0 (future), extract that day's data from daily/hourly arrays
             let weatherData: WeatherData
             if dateOffset == 0 {
-                weatherData = WeatherData(current: response.current, daily: response.daily, hourly: response.hourly, utcOffsetSeconds: response.utcOffsetSeconds)
+                weatherData = WeatherData(current: response.current, daily: response.daily, hourly: responseHourly, utcOffsetSeconds: response.utcOffsetSeconds)
             } else {
                 // Extract the specific day's data from the arrays
                 guard let daily = response.daily,
@@ -615,6 +710,7 @@ class WeatherService: ObservableObject {
                     weatherCode: daily.weatherCode.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     precipitationSum: daily.precipitationSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     rainSum: daily.rainSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
+                    showersSum: daily.showersSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     snowfallSum: daily.snowfallSum.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     precipitationProbabilityMax: daily.precipitationProbabilityMax.map { [$0.value(at: dateOffset)].compactMap { $0 } },
                     uvIndexMax: daily.uvIndexMax.map { [$0.value(at: dateOffset)].compactMap { $0 } },
@@ -629,7 +725,7 @@ class WeatherService: ObservableObject {
                 // Extract hourly data for that specific day (24 hours starting at midnight of target date)
                 // Each day has 24 hourly entries, so day N starts at index N*24
                 var hourlyForDay: WeatherData.HourlyWeather? = nil
-                if let hourly = response.hourly,
+                if let hourly = responseHourly,
                    let hourlyTemp = hourly.temperature2m,
                    let hourlyTime = hourly.time {
                     let hourlyStartIdx = dateOffset * 24
@@ -721,6 +817,7 @@ class WeatherService: ObservableObject {
                 // would hide a real full-fetch failure, and a light failure would show the
                 // banner over perfectly good cached full data.
                 if includeHourly { self.failedCacheKeys.remove(cacheKey) }
+                self.fetchFailures[cacheKey] = nil
                 self.trimWeatherCacheIfNeeded()
             }
         } catch {
@@ -728,6 +825,7 @@ class WeatherService: ObservableObject {
             await MainActor.run {
                 self.errorMessage = "Failed to fetch weather: \(error.localizedDescription)"
                 if includeHourly { self.failedCacheKeys.insert(cacheKey) }
+                if let failure = CityFetchFailure.from(error) { self.fetchFailures[cacheKey] = failure }
             }
         }
     }
@@ -745,7 +843,7 @@ class WeatherService: ObservableObject {
             URLQueryItem(name: "latitude", value: String(city.latitude)),
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "current", value: currentParams),
-            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"),
+            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant"),
             URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover"),
             URLQueryItem(name: "past_days", value: String(pastDays)),
             URLQueryItem(name: "forecast_days", value: "1"),
@@ -807,6 +905,7 @@ class WeatherService: ObservableObject {
                 weatherCode: daily.weatherCode.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 precipitationSum: daily.precipitationSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 rainSum: daily.rainSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
+                showersSum: daily.showersSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 snowfallSum: daily.snowfallSum.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 precipitationProbabilityMax: daily.precipitationProbabilityMax.map { [$0.value(at: targetIndex)].compactMap { $0 } },
                 uvIndexMax: daily.uvIndexMax.map { [$0.value(at: targetIndex)].compactMap { $0 } },
@@ -852,6 +951,7 @@ class WeatherService: ObservableObject {
                 self.weatherCache[cacheKey] = weatherData
                 self.cacheTimestamps[cacheKey] = Date()
                 self.failedCacheKeys.remove(cacheKey)
+                self.fetchFailures[cacheKey] = nil
                 self.trimWeatherCacheIfNeeded()
             }
         } catch {
@@ -931,11 +1031,13 @@ class WeatherService: ObservableObject {
             await MainActor.run {
                 self.weatherCache[cacheKey] = weatherData
                 self.cacheTimestamps[cacheKey] = Date()
+                self.fetchFailures[cacheKey] = nil
                 self.trimWeatherCacheIfNeeded()
             }
         } catch {
             await MainActor.run {
                 self.errorMessage = "Failed to fetch historical weather: \(error.localizedDescription)"
+                if let failure = CityFetchFailure.from(error) { self.fetchFailures[cacheKey] = failure }
             }
         }
     }
@@ -1007,7 +1109,7 @@ class WeatherService: ObservableObject {
             "longitude": String(longitude),
             "current": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,visibility,wind_gusts_10m,uv_index,dew_point_2m",
             "hourly": "temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,uv_index,dew_point_2m,snowfall,cloud_cover",
-            "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant",
+            "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,uv_index_max,daylight_duration,sunshine_duration,wind_speed_10m_max,wind_direction_10m_dominant",
             "forecast_days": "16",
             "timezone": "auto"
         ]
@@ -1020,7 +1122,7 @@ class WeatherService: ObservableObject {
         }
 
         let data = try await apiData(for: url)
-        let response = try JSONDecoder().decode(WeatherResponse.self, from: data)
+        let response = try JSONDecoder().decode(WeatherResponse.self, from: data).withNightLows()
         let weatherData = WeatherData(current: response.current, daily: response.daily, hourly: response.hourly, utcOffsetSeconds: response.utcOffsetSeconds)
 
         await MainActor.run {
@@ -1083,7 +1185,6 @@ class WeatherService: ObservableObject {
         }
         
         // Fetch cities concurrently, capped by maxConcurrentRequests.
-        // On the paid tier (dedicated servers) this is 5; on free tier it stays 1.
         await withTaskGroup(of: Void.self) { group in
             var inFlight = 0
             var iterator = savedCities.makeIterator()
@@ -1232,22 +1333,9 @@ class WeatherService: ObservableObject {
         
         debugLog("📊 Fetching historical weather from \(startDate) to \(endDate) for \(city.name)")
         
-        // Historical archive API is always free tier — never send paid API key.
-        var request = URLRequest(url: url, timeoutInterval: 30)
-        request.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        
-        // Surface HTTP-level errors (4xx/5xx) before attempting JSON decode.
-        if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode != 200 {
-            // Try to decode an Open-Meteo error body {"error":true,"reason":"..."}
-            if let errorBody = try? JSONDecoder().decode(OpenMeteoErrorResponse.self, from: data),
-               errorBody.error {
-                throw NSError(domain: "OpenMeteoArchive", code: httpResponse.statusCode,
-                              userInfo: [NSLocalizedDescriptionKey: errorBody.reason ?? "Unknown API error"])
-            }
-            throw URLError(.badServerResponse)
-        }
-        
+        // 30 s: older archive years can be slow to answer.
+        let data = try await OpenMeteo.data(for: url, timeout: 30)
+
         do {
             let weatherResponse = try JSONDecoder().decode(HistoricalWeatherResponse.self, from: data)
             return weatherResponse
@@ -1316,7 +1404,10 @@ class WeatherService: ObservableObject {
             let batchResults: [HistoricalDay] = await withTaskGroup(of: HistoricalDay?.self) { group in
                 for year in batch {
                     group.addTask { [self] in
-                        let dateString = String(format: "%04d-%02d-%02d", year, month, day)
+                        // Feb 29 falls back to Feb 28 in non-leap years, as the year jumps do
+                        let isLeap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+                        let dayInYear = (month == 2 && day == 29 && !isLeap) ? 28 : day
+                        let dateString = String(format: "%04d-%02d-%02d", year, month, dayInYear)
                         do {
                             let response = try await self.fetchHistoricalWeather(
                                 for: city, startDate: dateString, endDate: dateString,
@@ -1398,9 +1489,9 @@ class WeatherService: ObservableObject {
     @available(iOS 16.0, *)
     private func applyWeatherKitOverlay(for city: City, dateOffset: Int, into weatherData: WeatherData) async -> WeatherData {
         let conditionsWanted = FeatureFlags.shared.weatherKitConditionsEnabled && dateOffset == 0
-        // Forecast overlay only applies to the today-anchored full fetch, which is the only path
-        // carrying the multi-day hourly/daily arrays the 24-hour and 16-day views render.
-        let forecastWanted = FeatureFlags.shared.weatherKitForecastConditionsEnabled && dateOffset == 0
+        // Matched by date and hour, so it serves a single later day as well as today's 16-day data.
+        // The light fetch has no hourly data to match by and keeps Open-Meteo's daily codes.
+        let forecastWanted = FeatureFlags.shared.weatherKitForecastConditionsEnabled && dateOffset < 10
         let snowWanted = FeatureFlags.shared.weatherKitSnowEnabled && dateOffset < 10 && weatherData.daily != nil
         guard conditionsWanted || forecastWanted || snowWanted else { return weatherData }
 
@@ -1482,6 +1573,10 @@ class WeatherService: ObservableObject {
                         result = result.withDaily(daily.withWeatherCodes(dcodes))
                         debugLog("🌤 WK daily overlay for \(city.name): \(changed) days updated")
                     }
+                    // A later day has no current condition: its stand-in is the day's own.
+                    if dateOffset > 0, let code = dcodes.first ?? nil {
+                        result = result.withCurrentWeatherCode(code)
+                    }
                 }
             }
 
@@ -1509,6 +1604,7 @@ class WeatherService: ObservableObject {
                     weatherCode: daily.weatherCode,
                     precipitationSum: daily.precipitationSum,
                     rainSum: daily.rainSum,
+                    showersSum: daily.showersSum,
                     snowfallSum: newSnowfallSum,
                     precipitationProbabilityMax: daily.precipitationProbabilityMax,
                     uvIndexMax: daily.uvIndexMax,
@@ -1557,58 +1653,88 @@ class WeatherService: ObservableObject {
     
     // MARK: - Weather Alerts (NWS & WeatherKit)
     
-    private var alertsCache: [UUID: (alerts: [WeatherAlert], timestamp: Date)] = [:]
+    private var alertsCache: [String: (alerts: [WeatherAlert], timestamp: Date)] = [:]
+    // Keyed by "lat,lon": Weather Around Me and My Location make a new City each time.
     // alertsCache is @MainActor-isolated (WeatherService is @MainActor); no lock needed.
+
+    /// "lat,lon" of places WeatherKit said it has no alerts for. By place, not city ID, because
+    /// Weather Around Me makes a new City each time.
+    private var pointsWithoutWeatherKitAlerts: Set<String> = []
+
+    private func alertPoint(_ city: City) -> String { "\(city.latitude),\(city.longitude)" }
+
+    /// "lat,lon" of the land to ask about: the city's own point, unless it's pinned over water.
+    private func landPoint(_ city: City) -> String {
+        let point = WorldPlace.alertCoordinate(latitude: city.latitude, longitude: city.longitude)
+        return "\(point.latitude),\(point.longitude)"
+    }
 
     // Coordinate-keyed cache of WeatherKit current WMO codes for the lightweight browse/regional
     // paths, with a short TTL. Avoids redundant WeatherKit billing — HI-1. Shared TTLCache type.
     private let wkConditionCache = TTLCache<String, Int>(ttl: 10 * 60)
     private let alertsCacheMinutes: TimeInterval = 5
     
-    /// Countries where WeatherKit alerts are known to work
-    /// Source: Apple WeatherKit documentation and real-world testing
-    private let weatherKitSupportedCountries = Set([
-        "United States",
-        "Canada",
-        "United Kingdom",
-        "Germany",
-        "France",
-        "Spain",
-        "Italy",
-        "Netherlands",
-        "Belgium",
-        "Austria",
-        "Switzerland",
-        "Denmark",
-        "Sweden",
-        "Norway",
-        "Finland",
-        "Ireland",
-        "Portugal",
-        "Japan",
-        "Australia",
-        "New Zealand"
-    ])
-    
-    /// Checks if WeatherKit alerts are likely supported for this country
-    private func isWeatherKitSupported(for city: City) -> Bool {
-        return weatherKitSupportedCountries.contains(city.country)
-    }
-    
+    /// Country names the National Weather Service covers.
+    private let nwsCountries: Set<String> = [
+        "United States", "Puerto Rico", "United States Virgin Islands", "U.S. Virgin Islands",
+        "Guam", "Northern Mariana Islands", "American Samoa",
+        "Palau", "Micronesia", "Marshall Islands"
+    ]
+
+    /// "lat,lon" -> whether NWS has a land zone there.
+    private var nwsLandPoints: [String: Bool] = [:]
+
     /// Fetches severe weather alerts using appropriate source based on location
     /// - US cities: National Weather Service (detailed alerts with full text)
-    /// - International: Apple WeatherKit (when feature flag enabled AND country supported)
-    /// - Returns: Array of active weather alerts (empty if no alerts or service unavailable)
-    /// Signals that the alert state could not be determined (vs. a genuine "no alerts").
-    enum AlertFetchError: Error { case badStatus(Int) }
+    /// - International: Apple WeatherKit (when feature flag enabled)
+    /// - Returns: The alerts listed for the city. For an NWS city an empty list is not yet
+    ///   "no alerts": use `checkAlerts(for:)` before saying that. Failures throw.
+    enum AlertFetchError: Error {
+        /// The alert state could not be determined.
+        case badStatus(Int)
+        case unavailable
+        /// No alert service covers this city, so nothing was checked.
+        case notCovered
+    }
 
     /// URLSession used for NWS alert fetches. Injectable so the failure / empty-200 paths can be
     /// tested deterministically without the network (defaults to `.shared`).
     var alertsURLSession: URLSession = .shared
 
+    /// The check to use before saying "No active alerts": an empty list from here means none.
+    /// NWS also answers for its ocean zones, so a bridge or beach pinned over the water gets an
+    /// empty list that only speaks for the sea. Only a land zone at the point makes it "none".
+    func checkAlerts(for city: City) async throws -> [WeatherAlert] {
+        let alerts = try await fetchNWSAlerts(for: city)
+        if alerts.isEmpty, nwsCountries.contains(city.country) {
+            guard try await nwsCoversLand(at: city) else { throw AlertFetchError.unavailable }
+        }
+        return alerts
+    }
+
+    private func nwsCoversLand(at city: City) async throws -> Bool {
+        struct Zones: Decodable {
+            struct Zone: Decodable {}
+            let features: [Zone]
+        }
+        let point = landPoint(city)
+        if let known = nwsLandPoints[point] { return known }
+        guard let url = URL(string: "https://api.weather.gov/zones?type=land&point=\(point)") else {
+            throw AlertFetchError.unavailable
+        }
+        var request = URLRequest(url: url)
+        request.setValue("WeatherFast/1.0 iOS", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await alertsURLSession.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard status == 200 else { throw AlertFetchError.badStatus(status) }
+        let covered = !(try JSONDecoder().decode(Zones.self, from: data)).features.isEmpty
+        nwsLandPoints[point] = covered
+        return covered
+    }
+
     func fetchNWSAlerts(for city: City) async throws -> [WeatherAlert] {
         // Check cache first, filtering out expired alerts
-        if let cached = alertsCache[city.id] {
+        if let cached = alertsCache[alertPoint(city)] {
             let age = Date().timeIntervalSince(cached.timestamp)
             if age < alertsCacheMinutes * 60 {
                 let activeAlerts = cached.alerts.filter { !$0.isExpired }
@@ -1617,30 +1743,40 @@ class WeatherService: ObservableObject {
         }
         
         // US cities: Use NWS for detailed alerts
-        if city.country == "United States" {
+        if nwsCountries.contains(city.country) {
             return try await fetchNWSAlertsDirectly(for: city)
         }
         
-        // International cities: Use WeatherKit if enabled AND country supported
-        if FeatureFlags.shared.weatherKitAlertsEnabled {
-            if isWeatherKitSupported(for: city) {
-                return try await fetchWeatherKitAlerts(for: city)
-            } else {
-                return []
-            }
-        } else {
-            return []
+        // Everywhere else: ask WeatherKit, which says itself whether it has alerts for the place.
+        // A list of countries kept here left out some it covers (Mexico) and listed some it
+        // doesn't (Japan).
+        guard FeatureFlags.shared.weatherKitAlertsEnabled,
+              !pointsWithoutWeatherKitAlerts.contains(alertPoint(city)) else {
+            throw AlertFetchError.notCovered
         }
+        return try await fetchWeatherKitAlerts(for: city)
     }
     
-    /// Fetches alerts directly from National Weather Service API (US only)
+    /// Fetches alerts directly from National Weather Service API (US only). A place pinned over
+    /// water gets the alerts for the water and for the land beside it; if either can't be
+    /// checked, the check failed.
     private func fetchNWSAlertsDirectly(for city: City) async throws -> [WeatherAlert] {
-        
-        let urlString = "https://api.weather.gov/alerts/active?point=\(city.latitude),\(city.longitude)"
-        guard let url = URL(string: urlString) else {
-            return []
+        var alerts = try await fetchNWSAlerts(at: alertPoint(city), for: city)
+        if landPoint(city) != alertPoint(city) {
+            let seen = Set(alerts.map(\.id))
+            alerts += try await fetchNWSAlerts(at: landPoint(city), for: city).filter { !seen.contains($0.id) }
         }
-        
+        alertsCache[alertPoint(city)] = (alerts, Date())
+        return alerts
+    }
+
+    private func fetchNWSAlerts(at point: String, for city: City) async throws -> [WeatherAlert] {
+
+        let urlString = "https://api.weather.gov/alerts/active?point=\(point)"
+        guard let url = URL(string: urlString) else {
+            throw AlertFetchError.unavailable
+        }
+
         var request = URLRequest(url: url)
         request.setValue("WeatherFast/1.0 iOS", forHTTPHeaderField: "User-Agent")
 
@@ -1704,12 +1840,7 @@ class WeatherService: ObservableObject {
             }
             
             // Filter out expired alerts
-            let activeAlerts = alerts.filter { !$0.isExpired }
-            
-            // Cache the results
-            alertsCache[city.id] = (activeAlerts, Date())
-            
-            return activeAlerts
+            return alerts.filter { !$0.isExpired }
 
         } catch {
             // Network/decoding failure — we could NOT determine the alert state. Rethrow so the UI
@@ -1720,6 +1851,19 @@ class WeatherService: ObservableObject {
         }
     }
 
+    #if canImport(WeatherKit)
+    /// What an empty WeatherKit alert list means: nil is "no alerts", anything else is why it isn't.
+    nonisolated static func meaningOfNoAlerts(
+        _ availability: WeatherAvailability.AvailabilityKind
+    ) -> AlertFetchError? {
+        switch availability {
+        case .available: return nil
+        case .unsupported: return .notCovered
+        default: return .unavailable
+        }
+    }
+    #endif
+
     /// Fetches weather alerts from Apple WeatherKit (international cities)
     private func fetchWeatherKitAlerts(for city: City) async throws -> [WeatherAlert] {
         #if canImport(WeatherKit)
@@ -1727,10 +1871,23 @@ class WeatherService: ObservableObject {
         let appleWeatherService = WeatherKit.WeatherService.shared
         
         do {
-            let weatherAlerts = try await appleWeatherService.weather(
+            let (weatherAlerts, availability) = try await appleWeatherService.weather(
                 for: location,
-                including: .alerts
+                including: .alerts, .availability
             )
+
+            // An empty answer is "no alerts" only where WeatherKit says it has alert data.
+            if (weatherAlerts ?? []).isEmpty {
+                switch Self.meaningOfNoAlerts(availability.alertAvailability) {
+                case .notCovered?:
+                    pointsWithoutWeatherKitAlerts.insert(alertPoint(city))
+                    throw AlertFetchError.notCovered
+                case let error?:
+                    throw error
+                case nil:
+                    break
+                }
+            }
             
             // Convert WeatherKit alerts to our WeatherAlert model
             let alerts = weatherAlerts?.compactMap { wkAlert -> WeatherAlert? in
@@ -1769,21 +1926,21 @@ class WeatherService: ObservableObject {
             let activeAlerts = alerts.filter { !$0.isExpired }
             
             // Cache results
-            alertsCache[city.id] = (activeAlerts, Date())
-            
+            alertsCache[alertPoint(city)] = (activeAlerts, Date())
 
             return activeAlerts
-            
+
+        } catch let error as AlertFetchError {
+            throw error
         } catch {
             let nsError = error as NSError
             let errorDescription = nsError.localizedDescription
 
-            // HTTP 400 = this region simply has no WeatherKit alert coverage. That's a genuine
-            // "no alerts here," not a failure to check — cache empty and return normally.
+            // HTTP 400 = this region simply has no WeatherKit alert coverage.
             if errorDescription.contains("400") || errorDescription.contains("responseFailed: 400") {
                 debugLog("⚠️ WeatherKit alerts not available for \(city.name) (region unsupported)")
-                alertsCache[city.id] = ([], Date())
-                return []
+                // Not remembered: "400" in an error's text is a weak sign, so ask again next time.
+                throw AlertFetchError.notCovered
             }
 
             // Any other error (auth, daemon, network) means we could NOT determine the alert
@@ -1794,7 +1951,7 @@ class WeatherService: ObservableObject {
         }
         #else
         debugLog("⚠️ WeatherKit not available on this platform")
-        return []
+        throw AlertFetchError.notCovered
         #endif
     }
     

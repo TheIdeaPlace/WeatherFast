@@ -203,68 +203,10 @@ struct DayDetailView: View {
 
     // MARK: - Precipitation timing
 
-    /// Returns a human-readable timing summary for precipitation on this day,
-    /// e.g. "Most likely 2 PM–5 PM" or "Expected throughout the day".
+    /// When rain or snow is likely on this day, e.g. "Rain most likely 2 PM–5 PM".
     private func precipitationTimingText() -> String? {
-        guard let slice = hourlySlice,
-              let timeArray = slice.time else { return nil }
-
-        let probThreshold = 40
-        let amountThreshold = 1.0  // mm
-
-        var rainyIndices: [Int] = []
-        for i in 0..<timeArray.count {
-            guard timeArray[i] != nil else { continue }
-            let prob = (slice.precipitationProbability.flatMap { arr in i < arr.count ? arr[i] : nil } ?? nil) ?? 0
-            let amount = (slice.precipitation.flatMap { arr in i < arr.count ? arr[i] : nil } ?? nil) ?? 0.0
-            if prob >= probThreshold || amount >= amountThreshold {
-                rainyIndices.append(i)
-            }
-        }
-
-        guard !rainyIndices.isEmpty else { return nil }
-
-        // Determine precipitation type label for natural VoiceOver reading
-        let precipType: String
-        if let snow = daily?.snowfallSum?.value(at: dayIndex), snow > 0 {
-            precipType = "Snow"
-        } else if let rain = daily?.rainSum?.value(at: dayIndex), rain > 0 {
-            precipType = "Rain"
-        } else {
-            precipType = "Precipitation"
-        }
-
-        if rainyIndices.count >= 8 {
-            return "\(precipType) expected throughout the day"
-        }
-
-        // Build contiguous windows (allow 1-hour gap to merge nearby showers)
-        var windows: [(start: Int, end: Int)] = []
-        var windowStart = rainyIndices[0]
-        var windowEnd = rainyIndices[0]
-        for i in 1..<rainyIndices.count {
-            if rainyIndices[i] <= rainyIndices[i - 1] + 2 {
-                windowEnd = rainyIndices[i]
-            } else {
-                windows.append((windowStart, windowEnd))
-                windowStart = rainyIndices[i]
-                windowEnd = rainyIndices[i]
-            }
-        }
-        windows.append((windowStart, windowEnd))
-
-        func timeLabel(_ index: Int) -> String {
-            guard index < timeArray.count, let s = timeArray[index] else { return "" }
-            return FormatHelper.formatTimeCompact(s)
-        }
-
-        let parts = windows.prefix(2).map { w -> String in
-            return w.start == w.end
-                ? "around \(timeLabel(w.start))"
-                : "\(timeLabel(w.start))\u{2013}\(timeLabel(w.end))"
-        }
-        let suffix = windows.count > 2 ? " and later" : ""
-        return "\(precipType) most likely " + parts.joined(separator: " and ") + suffix
+        guard let slice = hourlySlice, let times = slice.time else { return nil }
+        return PrecipitationTiming.text(for: slice, hours: Array(times.indices))
     }
 
     // MARK: - 24-Hour Forecast
@@ -297,8 +239,8 @@ struct DayDetailView: View {
     private var precipitationSection: some View {
         let prob = daily?.precipitationProbabilityMax?.value(at: dayIndex)
         let precipSum = daily?.precipitationSum?.value(at: dayIndex)
-        let rainSum = daily?.rainSum?.value(at: dayIndex)
-        let snowSum = daily?.snowfallSum?.value(at: dayIndex)
+        let rainSum = daily?.rain(at: dayIndex)
+        let snowSum = daily?.measurableSnow(at: dayIndex)
 
         let hasAny = (prob ?? 0) > 0 || (precipSum ?? 0) > 0 || (rainSum ?? 0) > 0 || (snowSum ?? 0) > 0
 

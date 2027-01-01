@@ -60,6 +60,24 @@ function nwsPlaceSavedNames(categories) {
     return names;
 }
 
+// Some US bridges and beaches are pinned over water, where NWS answers only for
+// the sea. Those have a second point on land, asked about as well as the pin and
+// used for alerts only. Matched by coordinates, so places saved before the data
+// had these points work too.
+const ALERT_POINT_REACH = 0.003;  // degrees, about 300 m
+
+function placeAlertPoints(categories) {
+    return categories.flatMap(cat => cat.places)
+        .filter(p => Number.isFinite(p.alertLat) && Number.isFinite(p.alertLon));
+}
+
+// The land to ask about for a point's alerts: usually the point itself
+function alertPointFor(places, lat, lon) {
+    const near = places.find(p =>
+        Math.abs(p.lat - lat) <= ALERT_POINT_REACH && Math.abs(p.lon - lon) <= ALERT_POINT_REACH);
+    return near ? [near.alertLat, near.alertLon] : [lat, lon];
+}
+
 // How a list reads in the chooser: "Famous Bridges (153 places)".
 function placeCategoryLabel(category) {
     const n = category.places.length;
@@ -114,6 +132,8 @@ if (typeof module !== 'undefined' && module.exports) {
         placeCategoryLabel,
         isNwsPlace,
         nwsPlaceSavedNames,
+        placeAlertPoints,
+        alertPointFor,
         placeToCityInfo,
         chunk,
         weatherResultsFromResponse

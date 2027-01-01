@@ -45,6 +45,8 @@ xcodebuild test \
     -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2'
 ```
 
+CI skips the iOS tests on a pull request that changes only `webapp/`, `windows/`, `installer/` or `docs/` (the `changes` job in `.github/workflows/ci.yml`). If the iOS app ever uses a file from one of those folders, take that folder off the list.
+
 Test files are in `iOS/FastWeatherTests/`. The module name is `WeatherFast` (used in `@testable import WeatherFast`).
 
 ### First-Time Setup — Secrets.swift
@@ -54,12 +56,12 @@ Test files are in `iOS/FastWeatherTests/`. The module name is `WeatherFast` (use
 ```swift
 // Secrets.swift
 enum Secrets {
-    // Set to nil to use free Open-Meteo tier (rate-limited)
-    static let openMeteoAPIKey: String? = nil
+    // AirNow key for observed US air quality; nil falls back to the modeled estimate
+    static let airNowAPIKey: String? = nil
 }
 ```
 
-When set, the key routes requests to dedicated Open-Meteo servers (`customer-*.open-meteo.com`). Without it, the app falls back to the free tier.
+Open-Meteo needs no key: the app uses the free API (issue #195). The free API refuses requests beyond about five in flight from one address to the same Open-Meteo server ("Too many concurrent requests"; the limit is per server), so **every Open-Meteo request goes through `OpenMeteo.data(for:)`** in `WeatherService.swift`, which holds at most four in flight per server and retries concurrency refusals (not hourly or daily limit refusals). Don't call `URLSession` directly for Open-Meteo. `tools/apibudget/simulate.py` measures the app's request patterns against the free API.
 
 ### Architecture
 
@@ -96,7 +98,7 @@ Feature-flagged views (`RadarView`, `WeatherAroundMeView`, `HistoricalWeatherVie
 
 **Accessibility (non-negotiable):**
 - Use `.accessibilityElement(children: .ignore)` (not `.combine`) with explicit `.accessibilityLabel()`
-- All buttons need `.accessibilityHint()`
+- Add `.accessibilityHint()` only where the label can't say it; most buttons need none
 - All decorative images need `.accessibilityHidden(true)`
 - Test with VoiceOver before marking UI work complete
 
@@ -222,6 +224,6 @@ python build-international-cache.py   # International (~40-50 min)
 # distribute-caches.bat               # Windows
 ```
 
-**Places of the World** (`CityData/places-of-the-world.json`) is hand-curated, not geocoded: an array of categories, each with up to 200 places (`name`, `description`, optional `city`/`state`, `country`, `lat`, `lon`). Open-Meteo uses the elevation at the exact coordinates, so summits and weather stations must be pinned on the spot itself. Run `python3 verify-places.py` after editing (structure checks plus a Nominatim country check, cached), then `./distribute-caches.sh`, which copies it to iOS, `webapp/` and `windows/` (all three platforms have Places of the World; CI checks the copies match).
+**Places of the World** (`CityData/places-of-the-world.json`) is hand-curated, not geocoded: an array of categories, each with up to 200 places (`name`, `description`, optional `city`/`state`, `country`, `lat`, `lon`). Open-Meteo uses the elevation at the exact coordinates, so summits and weather stations must be pinned on the spot itself. The National Weather Service has separate zones for land and sea, so a U.S. place pinned over water also needs `alertLat` and `alertLon` on land nearby; the apps ask about alerts at both points, and use only the pin for weather. Run `python3 verify-places.py` after editing (structure checks, a Nominatim country check and the land zone check, cached), then `./distribute-caches.sh`, which copies it to iOS, `webapp/` and `windows/` (all three platforms have Places of the World; CI checks the copies match).
 
 Current coverage: 93 countries (~20 cities each) + 50 US states (50 cities each) = ~4,360 pre-geocoded locations. Scripts respect Nominatim's 1 req/sec rate limit and are resumable.

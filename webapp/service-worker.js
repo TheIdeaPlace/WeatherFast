@@ -1,9 +1,9 @@
 // FastWeather Service Worker
 // Enables offline functionality and faster loading
-// UPDATED: November 24, 2026 - WeatherFast name
+// UPDATED: December 28, 2026 - 2.4.6, Detailed Forecast
 
-const CACHE_NAME = 'fastweather-v12';
-const RUNTIME_CACHE = 'fastweather-runtime-v12';
+const CACHE_NAME = 'fastweather-v20';
+const RUNTIME_CACHE = 'fastweather-runtime-v20';
 
 // Files to cache for offline use
 const STATIC_CACHE_URLS = [
@@ -12,6 +12,8 @@ const STATIC_CACHE_URLS = [
     './styles.css',
     './places.js',
     './app.js',
+    './historical-dates.js',
+    './detailed-forecast.js',
     './us-cities-cached.json',
     './international-cities-cached.json',
     './places-of-the-world.json',

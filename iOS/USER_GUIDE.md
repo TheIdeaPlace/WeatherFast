@@ -54,7 +54,7 @@ Key sections:
 - **Units** — °F/°C, mph/km/h, in/mm, inHg/hPa, mi/km
 - **Display Options** — View mode (List/Table/Flat), List Content Display
 - **City List View** — Toggle and reorder weather fields; Glance Ahead time (1–8 hours)
-- **Current Weather Detail View** — Toggle and reorder detail sections (Today's Forecast, Current Conditions, 24-Hour Forecast, 16-Day Forecast, Marine Forecast, Weather Alerts, Location, Astronomy)
+- **Current Weather Detail View** — Toggle and reorder detail sections (Today's Forecast, Detailed Forecast, Current Conditions, 24-Hour Forecast, 16-Day Forecast, Marine Forecast, Weather Alerts, Location, Astronomy)
 - **Features** — Toggle Expected Precipitation, Weather Around Me, International Weather Alerts
 - **Weather Around Me** — Distance, exploration mode, arc/corridor width, display toggles
 - **Data Management** — Clear All Cities, Reset Settings to Default
@@ -66,7 +66,10 @@ Key sections:
 Tap any city to see its full weather report. Sections are collapsible and can be reordered in Settings.
 
 ### Today's Forecast
-Conditions icon, temperature range, precipitation alert (if >20% chance), UV warning (if ≥6), wind alert, sunrise/sunset times, daylight and sunshine duration.
+Conditions icon, the day's high and the coming night's low, precipitation alert (if >20% chance), UV warning (if ≥6), wind alert, sunrise/sunset times, daylight and sunshine duration.
+
+### Detailed Forecast
+U.S. and Canadian places only: the National Weather Service's or Environment Canada's forecast in sentences, one paragraph for each day and night. Tap **Show Whole Week** for the rest of the week.
 
 ### Current Conditions
 Temperature, Feels Like, Humidity, Wind (speed, direction, gusts), UV Index (daytime only), Dew Point, Pressure, Visibility, Cloud Cover, current precipitation rate (if active).
@@ -159,9 +162,9 @@ Configure in **Settings → Weather Around Me** or tap the gear icon inside Weat
 Access from the **Actions menu** on any city → **View Historical Weather**. Data is available back to 1940 for most locations.
 
 Modes:
-- **Single Day** — pick a specific date
-- **Multi-Year** — compare the same date across multiple years
-- **Daily Browse** — scroll through a month view
+- **Single Day** — pick a specific date; the arrows move a day at a time
+- **History** — compare the same date across multiple years; the arrows shift the window of years
+- **Browse Days** — 30 consecutive days; the arrows move 30 days at a time, and **Previous Year** and **Next Year** show the same 30 days in the year before or after
 
 ---
 
@@ -179,14 +182,14 @@ Icons change between day and night for the two clearest conditions:
 
 | Condition | Day | Night |
 | :--- | :--- | :--- |
-| Clear sky / Mainly clear | ☀️ Sun | 🌙 Moon with stars |
+| Clear / Mostly clear / Clear sky / Mainly clear | ☀️ Sun | 🌙 Moon with stars |
 | Partly cloudy | 🌤 Cloud with sun | ☁️🌙 Cloud with moon |
-| Overcast | ☁️ Cloud | ☁️ Cloud |
+| Mostly cloudy / Cloudy / Overcast | ☁️ Cloud | ☁️ Cloud |
 | Fog / Depositing rime fog | Fog cloud | Fog cloud |
 | Drizzle (light/moderate/dense) | Drizzle cloud | Drizzle cloud |
-| Freezing drizzle / Freezing rain | Sleet cloud | Sleet cloud |
-| Slight / Moderate / Heavy rain | Rain cloud | Rain cloud |
-| Snow fall / Snow grains / Snow showers | Snow cloud | Snow cloud |
+| Freezing drizzle / Freezing rain / Sleet / Wintry mix | Sleet cloud | Sleet cloud |
+| Rain / Slight / Moderate / Heavy rain | Rain cloud | Rain cloud |
+| Snow / Snow flurries / Snow grains / Snow showers | Snow cloud | Snow cloud |
 | Rain showers (slight/moderate/violent) | Heavy rain cloud | Heavy rain cloud |
 | Thunderstorm / with hail | Lightning cloud | Lightning cloud |
 
@@ -234,7 +237,8 @@ More shortcuts will be added in future updates.
 
 - **[Open-Meteo](https://open-meteo.com/)** (CC BY 4.0) — current conditions, hourly, daily, and historical forecast data
 - **[OpenStreetMap Nominatim](https://nominatim.org/)** — city geocoding
-- **National Weather Service** — U.S. weather alerts
+- **National Weather Service** — U.S. weather alerts and detailed forecasts
+- **Environment and Climate Change Canada** — detailed forecasts for Canada. Contains information licenced under the [Data Server End-use Licence](https://eccc-msc.github.io/open-data/licence/readme_en/) of Environment and Climate Change Canada.
 
 No API key required. No account required. No data tracking.
 

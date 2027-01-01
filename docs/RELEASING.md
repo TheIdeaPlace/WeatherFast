@@ -26,6 +26,11 @@ Rules:
 `V1iOSBLD5`, `V1iOSBLD9`. These predate this convention and are kept as-is.
 New releases follow the table above.
 
+## Before a release
+
+`docs/UNRELEASED.md` lists what's merged but in no build yet, for each app. Move the app's lines
+into its release notes and delete them there.
+
 ## Windows
 
 Source of truth for the version is `windows/fastweather/__init__.py`

@@ -216,13 +216,13 @@ final class OpenMeteoAPIParameterTests: XCTestCase {
                         "HistoricalWeatherResponse should decode with underscore-separated parameter names")
     }
     
-    // MARK: - Live API Integration Test (requires paid API key)
-    
-    /// Test actual API call with correct parameters (only runs if API key is present)
+    // MARK: - Live API Integration Test (opt-in)
+
+    /// Test an actual API call with correct parameters. Opt-in with FASTWEATHER_LIVE_API_TESTS=1:
+    /// CI runners share addresses, and the free API limits requests per address.
     func testLiveAPICallWithCorrectParameters() async throws {
-        // Only run if we have an API key (paid tier)
-        guard let apiKey = Secrets.openMeteoAPIKey, !apiKey.isEmpty else {
-            throw XCTSkip("Skipping live API test - no API key configured")
+        guard ProcessInfo.processInfo.environment["FASTWEATHER_LIVE_API_TESTS"] == "1" else {
+            throw XCTSkip("Live API test is opt-in: set FASTWEATHER_LIVE_API_TESTS=1")
         }
         
         let service = await MainActor.run { WeatherService() }
@@ -270,7 +270,7 @@ final class OpenMeteoAPIParameterTests: XCTestCase {
         // incorrectly cap at 7 days for free tier.
         
         // The fix should be: includeHourly ? "16" : "3"
-        // NOT: includeHourly ? (Secrets.openMeteoAPIKey != nil ? "16" : "7") : "3"
+        // NOT a shorter forecast on the free tier: the free API serves 16 days too.
         
         // This test verifies the behavior by actually calling the API and checking
         // that we get back appropriate forecast data
@@ -299,5 +299,269 @@ final class OpenMeteoAPIParameterTests: XCTestCase {
             XCTAssertLessThanOrEqual(dayCount, 16, 
                 "Should not exceed 16 days forecast")
         }
+    }
+}
+
+// MARK: - OpenMeteo client (offline, stubbed network)
+
+/// Serves scripted responses to any URLSession built with `OpenMeteoStubProtocol.session()`.
+final class OpenMeteoStubProtocol: URLProtocol {
+    struct Reply {
+        let status: Int
+        let body: String
+    }
+
+    private static let lock = NSLock()
+    private static var replies: [Reply] = []
+    private static var seen: [URLRequest] = []
+    /// When set, only URLs containing it are served. A test that registers the stub for
+    /// URLSession.shared sets it, so the host app's own requests pass through untouched.
+    static var urlFilter: String?
+
+    static func script(_ replies: [Reply]) {
+        lock.lock(); defer { lock.unlock() }
+        self.replies = replies
+        seen = []
+    }
+
+    static var requests: [URLRequest] {
+        lock.lock(); defer { lock.unlock() }
+        return seen
+    }
+
+    static func session() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OpenMeteoStubProtocol.self]
+        return URLSession(configuration: config)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let filter = urlFilter else { return true }
+        return request.url?.absoluteString.contains(filter) ?? false
+    }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.seen.append(request)
+        let reply = Self.replies.isEmpty ? Reply(status: 500, body: "") : Self.replies.removeFirst()
+        Self.lock.unlock()
+        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+/// Counts how many holders are inside the gate at once.
+private actor PeakCounter {
+    private(set) var now = 0
+    private(set) var peak = 0
+    func enter() { now += 1; peak = max(peak, now) }
+    func leave() { now -= 1 }
+}
+
+final class OpenMeteoClientTests: XCTestCase {
+    private let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=43.07&longitude=-89.38&current=temperature_2m")!
+
+    func testGateNeverLetsMoreThanItsLimitIn() async {
+        let gate = AsyncGate(limit: 4)
+        let counter = PeakCounter()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<20 {
+                group.addTask {
+                    await gate.acquire()
+                    await counter.enter()
+                    try? await Task.sleep(nanoseconds: 20_000_000)
+                    await counter.leave()
+                    await gate.release()
+                }
+            }
+        }
+        let peak = await counter.peak
+        let inUse = await gate.inUse
+        XCTAssertEqual(peak, 4)
+        XCTAssertEqual(inUse, 0, "every slot is given back")
+    }
+
+    func testEachServerHasItsOwnGate() {
+        let forecast = OpenMeteo.gate(for: URL(string: OpenMeteo.forecastURL)!)
+        XCTAssertFalse(forecast === OpenMeteo.gate(for: URL(string: OpenMeteo.archiveURL)!))
+        XCTAssertFalse(forecast === OpenMeteo.gate(for: URL(string: OpenMeteo.marineURL)!))
+        XCTAssertTrue(forecast === OpenMeteo.gate(for: URL(string: "https://example.com/x")!))
+    }
+
+    func testRetriesATooManyConcurrentRequestsRefusal() async throws {
+        OpenMeteoStubProtocol.script([
+            .init(status: 429, body: #"{"reason":"Too many concurrent requests","error":true}"#),
+            .init(status: 200, body: #"{"ok":true}"#)
+        ])
+        let data = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), #"{"ok":true}"#)
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 2)
+    }
+
+    func testGivesUpAfterTheLastRetry() async {
+        OpenMeteoStubProtocol.script(Array(repeating: .init(status: 429, body: #"{"reason":"Too many concurrent requests","error":true}"#), count: 3))
+        do {
+            _ = try await OpenMeteo.data(for: url, maxRetries: 1, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as NSError).code, 429)
+            XCTAssertEqual(error.localizedDescription, "Too many concurrent requests")
+        }
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 2, "one try plus one retry")
+    }
+
+    func testDoesNotRetryAnHourlyLimitRefusal() async {
+        OpenMeteoStubProtocol.script([.init(status: 429, body: #"{"reason":"Hourly API request limit exceeded. Please try again in the next hour.","error":true}"#)])
+        do {
+            _ = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as NSError).code, 429)
+            XCTAssertTrue(error.localizedDescription.hasPrefix("Hourly API request limit exceeded"))
+        }
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 1, "a limit refusal isn't retried")
+    }
+
+    func testWhichRefusalsAreRetried() {
+        XCTAssertTrue(OpenMeteo.isRetryable(status: 429, reason: "Too many concurrent requests"))
+        XCTAssertTrue(OpenMeteo.isRetryable(status: 429, reason: nil))
+        XCTAssertTrue(OpenMeteo.isRetryable(status: 503, reason: nil))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 429, reason: "Minutely API request limit exceeded. Please try again in one minute."))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 429, reason: "Daily API request limit exceeded. Please try again tomorrow."))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 400, reason: "Cannot initialize WeatherVariable"))
+        XCTAssertFalse(OpenMeteo.isRetryable(status: 404, reason: nil))
+    }
+
+    func testDoesNotRetryABadRequest() async {
+        OpenMeteoStubProtocol.script([.init(status: 400, body: #"{"reason":"Cannot initialize WeatherVariable","error":true}"#)])
+        do {
+            _ = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual((error as NSError).domain, "OpenMeteo")
+            XCTAssertEqual(error.localizedDescription, "Cannot initialize WeatherVariable")
+        }
+        XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 1)
+    }
+
+    func testSendsNoKeyAndTheAppUserAgent() async throws {
+        OpenMeteoStubProtocol.script([.init(status: 200, body: "{}")])
+        _ = try await OpenMeteo.data(for: url, session: OpenMeteoStubProtocol.session(), gate: AsyncGate(limit: 4))
+        let sent = try XCTUnwrap(OpenMeteoStubProtocol.requests.first)
+        XCTAssertEqual(sent.url?.host, "api.open-meteo.com")
+        XCTAssertFalse(sent.url?.absoluteString.contains("apikey") ?? true)
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "User-Agent"), OpenMeteo.userAgent)
+    }
+
+    func testEveryEndpointIsTheFreeAPI() {
+        for endpoint in [OpenMeteo.forecastURL, OpenMeteo.marineURL, OpenMeteo.airQualityURL, OpenMeteo.archiveURL] {
+            XCTAssertFalse(endpoint.contains("customer-"), endpoint)
+        }
+    }
+
+    func testBackoffIsShortAndSpread() {
+        for _ in 0..<50 {
+            let first = OpenMeteo.backoffNanoseconds(forAttempt: 1)
+            let second = OpenMeteo.backoffNanoseconds(forAttempt: 2)
+            XCTAssert((500_000_000...625_000_000).contains(first))
+            XCTAssert((1_500_000_000...1_875_000_000).contains(second))
+        }
+    }
+}
+
+// MARK: - City row failure state
+
+/// A failed fetch must leave a reason for the city row to show, not an endless "Loading...".
+final class CityFetchFailureTests: XCTestCase {
+
+    private func openMeteoError(_ status: Int, _ reason: String) -> NSError {
+        NSError(domain: "OpenMeteo", code: status, userInfo: [NSLocalizedDescriptionKey: reason])
+    }
+
+    func testLimitRefusalsAreLimitReached() {
+        for reason in ["Daily API request limit exceeded. Please try again tomorrow.",
+                       "Hourly API request limit exceeded. Please try again in the next hour.",
+                       "Minutely API request limit exceeded. Please try again in one minute."] {
+            XCTAssertEqual(CityFetchFailure.from(openMeteoError(429, reason)), .limitReached, reason)
+        }
+    }
+
+    func testOtherErrorsAreFailed() {
+        XCTAssertEqual(CityFetchFailure.from(openMeteoError(429, "Too many concurrent requests")), .failed)
+        XCTAssertEqual(CityFetchFailure.from(openMeteoError(400, "Cannot initialize WeatherVariable")), .failed)
+        XCTAssertEqual(CityFetchFailure.from(URLError(.timedOut)), .failed)
+        XCTAssertEqual(CityFetchFailure.from(URLError(.notConnectedToInternet)), .failed)
+        XCTAssertEqual(CityFetchFailure.from(URLError(.badServerResponse)), .failed)
+    }
+
+    func testCancellationIsNotAFailure() {
+        XCTAssertNil(CityFetchFailure.from(CancellationError()))
+        XCTAssertNil(CityFetchFailure.from(URLError(.cancelled)))
+    }
+
+    func testMessages() {
+        XCTAssertEqual(CityFetchFailure.limitReached.message,
+                       "Weather service is busy on this network. Pull to refresh later.")
+        XCTAssertEqual(CityFetchFailure.failed.message, "Unable to load weather. Pull to refresh.")
+    }
+
+    @MainActor
+    func testLoadFailureFallsBackToFullFetchMarker() {
+        let service = WeatherService()
+        let key = WeatherCacheKey(cityId: UUID(), dateOffset: 0)
+        XCTAssertNil(service.loadFailure(for: key))
+        service.failedCacheKeys.insert(key)
+        XCTAssertEqual(service.loadFailure(for: key), .failed)
+        service.fetchFailures[key] = .limitReached
+        XCTAssertEqual(service.loadFailure(for: key), .limitReached)
+    }
+
+    /// The real fetch path: a refused light fetch (the launch refresh) records why.
+    @MainActor
+    func testRefusedLightFetchRecordsTheReason() async {
+        // Coordinates no real city uses, so only this test's requests reach the stub.
+        OpenMeteoStubProtocol.urlFilter = "latitude=12.3456"
+        URLProtocol.registerClass(OpenMeteoStubProtocol.self)
+        defer {
+            URLProtocol.unregisterClass(OpenMeteoStubProtocol.self)
+            OpenMeteoStubProtocol.urlFilter = nil
+        }
+
+        let cases: [(OpenMeteoStubProtocol.Reply, CityFetchFailure)] = [
+            (.init(status: 429, body: #"{"error":true,"reason":"Daily API request limit exceeded. Please try again tomorrow."}"#), .limitReached),
+            (.init(status: 400, body: #"{"error":true,"reason":"Cannot initialize WeatherVariable"}"#), .failed),
+        ]
+        for (reply, expected) in cases {
+            OpenMeteoStubProtocol.script([reply])
+            let service = WeatherService()
+            let city = City(id: UUID(), name: "Madison", state: "Wisconsin", country: "United States",
+                            latitude: 12.3456, longitude: -65.4321)
+            let key = WeatherCacheKey(cityId: city.id, dateOffset: 0)
+
+            await service.fetchWeatherForDate(for: city, dateOffset: 0, includeHourly: false)
+
+            XCTAssertNil(service.weatherCache[key])
+            XCTAssertEqual(service.fetchFailures[key], expected)
+            XCTAssertEqual(service.loadFailure(for: key), expected)
+            XCTAssertEqual(OpenMeteoStubProtocol.requests.count, 1, "neither refusal is retried")
+            XCTAssertNil(service.inFlightFetches[key])
+        }
+    }
+
+    @MainActor
+    func testNoFailureShownWhileAFetchIsUnderWay() {
+        let service = WeatherService()
+        let key = WeatherCacheKey(cityId: UUID(), dateOffset: 0)
+        service.fetchFailures[key] = .limitReached
+        service.inFlightFetches[key] = 1
+        XCTAssertNil(service.loadFailure(for: key))
+        service.inFlightFetches[key] = nil
+        XCTAssertEqual(service.loadFailure(for: key), .limitReached)
     }
 }

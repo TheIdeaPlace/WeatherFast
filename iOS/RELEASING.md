@@ -36,6 +36,7 @@ that aborts if its runner is somehow on a beta OS.
    ```bash
    gh workflow run ios-release.yml -f build_number=<N>
    # optional: -f marketing_version=1.5.9   (leave off to keep the project's value)
+   # trial run: -f upload=false   (builds, signs and validates; uploads nothing)
    gh run watch $(gh run list --workflow=ios-release.yml -L1 --json databaseId --jq '.[0].databaseId')
    ```
 3. **Wait for the run to succeed.** It archives, exports, and uploads to App
@@ -99,6 +100,7 @@ on a new Mac). Its subcommands:
 python3 scripts/asc.py check       # read-only: sign in and look up WeatherFast
 python3 scripts/asc.py probe       # auth check — list visible apps
 python3 scripts/asc.py discover    # app id, recent builds, beta group ids
+python3 scripts/asc.py certificates   # read-only: count the account's signing certificates
 python3 scripts/asc.py testflight --version 1.5.8 --build 6 \
         --notes-file scripts/RELEASE_NOTES.txt --groups "Internal test,External"
 ```
@@ -112,10 +114,10 @@ by `sync-secrets.py --apply` in the projects repo. Don't set them on this repo b
 hand: a repo secret with the same name overrides the organization one. After a
 certificate renewal, follow "Renewing an Apple certificate" in `signing/README.md`.
 
-`OPENMETEO_API_KEY` and `AIRNOW_API_KEY` (both optional) are repo secrets that
-are still set by hand, since they aren't signing secrets. Run
-`gh secret set OPENMETEO_API_KEY` (or `AIRNOW_API_KEY`) in the Terminal app and
-paste the key when asked, so it never lands in a transcript.
+`AIRNOW_API_KEY` (optional) is a repo secret that is still set by hand, since
+it isn't a signing secret. Run `gh secret set AIRNOW_API_KEY` in the Terminal app
+and paste the key when asked, so it never lands in a transcript. Open-Meteo needs
+no key: the app uses the free API (issue #195).
 
 ---
 
@@ -125,6 +127,7 @@ paste the key when asked, so it never lands in a transcript.
 |--------|---------|
 | `.github/workflows/ios-release.yml` (repo root) | **App Store build** on a released-macOS runner. The only correct way to build for the App Store from this environment. |
 | `scripts/release-testflight.sh` | **Local TestFlight** pipeline. `--upload-only` = build+upload only; `--wire-only --version X --build Y` = skip build, just wire an already-uploaded build (notes + groups + beta review). **Do not use for App Store** — see the golden rule. |
+| `scripts/release_signing.py` | Used by `ios-release.yml`: signs the archive without a development certificate, and checks the exported app's signature and entitlements. |
 | `scripts/setup-release-secrets.sh` | Retired. Prints where the signing secrets come from now (`sync-secrets.py`) and sets nothing. Kept so the old Desktop launcher doesn't just fail. |
 | `scripts/ExportOptions.plist` | App Store export options (method `app-store-connect`, automatic signing, team). |
 | `scripts/RELEASE_NOTES.txt` | Working TestFlight "What to Test" text. |
@@ -164,6 +167,15 @@ the raw REST endpoints are noted so this works even without the client.
 ---
 
 ## TestFlight (local build is OK)
+
+**From GitHub, internal testers only:** give `ios-release.yml` a What to Test file, and it
+adds the uploaded build to **Internal test** with those notes. It needs no Mac and no signing kit:
+```bash
+gh workflow run ios-release.yml -f build_number=<N> \
+    -f internal_notes_file=iOS/ReleaseNotes/TestFlight-<X.Y.Z>-build<N>-ReleaseNotes.txt
+```
+
+**From this Mac:**
 
 ```bash
 cd iOS

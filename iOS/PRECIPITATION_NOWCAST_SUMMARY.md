@@ -45,11 +45,10 @@ January 24, 2026
 
 ### Direction Calculation
 ```swift
-// Wind direction shows where wind is blowing TO
-// Precipitation comes FROM the opposite direction
-let opposite = (windDirection + 180) % 360
-let fromDirection = getCardinalDirection(opposite)
-// Result: "northwest", "southeast", etc.
+// Wind direction is where the wind blows FROM, so approaching
+// precipitation is in that direction and moves the opposite way
+let fromDirection = upwindDirection(windFrom: windDirection)   // "west"
+let movement = downwindDirection(windFrom: windDirection)      // "East"
 ```
 
 ## Accessibility Features
@@ -88,8 +87,8 @@ let fromDirection = getCardinalDirection(opposite)
 ### Services
 - **RadarService.swift**:
   - Added `wind_direction_10m` to API calls
-  - Implemented `getCardinalDirection()`: Converts degrees to compass directions
-  - Implemented `getOppositeDirection()`: Calculates where precipitation comes FROM
+  - `upwindDirection(windFrom:)`: where approaching precipitation is
+  - `downwindDirection(windFrom:)`: which way it moves
   - Updated `NearestPrecipitation` direction from "approaching" to actual compass bearing
 
 ### Views

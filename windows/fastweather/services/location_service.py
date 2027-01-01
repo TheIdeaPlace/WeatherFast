@@ -7,6 +7,7 @@ invoked from an explicit user action ("Add My Location").
 """
 
 from . import http
+from .errors import PlainError
 
 _IP_LOOKUP_URL = "https://ipapi.co/json/"
 
@@ -36,7 +37,7 @@ def _ip_location():
     lat = data.get("latitude")
     lon = data.get("longitude")
     if lat is None or lon is None:
-        raise RuntimeError("IP geolocation returned no coordinates")
+        raise PlainError("The location lookup didn't find where you are.")
     city = data.get("city", "")
     region = data.get("region", "")
     country = data.get("country_name", "")
@@ -54,5 +55,5 @@ def get_location(allow_ip=True):
         name = geocoding_service.reverse_geocode(lat, lon)
         return {"name": name, "lat": lat, "lon": lon, "source": "GPS"}
     if not allow_ip:
-        raise RuntimeError("Precise location unavailable and IP lookup disabled")
+        raise PlainError("Windows didn't give a location, and the internet lookup is turned off.")
     return _ip_location()

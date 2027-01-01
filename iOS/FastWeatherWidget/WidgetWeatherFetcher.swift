@@ -31,15 +31,23 @@ enum WidgetWeatherFetcher {
             URLQueryItem(name: "longitude",     value: String(longitude)),
             URLQueryItem(name: "current",       value: "temperature_2m,weather_code,is_day"),
             URLQueryItem(name: "daily",         value: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"),
-            URLQueryItem(name: "forecast_days", value: "5"),
+            URLQueryItem(name: "hourly",        value: "temperature_2m"),   // for each night's low
+            URLQueryItem(name: "forecast_days", value: "6"),                 // the fifth night ends on the sixth day
             URLQueryItem(name: "timezone",      value: "auto"),
         ]
         var request = URLRequest(url: components.url!, timeoutInterval: 15)
         request.setValue("FastWeather/1.5.2 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
+        // The free API can refuse a request (429) when the app is busy fetching at the same
+        // moment; retry a refusal or server error twice, like the app's OpenMeteo client.
+        var data = Data()
+        for attempt in 0...2 {
+            let (body, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200 { data = body; break }
+            let retryable = status == 429 || (500...599).contains(status)
+            guard retryable, attempt < 2 else { throw URLError(.badServerResponse) }
+            try await Task.sleep(nanoseconds: attempt == 0 ? 500_000_000 : 1_500_000_000)
         }
 
         let decoded = try JSONDecoder().decode(WidgetAPIResponse.self, from: data)
@@ -48,6 +56,8 @@ enum WidgetWeatherFetcher {
 
         // Build per-day forecast rows
         var dailyForecasts: [WidgetDayForecast] = []
+        let lows = NightLow.replacing(decoded.daily?.temperature_2m_min ?? [],
+                                      times: decoded.hourly?.time, temperatures: decoded.hourly?.temperature_2m)
         if let daily = decoded.daily {
             let count = min(5, daily.temperature_2m_max.count)
             let dayFormatter = DateFormatter()
@@ -73,7 +83,7 @@ enum WidgetWeatherFetcher {
                     dayName:           dayName,
                     sfSymbol:          wCode?.sfSymbol(isDay: true) ?? "cloud.fill",
                     highCelsius:       daily.temperature_2m_max[i],
-                    lowCelsius:        daily.temperature_2m_min[i],
+                    lowCelsius:        lows[i],
                     precipProbability: daily.precipitation_probability_max?.count ?? 0 > i
                         ? daily.precipitation_probability_max![i]
                         : nil
@@ -87,7 +97,7 @@ enum WidgetWeatherFetcher {
             sfSymbol:           code?.sfSymbol(isDay: isDay) ?? "cloud.fill",
             isDay:              isDay,
             highCelsius:        decoded.daily?.temperature_2m_max.first ?? nil,
-            lowCelsius:         decoded.daily?.temperature_2m_min.first ?? nil,
+            lowCelsius:         lows.first ?? nil,
             precipProbability:  decoded.daily?.precipitation_probability_max?.first ?? nil,
             dailyForecasts:     dailyForecasts
         )
@@ -99,11 +109,17 @@ enum WidgetWeatherFetcher {
 private struct WidgetAPIResponse: Codable {
     let current: Current
     let daily: Daily?
+    let hourly: Hourly?
 
     struct Current: Codable {
         let temperature_2m: Double
         let weather_code: Int
         let is_day: Int
+    }
+
+    struct Hourly: Codable {
+        let time: [String?]
+        let temperature_2m: [Double?]
     }
 
     struct Daily: Codable {

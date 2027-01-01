@@ -462,11 +462,11 @@ struct SettingsView: View {
                                     .foregroundColor(.secondary)
                                     .accessibilityHidden(true)
                                 
-                                Text(category.category.rawValue)
+                                Text(category.category.title)
                                     .font(.body.weight(.semibold))
                             }
                             .accessibilityAddTraits(.isHeader)
-                            .accessibilityLabel(category.category.rawValue)
+                            .accessibilityLabel(category.category.title)
                             .accessibilityAction(named: "Move Up") {
                                 moveCategoryUp(at: index)
                             }
@@ -486,14 +486,14 @@ struct SettingsView: View {
                                 .foregroundColor(.secondary)
                             
                             // Toggle for overall section
-                            Toggle("Enable \(category.category.rawValue)", isOn: Binding(
+                            Toggle("Enable \(category.category.title)", isOn: Binding(
                                 get: { category.isEnabled },
                                 set: { newValue in
                                     settingsManager.settings.detailCategories[index].isEnabled = newValue
                                     settingsManager.saveSettings()
                                 }
                             ))
-                            .accessibilityLabel("Enable \(category.category.rawValue) section")
+                            .accessibilityLabel("Enable \(category.category.title) section")
                             .accessibilityHint(category.isEnabled ? "Enabled, double tap to disable" : "Disabled, double tap to enable")
                             
                             // Show data items for this category
@@ -686,8 +686,8 @@ struct SettingsView: View {
     
     private func moveCategoryUp(at index: Int) {
         guard index > 0 else { return }
-        let categoryName = settingsManager.settings.detailCategories[index].category.rawValue
-        let aboveCategoryName = settingsManager.settings.detailCategories[index - 1].category.rawValue
+        let categoryName = settingsManager.settings.detailCategories[index].category.title
+        let aboveCategoryName = settingsManager.settings.detailCategories[index - 1].category.title
         settingsManager.settings.detailCategories.move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
         settingsManager.saveSettings()
         UIAccessibility.post(notification: .announcement, argument: "Moved \(categoryName) above \(aboveCategoryName)")
@@ -695,8 +695,8 @@ struct SettingsView: View {
     
     private func moveCategoryDown(at index: Int) {
         guard index < settingsManager.settings.detailCategories.count - 1 else { return }
-        let categoryName = settingsManager.settings.detailCategories[index].category.rawValue
-        let belowCategoryName = settingsManager.settings.detailCategories[index + 1].category.rawValue
+        let categoryName = settingsManager.settings.detailCategories[index].category.title
+        let belowCategoryName = settingsManager.settings.detailCategories[index + 1].category.title
         settingsManager.settings.detailCategories.move(fromOffsets: IndexSet(integer: index), toOffset: index + 2)
         settingsManager.saveSettings()
         UIAccessibility.post(notification: .announcement, argument: "Moved \(categoryName) below \(belowCategoryName)")
@@ -704,7 +704,7 @@ struct SettingsView: View {
     
     private func moveCategoryToTop(at index: Int) {
         guard index > 0 else { return }
-        let categoryName = settingsManager.settings.detailCategories[index].category.rawValue
+        let categoryName = settingsManager.settings.detailCategories[index].category.title
         settingsManager.settings.detailCategories.move(fromOffsets: IndexSet(integer: index), toOffset: 0)
         settingsManager.saveSettings()
         UIAccessibility.post(notification: .announcement, argument: "Moved \(categoryName) to top")
@@ -721,8 +721,10 @@ struct SettingsView: View {
             return "Temperature, wind, humidity, and atmospheric conditions"
         case .todaysForecast:
             return "Daily summary with high/low temperatures, sunrise/sunset, and precipitation alerts"
+        case .writtenForecast:
+            return "The weather service's own forecast in sentences, for places in the U.S. and Canada"
         case .hourlyForecast:
-            return "24-hour detailed forecast with customizable data fields"
+            return "24-hour forecast with customizable data fields"
         case .dailyForecast:
             return "16-day forecast with customizable data fields"
         case .marineForecast:
@@ -753,6 +755,11 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Text("• Pollutant breakdown and health guidance")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+            case .writtenForecast:
+                Text("• A paragraph for each day and night, for a week")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
@@ -1037,7 +1044,7 @@ struct SettingsView: View {
     
     private func moveCategoryToBottom(at index: Int) {
         guard index < settingsManager.settings.detailCategories.count - 1 else { return }
-        let categoryName = settingsManager.settings.detailCategories[index].category.rawValue
+        let categoryName = settingsManager.settings.detailCategories[index].category.title
         settingsManager.settings.detailCategories.move(fromOffsets: IndexSet(integer: index), toOffset: settingsManager.settings.detailCategories.count)
         settingsManager.saveSettings()
         UIAccessibility.post(notification: .announcement, argument: "Moved \(categoryName) to bottom")
@@ -1198,12 +1205,12 @@ struct DataSourcesView: View {
             Section(header: Text("Weather Alerts")) {
                 DataSourceRow(
                     name: "National Weather Service (NOAA)",
-                    detail: "Official severe-weather alerts for the United States.",
+                    detail: "Official severe-weather alerts and the detailed forecast for the United States.",
                     urlString: "https://www.weather.gov"
                 )
                 DataSourceRow(
                     name: "Environment and Climate Change Canada",
-                    detail: "Official weather warnings and alerts for Canada.",
+                    detail: "Official weather warnings and alerts, and the detailed forecast, for Canada. \(EnvironmentCanadaForecast.credit)",
                     urlString: "https://weather.gc.ca"
                 )
                 DataSourceRow(

@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import wx
 
 from ..ui.events import FetchResultEvent
+from .errors import plain
 
 
 class FetchManager:
@@ -30,7 +31,7 @@ class FetchManager:
         try:
             payload = fn()
         except Exception as e:  # noqa: BLE001 - surface any failure to the UI
-            error = str(e)
+            error = plain(e)  # never empty: that would read as success
         # The target may be destroyed during shutdown; guard the post.
         try:
             wx.PostEvent(
@@ -43,4 +44,7 @@ class FetchManager:
             pass
 
     def shutdown(self):
-        self.executor.shutdown(wait=False)
+        # Drop what's still queued: Python waits for queued work at exit, so
+        # with many cities (or a bad network) the process outlived its window,
+        # holding files the update installer needs.
+        self.executor.shutdown(wait=False, cancel_futures=True)

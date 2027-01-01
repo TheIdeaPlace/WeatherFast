@@ -9,6 +9,8 @@ missing or null, for example for an Antarctic station.
 Kept free of wx so it can be tested.
 """
 
+from functools import lru_cache
+
 from .city_data import _load_first
 
 FILENAME = "places-of-the-world.json"
@@ -75,6 +77,55 @@ NWS_COUNTRIES = frozenset({"United States", "Puerto Rico", "United States Virgin
 def is_nws_place(place):
     """Whether NWS alerts cover a place (a browse row or a place dict)."""
     return place.get("country") in NWS_COUNTRIES
+
+
+@lru_cache(maxsize=1)
+def _nws_saved_names():
+    return frozenset(saved_name(p) for c in load_categories() for p in c["places"]
+                     if is_nws_place(p))
+
+
+def is_named_us(name):
+    """Whether a city's name says it's in the US. A saved Places of the World
+    place ("Golden Gate Bridge, San Francisco") names no country."""
+    return "United States" in name or name in _nws_saved_names()
+
+
+_ALERT_POINT_REACH = 0.003  # degrees, about 300 m
+
+
+@lru_cache(maxsize=1)
+def _alert_points():
+    return tuple((p["lat"], p["lon"], float(p["alertLat"]), float(p["alertLon"]))
+                 for c in load_categories() for p in c["places"]
+                 if p.get("alertLat") is not None and p.get("alertLon") is not None)
+
+
+def alert_point(lat, lon):
+    """The land to ask about for a point's alerts: usually the point itself.
+
+    Some US bridges and beaches are pinned over water, where NWS answers only
+    for the sea. Those have a second point on land, asked about as well as the
+    pin and used for alerts only. Matched by coordinates, so places saved before
+    the data had these points work too.
+    """
+    for plat, plon, alat, alon in _alert_points():
+        if abs(plat - lat) <= _ALERT_POINT_REACH and abs(plon - lon) <= _ALERT_POINT_REACH:
+            return alat, alon
+    return lat, lon
+
+
+@lru_cache(maxsize=1)
+def _canada_saved_names():
+    return frozenset(saved_name(p) for c in load_categories() for p in c["places"]
+                     if p.get("country") == "Canada")
+
+
+def is_named_canada(name):
+    """Whether a city's name says it's in Canada: "Toronto, Ontario, Canada",
+    "Hudson Bay - Canada", or a saved Places of the World place, which names no
+    country ("Lions Gate Bridge, Vancouver")."""
+    return name == "Canada" or name.endswith((", Canada", " - Canada")) or name in _canada_saved_names()
 
 
 def category_label(category):

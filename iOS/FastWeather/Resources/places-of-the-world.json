@@ -11,7 +11,9 @@
           "state": "California",
           "country": "United States",
           "lat": 37.8197,
-          "lon": -122.4786
+          "lon": -122.4786,
+          "alertLat": 37.8077,
+          "alertLon": -122.475
         },
         {
           "name": "Brooklyn Bridge",
@@ -20,7 +22,9 @@
           "state": "New York",
           "country": "United States",
           "lat": 40.7057,
-          "lon": -73.9964
+          "lon": -73.9964,
+          "alertLat": 40.709,
+          "alertLon": -73.999
         },
         {
           "name": "San Francisco Oakland Bay Bridge",
@@ -29,7 +33,9 @@
           "state": "California",
           "country": "United States",
           "lat": 37.8181,
-          "lon": -122.3467
+          "lon": -122.3467,
+          "alertLat": 37.81,
+          "alertLon": -122.3644
         },
         {
           "name": "Verrazzano-Narrows Bridge",
@@ -38,7 +44,9 @@
           "state": "New York",
           "country": "United States",
           "lat": 40.6064,
-          "lon": -74.0456
+          "lon": -74.0456,
+          "alertLat": 40.6028,
+          "alertLon": -74.0538
         },
         {
           "name": "George Washington Bridge",
@@ -56,7 +64,9 @@
           "state": "Michigan",
           "country": "United States",
           "lat": 45.8171,
-          "lon": -84.7278
+          "lon": -84.7278,
+          "alertLat": 45.7811,
+          "alertLon": -84.7278
         },
         {
           "name": "Chesapeake Bay Bridge",
@@ -65,7 +75,9 @@
           "state": "Maryland",
           "country": "United States",
           "lat": 38.9917,
-          "lon": -76.3722
+          "lon": -76.3722,
+          "alertLat": 39.0112,
+          "alertLon": -76.3867
         },
         {
           "name": "Lake Pontchartrain Causeway",
@@ -74,7 +86,9 @@
           "state": "Louisiana",
           "country": "United States",
           "lat": 30.1997,
-          "lon": -90.1228
+          "lon": -90.1228,
+          "alertLat": 30.015,
+          "alertLon": -90.154
         },
         {
           "name": "New River Gorge Bridge",
@@ -92,7 +106,9 @@
           "state": "Florida",
           "country": "United States",
           "lat": 27.625,
-          "lon": -82.6586
+          "lon": -82.6586,
+          "alertLat": 27.71,
+          "alertLon": -82.6586
         },
         {
           "name": "Seven Mile Bridge",
@@ -101,7 +117,9 @@
           "state": "Florida",
           "country": "United States",
           "lat": 24.698,
-          "lon": -81.17
+          "lon": -81.17,
+          "alertLat": 24.7136,
+          "alertLon": -81.09
         },
         {
           "name": "Hoover Dam Bypass Bridge",
@@ -128,7 +146,9 @@
           "state": "Washington",
           "country": "United States",
           "lat": 47.2681,
-          "lon": -122.5506
+          "lon": -122.5506,
+          "alertLat": 47.2681,
+          "alertLon": -122.54
         },
         {
           "name": "Bixby Creek Bridge",
@@ -155,7 +175,9 @@
           "state": "California",
           "country": "United States",
           "lat": 32.6865,
-          "lon": -117.1583
+          "lon": -117.1583,
+          "alertLat": 32.698,
+          "alertLon": -117.144
         },
         {
           "name": "Roebling Suspension Bridge",
@@ -2430,7 +2452,9 @@
           "state": "Hawaii",
           "country": "United States",
           "lat": 21.269,
-          "lon": -157.6938
+          "lon": -157.6938,
+          "alertLat": 21.2713,
+          "alertLon": -157.6924
         },
         {
           "name": "Banzai Pipeline",
@@ -2439,7 +2463,9 @@
           "state": "Hawaii",
           "country": "United States",
           "lat": 21.665,
-          "lon": -158.053
+          "lon": -158.053,
+          "alertLat": 21.6643,
+          "alertLon": -158.0517
         },
         {
           "name": "Waimea Bay",
@@ -2457,7 +2483,9 @@
           "state": "Hawaii",
           "country": "United States",
           "lat": 21.393,
-          "lon": -157.715
+          "lon": -157.715,
+          "alertLat": 21.3923,
+          "alertLon": -157.7163
         },
         {
           "name": "Hanalei Bay",
@@ -2466,7 +2494,9 @@
           "state": "Hawaii",
           "country": "United States",
           "lat": 22.214,
-          "lon": -159.499
+          "lon": -159.499,
+          "alertLat": 22.214,
+          "alertLon": -159.4975
         },
         {
           "name": "Venice Beach",
@@ -2493,7 +2523,9 @@
           "state": "California",
           "country": "United States",
           "lat": 33.655,
-          "lon": -118.005
+          "lon": -118.005,
+          "alertLat": 33.656,
+          "alertLon": -118.002
         },
         {
           "name": "Coronado Beach",
@@ -2520,7 +2552,9 @@
           "state": "California",
           "country": "United States",
           "lat": 36.238,
-          "lon": -121.816
+          "lon": -121.816,
+          "alertLat": 36.238,
+          "alertLon": -121.8143
         },
         {
           "name": "Cannon Beach",
@@ -2547,7 +2581,9 @@
           "state": "Florida",
           "country": "United States",
           "lat": 25.782,
-          "lon": -80.129
+          "lon": -80.129,
+          "alertLat": 25.782,
+          "alertLon": -80.1315
         },
         {
           "name": "Siesta Beach",
@@ -2556,7 +2592,9 @@
           "state": "Florida",
           "country": "United States",
           "lat": 27.265,
-          "lon": -82.552
+          "lon": -82.552,
+          "alertLat": 27.2657,
+          "alertLon": -82.5507
         },
         {
           "name": "Daytona Beach",
@@ -2565,7 +2603,9 @@
           "state": "Florida",
           "country": "United States",
           "lat": 29.228,
-          "lon": -81.006
+          "lon": -81.006,
+          "alertLat": 29.228,
+          "alertLon": -81.0085
         },
         {
           "name": "Pensacola Beach",
@@ -2609,7 +2649,9 @@
           "city": "Cruz Bay",
           "country": "United States Virgin Islands",
           "lat": 18.353,
-          "lon": -64.769
+          "lon": -64.769,
+          "alertLat": 18.3518,
+          "alertLon": -64.7683
         },
         {
           "name": "Flamenco Beach",
@@ -2617,7 +2659,9 @@
           "city": "Culebra",
           "country": "Puerto Rico",
           "lat": 18.33,
-          "lon": -65.317
+          "lon": -65.317,
+          "alertLat": 18.3273,
+          "alertLon": -65.317
         },
         {
           "name": "Long Beach",

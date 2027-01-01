@@ -1,0 +1,13 @@
+New in this build: a change to how WeatherFast gets weather
+
+WeatherFast now gets its forecasts from Open-Meteo's public service instead of a paid one. The forecasts are the same. The app also limits how many requests it sends at once, and tries again after a short wait if the service is busy.
+
+What to test
+- Open the app with all your saved cities and check that every city shows its weather.
+- Open a city's details, including Expected Precipitation, Weather Around Me, air quality and historical weather.
+- In Browse, open a state with many cities, and a large Places of the World category such as Famous Bridges.
+- Check the Home Screen widget.
+- Please report any city or screen that says weather couldn't be loaded, or that is slower than before.
+
+Known
+- Weather Around Me can be slow to show cities on a slow connection.

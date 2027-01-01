@@ -7,6 +7,7 @@ import wx
 
 from .app import MainFrame
 from .paths import user_data_dir
+from .services.errors import start_log
 
 
 def _hold_app_mutex():
@@ -38,6 +39,7 @@ def main():
 
     app.SetAppName("WeatherFast")
     data_dir = user_data_dir()  # single source of truth (with legacy migration)
+    start_log(data_dir)
 
     city_file = args.config if args.config else os.path.join(data_dir, "city.json")
 

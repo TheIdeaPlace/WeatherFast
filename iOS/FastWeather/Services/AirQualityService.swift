@@ -124,25 +124,18 @@ class AirQualityService {
     // MARK: - Open-Meteo CAMS modeled estimate (contrast / non-US fallback)
 
     private func fetchModelUSAQI(for city: City) async throws -> Int {
-        let base = Secrets.openMeteoAPIKey != nil
-            ? "https://customer-air-quality-api.open-meteo.com/v1/air-quality"
-            : "https://air-quality-api.open-meteo.com/v1/air-quality"
-        var components = URLComponents(string: base)!
-        var items = [
+        var components = URLComponents(string: OpenMeteo.airQualityURL)!
+        components.queryItems = [
             URLQueryItem(name: "latitude", value: String(city.latitude)),
             URLQueryItem(name: "longitude", value: String(city.longitude)),
             URLQueryItem(name: "current", value: "us_aqi"),
             URLQueryItem(name: "timezone", value: "auto")
         ]
-        if let key = Secrets.openMeteoAPIKey, !key.isEmpty {
-            items.append(URLQueryItem(name: "apikey", value: key))
-        }
-        components.queryItems = items
 
-        var request = URLRequest(url: components.url!)
-        request.setValue("FastWeather/1.5 (weatherfast.online)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        let data: Data
+        do {
+            data = try await OpenMeteo.data(for: components.url!)
+        } catch {
             throw AirQualityError.networkError
         }
         let decoded = try JSONDecoder().decode(OpenMeteoAQIResponse.self, from: data)

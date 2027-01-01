@@ -223,6 +223,7 @@ enum DetailCategory: String, CaseIterable, Codable {
     case airQuality = "Air Quality"
     case currentConditions = "Current Conditions"
     case todaysForecast = "Today's Forecast"
+    case writtenForecast = "Written Forecast"
     case hourlyForecast = "24-Hour Forecast"
     case dailyForecast = "16-Day Forecast"
     case marineForecast = "Marine Forecast"
@@ -230,6 +231,10 @@ enum DetailCategory: String, CaseIterable, Codable {
     case location = "Location"
     case myData = "My Data"
     case astronomy = "Astronomy"
+
+    /// What the section is called. The raw values are saved in people's settings, so a section
+    /// that's renamed keeps its raw value and changes only this.
+    var title: String { self == .writtenForecast ? "Detailed Forecast" : rawValue }
 }
 
 struct DetailCategoryField: Codable, Identifiable, Equatable {
@@ -448,6 +453,7 @@ struct AppSettings: Codable {
         DetailCategoryField(category: .weatherAlerts, isEnabled: true),
         DetailCategoryField(category: .airQuality, isEnabled: true),
         DetailCategoryField(category: .todaysForecast, isEnabled: true),
+        DetailCategoryField(category: .writtenForecast, isEnabled: true),
         DetailCategoryField(category: .astronomy, isEnabled: true),
         DetailCategoryField(category: .currentConditions, isEnabled: true),
         DetailCategoryField(category: .hourlyForecast, isEnabled: true),
@@ -1036,6 +1042,12 @@ struct AppSettings: Codable {
             
             for defaultCategory in defaultCategories {
                 if !existingCategoryTypes.contains(defaultCategory.category) {
+                    // The detailed forecast goes with Today's Forecast, wherever that was moved to
+                    if defaultCategory.category == .writtenForecast,
+                       let todayIndex = mergedCategories.firstIndex(where: { $0.category == .todaysForecast }) {
+                        mergedCategories.insert(defaultCategory, at: todayIndex + 1)
+                        continue
+                    }
                     // Insert before My Data so it always stays last
                     if let myDataIndex = mergedCategories.firstIndex(where: { $0.category == .myData }) {
                         mergedCategories.insert(defaultCategory, at: myDataIndex)
