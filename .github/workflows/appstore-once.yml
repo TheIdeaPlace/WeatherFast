@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  STAGE: prepare
+  STAGE: submit
 
 jobs:
   run:
