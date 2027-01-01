@@ -4,7 +4,7 @@
 # GUI Framework
 # Below 4.4 until it has had a pass with JAWS and NVDA: 4.4 moves from wxWidgets
 # 3.3 to 3.4, the toolkit every window and list here is made of.
-wxPython>=4.3.1,<4.4
+wxPython>=4.4.0,<4.5
 
 # HTTP Requests for Weather API and Geocoding
 requests>=2.34.2
