@@ -1,6 +1,6 @@
 # Privacy Policy for FastWeather
 
-**Last Updated: December 14, 2025**
+**Last Updated: January 1, 2027**
 
 ## Overview
 
@@ -21,10 +21,13 @@ FastWeather is a free, open-source weather application that respects your privac
 FastWeather connects to the internet only to:
 
 1. **Weather Data**: Fetch current weather and forecasts from Open-Meteo.com (a free weather service)
-2. **City Search**: Look up city coordinates using OpenStreetMap's Nominatim service
+2. **Written Forecasts and Alerts**: Fetch written forecasts and weather alerts from the U.S. National Weather Service and Environment and Climate Change Canada
+3. **City Search**: Look up city coordinates using OpenStreetMap's Nominatim service
 
 These services have their own privacy policies:
 - Open-Meteo: https://open-meteo.com/en/terms
+- National Weather Service: https://www.weather.gov/privacy
+- Environment and Climate Change Canada: https://weather.gc.ca/mainmenu/disclaimer_e.html
 - OpenStreetMap Nominatim: https://operations.osmfoundation.org/policies/nominatim/
 
 ## Analytics and Tracking
@@ -37,6 +40,7 @@ These services have their own privacy policies:
 
 The application relies on:
 - **Open-Meteo** (weather data provider)
+- **U.S. National Weather Service** and **Environment and Climate Change Canada** (written forecasts and weather alerts)
 - **OpenStreetMap Nominatim** (geocoding service)
 
 We do not control these services' data practices. Please refer to their privacy policies.
